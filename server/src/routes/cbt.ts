@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { parse } from 'csv-parse/sync';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -184,7 +185,7 @@ const examInput = z.object({
   durationMinutes: z.number().int().min(5).max(240),
   assessmentTypeId: z.string().uuid().optional(),
   classIds: z.array(z.string().uuid()).min(1),
-  questionIds: z.array(z.string().uuid()).min(1),
+  questionIds: z.array(z.string().uuid()).default([]),
   startAt: z.string().optional(),
   endAt: z.string().optional(),
   passMark: z.number().int().min(0).max(100).optional(),
@@ -218,20 +219,243 @@ cbtRoutes.post('/exams', author, async (c) => {
   await tx
     .insert(examClasses)
     .values(input.classIds.map((classId) => ({ schoolId, examId: exam.id, classId })));
-  await tx.insert(examQuestions).values(
-    input.questionIds.map((questionId, index) => ({
-      schoolId,
-      examId: exam.id,
-      questionId,
-      orderIndex: index,
-    })),
-  );
+  if (input.questionIds.length > 0) {
+    await tx.insert(examQuestions).values(
+      input.questionIds.map((questionId, index) => ({
+        schoolId,
+        examId: exam.id,
+        questionId,
+        orderIndex: index,
+      })),
+    );
+  }
 
   return c.json(exam, 201);
 });
 
-cbtRoutes.get('/exams', async (c) => {
+const QUESTION_TEMPLATE = `question,type,marks,optionA,optionB,optionC,optionD,optionE,correct
+What is 2 + 2?,mcq_single,1,3,4,5,2,,B
+Which of these are prime numbers?,mcq_multi,2,2,3,4,5,,"A,B"
+The sun is a star.,true_false,1,,,,,,true
+Define osmosis.,short_answer,3,,,,,,
+`;
+
+cbtRoutes.get('/questions/import/template', author, (c) => {
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="questions-template.csv"');
+  return c.body(QUESTION_TEMPLATE);
+});
+
+const QUESTION_TYPES = ['mcq_single', 'mcq_multi', 'true_false', 'short_answer'] as const;
+
+cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { csv?: string } | null;
+  if (!body?.csv?.trim()) {
+    return c.json({ error: 'CSV content is required' }, 400);
+  }
+
   const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
+
+  const [exam] = await tx
+    .select()
+    .from(exams)
+    .where(eq(exams.id, c.req.param('id')))
+    .limit(1);
+  if (!exam) return c.json({ error: 'Exam not found' }, 404);
+
+  let records: Record<string, string>[];
+  try {
+    records = parse(body.csv, { columns: true, skip_empty_lines: true, trim: true }) as Record<
+      string,
+      string
+    >[];
+  } catch {
+    return c.json({ error: 'Could not parse CSV' }, 400);
+  }
+  if (records.length === 0) return c.json({ error: 'CSV has no data rows' }, 400);
+  if (records.length > 500) return c.json({ error: 'Import at most 500 questions' }, 400);
+
+  const errors: { row: number; message: string }[] = [];
+  const valid: {
+    text: string;
+    type: (typeof QUESTION_TYPES)[number];
+    marks: number;
+    options: { label: string; text: string; isCorrect: boolean }[];
+  }[] = [];
+
+  records.forEach((record, index) => {
+    const row = index + 2;
+    const data: Record<string, string> = {};
+    for (const [key, value] of Object.entries(record)) {
+      data[key.toLowerCase().trim()] = typeof value === 'string' ? value.trim() : '';
+    }
+
+    const text = data.question ?? '';
+    if (!text) {
+      errors.push({ row, message: 'question is required' });
+      return;
+    }
+
+    const type = (data.type || 'mcq_single').toLowerCase();
+    if (!QUESTION_TYPES.includes(type as (typeof QUESTION_TYPES)[number])) {
+      errors.push({ row, message: `unknown type "${data.type}"` });
+      return;
+    }
+    const questionType = type as (typeof QUESTION_TYPES)[number];
+
+    const marks = data.marks ? Number(data.marks) : 1;
+    if (!Number.isInteger(marks) || marks < 1 || marks > 100) {
+      errors.push({ row, message: 'marks must be a whole number from 1 to 100' });
+      return;
+    }
+
+    let optionList = ['a', 'b', 'c', 'd', 'e']
+      .map((key, position) => ({
+        label: String.fromCharCode(65 + position),
+        text: data[`option${key}`] ?? '',
+      }))
+      .filter((option) => option.text !== '');
+
+    let correctLetters: string[] = [];
+
+    if (questionType === 'short_answer') {
+      // Marked by hand later; no options or correct answer needed.
+    } else if (questionType === 'true_false') {
+      if (optionList.length === 0) {
+        optionList = [
+          { label: 'A', text: 'True' },
+          { label: 'B', text: 'False' },
+        ];
+      }
+      if (optionList.length < 2) {
+        errors.push({ row, message: 'true/false needs two options' });
+        return;
+      }
+      const answer = (data.correct || '').toLowerCase();
+      if (['true', 'yes', '1', 'a'].includes(answer)) correctLetters = ['A'];
+      else if (['false', 'no', '0', 'b'].includes(answer)) correctLetters = ['B'];
+      else {
+        errors.push({ row, message: 'correct must be true or false' });
+        return;
+      }
+    } else {
+      if (optionList.length < 2) {
+        errors.push({ row, message: 'at least 2 options are required' });
+        return;
+      }
+      correctLetters = (data.correct || '')
+        .toUpperCase()
+        .split(/[,;|]/)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (correctLetters.length === 0) {
+        errors.push({ row, message: 'correct answer is required, for example B or A,C' });
+        return;
+      }
+      const labels = new Set(optionList.map((option) => option.label));
+      const bad = correctLetters.find((label) => !labels.has(label));
+      if (bad) {
+        errors.push({ row, message: `correct option ${bad} has no option text` });
+        return;
+      }
+      if (questionType === 'mcq_single' && correctLetters.length > 1) {
+        errors.push({ row, message: 'mcq_single allows only one correct option' });
+        return;
+      }
+    }
+
+    valid.push({
+      text,
+      type: questionType,
+      marks,
+      options:
+        questionType === 'short_answer'
+          ? []
+          : optionList.map((option) => ({
+              ...option,
+              isCorrect: correctLetters.includes(option.label),
+            })),
+    });
+  });
+
+  if (errors.length > 0) {
+    return c.json({ imported: 0, errors }, 422);
+  }
+
+  const bank = await tx.transaction(async (nested) => {
+    let [bankRow] = await nested
+      .select()
+      .from(questionBanks)
+      .where(
+        and(
+          eq(questionBanks.subjectId, exam.subjectId),
+          eq(questionBanks.name, 'Imported questions'),
+        ),
+      )
+      .limit(1);
+
+    if (!bankRow) {
+      [bankRow] = await nested
+        .insert(questionBanks)
+        .values({
+          schoolId,
+          subjectId: exam.subjectId,
+          name: 'Imported questions',
+          createdBy: session.user.id,
+        })
+        .returning();
+    }
+
+    const existing = await nested
+      .select({ id: examQuestions.id })
+      .from(examQuestions)
+      .where(eq(examQuestions.examId, exam.id));
+    let order = existing.length;
+
+    for (const entry of valid) {
+      const [question] = await nested
+        .insert(questions)
+        .values({
+          schoolId,
+          bankId: bankRow.id,
+          type: entry.type,
+          text: entry.text,
+          marks: entry.marks,
+          createdBy: session.user.id,
+        })
+        .returning();
+
+      if (entry.options.length > 0) {
+        await nested.insert(options).values(
+          entry.options.map((option, index) => ({
+            schoolId,
+            questionId: question.id,
+            label: option.label,
+            text: option.text,
+            isCorrect: option.isCorrect,
+            orderIndex: index,
+          })),
+        );
+      }
+
+      await nested.insert(examQuestions).values({
+        schoolId,
+        examId: exam.id,
+        questionId: question.id,
+        orderIndex: order,
+      });
+      order += 1;
+    }
+
+    return bankRow;
+  });
+
+  return c.json({ imported: valid.length, bankId: bank.id }, 201);
+});
+
+cbtRoutes.get('/exams', async (c) => {  const tx = c.get('db');
   const rows = await tx
     .select({
       id: exams.id,

@@ -119,16 +119,19 @@ export function CbtPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-semibold">CBT question bank</h1>
+        <h1 className="font-heading text-2xl font-semibold">CBT exams</h1>
         <p className="text-muted-foreground">
-          Author reusable questions for computer based tests and exams.
+          Create an exam for a class, import the questions once, and students see it in
+          their portal.
         </p>
       </div>
+
+      <ExamsCard bankId={selectedBankId} />
 
       <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Banks</CardTitle>
+            <CardTitle>Question library (optional)</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <form
@@ -382,8 +385,6 @@ export function CbtPage() {
           </CardContent>
         </Card>
       </div>
-
-      <ExamsCard bankId={selectedBankId} />
     </div>
   );
 }
@@ -411,6 +412,9 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const [classIds, setClassIds] = useState<string[]>([]);
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [openExamId, setOpenExamId] = useState<string | null>(null);
+  const [csvText, setCsvText] = useState('');
+  const [makeLive, setMakeLive] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const exams = useQuery({
     queryKey: ['cbt-exams'],
@@ -455,8 +459,8 @@ function ExamsCard({ bankId }: { bankId: string }) {
   };
 
   const createExam = useMutation({
-    mutationFn: () =>
-      apiFetch('/api/cbt/exams', {
+    mutationFn: async () => {
+      const exam = await apiFetch<{ id: string }>('/api/cbt/exams', {
         method: 'POST',
         body: JSON.stringify({
           title,
@@ -467,11 +471,38 @@ function ExamsCard({ bankId }: { bankId: string }) {
           classIds,
           questionIds,
         }),
-      }),
-    onSuccess: () => {
+      });
+
+      let imported = 0;
+      if (csvText.trim()) {
+        const result = await apiFetch<{ imported: number }>(
+          `/api/cbt/exams/${exam.id}/questions/import`,
+          { method: 'POST', body: JSON.stringify({ csv: csvText }) },
+        );
+        imported = result.imported;
+      }
+
+      if (makeLive) {
+        await apiFetch(`/api/cbt/exams/${exam.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'live' }),
+        });
+      }
+
+      return { examId: exam.id, imported, live: makeLive };
+    },
+    onSuccess: (result) => {
+      setNotice(
+        `Exam created with ${result.imported} imported question(s)${
+          result.live ? ' and is live for the selected students' : ' as a draft'
+        }.`,
+      );
       setTitle('');
       setQuestionIds([]);
+      setCsvText('');
       queryClient.invalidateQueries({ queryKey: ['cbt-exams'] });
+      queryClient.invalidateQueries({ queryKey: ['cbt-banks'] });
+      queryClient.invalidateQueries({ queryKey: ['cbt-questions'] });
     },
   });
 
@@ -568,7 +599,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
 
             <fieldset className="flex flex-col gap-1">
               <legend className="mb-1 text-sm font-medium">
-                Questions {bankId ? '' : '(select a bank)'}
+                Questions from the selected library (optional)
               </legend>
               <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
                 {(questions.data ?? []).map((question, index) => (
@@ -591,6 +622,53 @@ function ExamsCard({ bankId }: { bankId: string }) {
             </fieldset>
           </div>
 
+          <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">Import questions (CSV)</p>
+              <a
+                className="text-sm text-primary underline"
+                href="/api/cbt/questions/import/template"
+                download
+              >
+                Download template
+              </a>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              One row per question. Columns: question, type, marks, optionA to optionE,
+              correct. You do not need to create a library first; imported questions are
+              filed under the subject automatically.
+            </p>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Question CSV file"
+              className="text-sm"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (file) setCsvText(await file.text());
+              }}
+            />
+            <label className="text-sm font-medium" htmlFor="question-csv">
+              Or paste the CSV
+            </label>
+            <textarea
+              id="question-csv"
+              className="min-h-28 w-full rounded-md border border-border bg-card p-3 font-mono text-xs"
+              placeholder="question,type,marks,optionA,optionB,optionC,optionD,optionE,correct"
+              value={csvText}
+              onChange={(event) => setCsvText(event.target.value)}
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={makeLive}
+              onChange={(event) => setMakeLive(event.target.checked)}
+            />
+            Make live now (students in the selected classes will see it)
+          </label>
+
           <Button
             type="submit"
             disabled={
@@ -598,13 +676,33 @@ function ExamsCard({ bankId }: { bankId: string }) {
               !title ||
               !subjectId ||
               classIds.length === 0 ||
-              questionIds.length === 0
+              (questionIds.length === 0 && !csvText.trim())
             }
           >
             <Plus className="size-4" aria-hidden="true" />
-            Create exam
+            {createExam.isPending ? 'Creating...' : 'Create exam'}
           </Button>
           <ErrorText error={createExam.error} />
+          {createExam.error instanceof ApiError &&
+          Array.isArray(
+            (createExam.error.details as { errors?: { row: number; message: string }[] })
+              ?.errors,
+          ) ? (
+            <ul className="list-disc pl-5 text-sm text-destructive">
+              {(
+                createExam.error.details as { errors: { row: number; message: string }[] }
+              ).errors.map((item, index) => (
+                <li key={index}>
+                  Row {item.row}: {item.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {notice ? (
+            <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm">
+              {notice}
+            </p>
+          ) : null}
         </form>
 
         <ul className="flex flex-col gap-2">

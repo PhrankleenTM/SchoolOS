@@ -26,13 +26,22 @@ test('staff can open a student profile and move through its tabs', async ({ page
   await expect(page.getByRole('heading', { name: 'Score sheet' })).toBeVisible();
 });
 
-test('staff can preview class promotion', async ({ page }) => {
-  await staffLogin(page);
+test('staff can preview class promotion', async ({ page }) => {  await staffLogin(page);
   await page.getByRole('link', { name: 'Academics' }).click();
   await page.getByRole('tab', { name: 'Promotion' }).click();
 
   await expect(page.getByRole('heading', { name: 'End-of-term rollover' })).toBeVisible();
   await expect(page.getByText(/Planned:/)).toBeVisible();
+});
+
+test('staff can open the CBT exam builder and the CSV import', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'CBT exams' }).click();
+
+  await expect(page.getByRole('heading', { name: 'CBT exams' })).toBeVisible();
+  await expect(page.getByText('Import questions (CSV)')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download template' })).toBeVisible();
+  await expect(page.getByLabel('Question CSV file')).toBeVisible();
 });
 
 test('student portal shows attendance, results and fees', async ({ page }) => {

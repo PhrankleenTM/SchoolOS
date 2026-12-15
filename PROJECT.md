@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: Vercel production deployment
+- Last completed step: CBT bulk question import (exam-first flow)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -193,6 +193,8 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   attempt with saved answers, answer autosave, and submit with auto marking and score
   posting to the linked assessment component. Question and option order honors the
   exam's shuffle flags, deterministically per attempt so a refresh keeps the same order.
+  `GET /questions/import/template` and `POST /exams/:id/questions/import` bulk-import a
+  CSV of questions into an exam (filed under an automatic per-subject bank).
 - `/api/dashboard/summary`: enrollment, today's attendance rate, fee totals for the
   current term, live exams and recent activity. `/api/dashboard/teacher`: my
   assignments with score-entry progress and today's attendance per class.
@@ -287,6 +289,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - Feature flags are stored but not yet enforced by a shared hasFeature() helper.
 - SMS and email delivery hooks are not built (in-app notifications only).
 - The CBT offline cache uses localStorage, so it is bounded by browser storage limits.
+- Short-answer CBT questions are not auto-marked; only objective questions are scored on
+  submit.
 - CBT-entered scores are read-only in the assessment grid for every role; there is no
   admin override yet.
 - The student profile lives in the staff app; the student and parent portal still uses
@@ -316,6 +320,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-16 CBT bulk question import
+- What changed: Added `GET /api/cbt/questions/import/template` and
+  `POST /api/cbt/exams/:id/questions/import`. The import parses a CSV of questions
+  (type, marks, options A-E, correct answer), validates every row, files the questions
+  under an automatic per-subject bank and attaches them to the exam. Exam creation now
+  allows an empty question list so an exam can be created first and filled by import.
+  The CBT page is exam-first, with file or pasted CSV, row-level errors, a "make live
+  now" option, and the question library labelled optional.
+- Verified live: created an exam, imported 3 questions (multiple choice, true/false,
+  short answer), a bad CSV returned 422, and a JSS1 A student saw the live exam in their
+  portal. The test exam and bank were removed afterwards. Typecheck, lint, build and the
+  e2e flows pass.
+- Files touched: server/src/routes/cbt.ts, src/features/cbt/cbt-page.tsx,
+  e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-16 Vercel production deployment
 - What changed: Created the Vercel project `school-os` (Vite preset) from the GitHub
   repo, set the production and preview environment variables (deployment mode, pooled and

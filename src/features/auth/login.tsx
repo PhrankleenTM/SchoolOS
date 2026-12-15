@@ -1,0 +1,101 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { ApiError, apiFetch } from '../../lib/api';
+import { homeForRole, useConfig, useSession } from '../../lib/session';
+
+type LoginResponse = {
+  user: { id: string; role?: string | null };
+};
+
+export function LoginPage() {
+  const { data: session, isLoading } = useSession();
+  const { data: config } = useConfig();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const login = useMutation({
+    mutationFn: () =>
+      apiFetch<LoginResponse>('/api/account/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier, password }),
+      }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      navigate(homeForRole(data.user.role), { replace: true });
+    },
+    onError: (cause) => {
+      setError(cause instanceof ApiError ? cause.message : 'Something went wrong');
+    },
+  });
+
+  if (!isLoading && session?.user) {
+    return <Navigate to={homeForRole(session.user.role)} replace />;
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
+      <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div className="mb-6">
+          <h1 className="font-heading text-2xl font-semibold">
+            {config?.appName ?? 'SchoolOS'}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {config?.school?.name ?? 'Sign in to continue'}
+          </p>
+        </div>
+
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setError(null);
+            login.mutate();
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium" htmlFor="identifier">
+              Registration number, email or phone
+            </label>
+            <Input
+              id="identifier"
+              autoComplete="username"
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+              required
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium" htmlFor="password">
+              Password
+            </label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+          </div>
+
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+
+          <Button type="submit" disabled={login.isPending} className="w-full">
+            {login.isPending ? 'Signing in...' : 'Sign in'}
+          </Button>
+        </form>
+      </div>
+    </main>
+  );
+}

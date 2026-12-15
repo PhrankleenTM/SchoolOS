@@ -1,0 +1,84 @@
+import {
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from './auth.js';
+import { idColumn, timestamps } from './columns.js';
+import { announcementAudience } from './enums.js';
+import { classes, schoolIdColumn, subjects, terms } from './school.js';
+
+export const announcements = pgTable(
+  'announcements',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    audience: announcementAudience('audience').notNull().default('all'),
+    classId: uuid('class_id').references(() => classes.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('announcements_school_idx').on(t.schoolId)],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body'),
+    channel: text('channel').notNull().default('in_app'),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId)],
+);
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    entity: text('entity'),
+    entityId: uuid('entity_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    ipAddress: text('ip_address'),
+    ...timestamps(),
+  },
+  (t) => [index('audit_logs_school_idx').on(t.schoolId)],
+);
+
+export const timetableSlots = pgTable(
+  'timetable_slots',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    teacherId: uuid('teacher_id').references(() => users.id, { onDelete: 'set null' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    dayOfWeek: text('day_of_week').notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    ...timestamps(),
+  },
+  (t) => [index('timetable_slots_class_idx').on(t.classId)],
+);

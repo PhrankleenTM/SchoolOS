@@ -1,0 +1,194 @@
+import argon2 from 'argon2';
+import { and, asc, count, eq, ilike, isNull, or } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { accounts, staff, users } from '../db/schema/index.js';
+import { loadSession } from '../middleware/session.js';
+import { requireRole, tenantDb } from '../middleware/tenant.js';
+import type { AppEnv } from '../types.js';
+
+export const staffRoutes = new Hono<AppEnv>();
+
+staffRoutes.use('*', loadSession, tenantDb);
+
+const admin = requireRole('school_admin');
+
+const staffRoles = ['school_admin', 'bursar', 'exam_officer', 'teacher'] as const;
+
+const staffInput = z.object({
+  name: z.string().min(2).max(160),
+  email: z.string().email(),
+  phone: z.string().max(40).optional(),
+  role: z.enum(staffRoles),
+  designation: z.string().max(80).optional(),
+  employeeNumber: z.string().max(40).optional(),
+  dateHired: z.string().optional(),
+});
+
+staffRoutes.get('/', async (c) => {
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const search = c.req.query('search')?.trim();
+  const role = c.req.query('role');
+  const page = Math.max(1, Number(c.req.query('page') ?? 1));
+  const pageSize = Math.min(50, Math.max(5, Number(c.req.query('pageSize') ?? 10)));
+
+  const filters = [eq(staff.schoolId, schoolId), isNull(staff.deletedAt)];
+  if (search) {
+    filters.push(or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))!);
+  }
+  if (role && (staffRoles as readonly string[]).includes(role)) {
+    filters.push(eq(users.role, role as (typeof staffRoles)[number]));
+  }
+  const where = and(...filters)!;
+
+  const rows = await tx
+    .select({
+      id: staff.id,
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      role: users.role,
+      designation: staff.designation,
+      employeeNumber: staff.employeeNumber,
+      dateHired: staff.dateHired,
+    })
+    .from(staff)
+    .innerJoin(users, eq(staff.userId, users.id))
+    .where(where)
+    .orderBy(asc(users.name))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  const [total] = await tx
+    .select({ value: count() })
+    .from(staff)
+    .innerJoin(users, eq(staff.userId, users.id))
+    .where(where);
+
+  return c.json({ rows, total: total.value, page, pageSize });
+});
+
+staffRoutes.post('/', admin, async (c) => {
+  const parsed = staffInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid input', details: parsed.error.flatten() }, 400);
+  }
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const input = parsed.data;
+  const tempPassword = `Temp-${randomBytes(5).toString('base64url')}`;
+  const hash = await argon2.hash(tempPassword, { type: argon2.argon2id });
+
+  try {
+    const result = await tx.transaction(async (nested) => {
+      const [user] = await nested
+        .insert(users)
+        .values({
+          schoolId,
+          name: input.name,
+          email: input.email,
+          phone: input.phone,
+          role: input.role,
+          mustChangePassword: true,
+        })
+        .returning();
+
+      const [profile] = await nested
+        .insert(staff)
+        .values({
+          schoolId,
+          userId: user.id,
+          designation: input.designation,
+          employeeNumber: input.employeeNumber,
+          dateHired: input.dateHired,
+        })
+        .returning();
+
+      await nested.insert(accounts).values({
+        schoolId,
+        userId: user.id,
+        accountId: user.id,
+        providerId: 'credential',
+        password: hash,
+      });
+
+      return { profile, user };
+    });
+
+    return c.json(
+      {
+        staff: result.profile,
+        user: { id: result.user.id, name: result.user.name, email: result.user.email },
+        tempPassword,
+      },
+      201,
+    );
+  } catch {
+    return c.json({ error: 'A staff account with that email already exists' }, 409);
+  }
+});
+
+staffRoutes.patch('/:id', admin, async (c) => {
+  const parsed = staffInput.partial().safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const [profile] = await tx
+    .select()
+    .from(staff)
+    .where(eq(staff.id, c.req.param('id')))
+    .limit(1);
+
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const input = parsed.data;
+  const userChanges = {
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.email !== undefined ? { email: input.email } : {}),
+    ...(input.phone !== undefined ? { phone: input.phone } : {}),
+    ...(input.role !== undefined ? { role: input.role } : {}),
+  };
+  if (Object.keys(userChanges).length > 0) {
+    await tx.update(users).set(userChanges).where(eq(users.id, profile.userId));
+  }
+
+  const profileChanges = {
+    ...(input.designation !== undefined ? { designation: input.designation } : {}),
+    ...(input.employeeNumber !== undefined
+      ? { employeeNumber: input.employeeNumber }
+      : {}),
+    ...(input.dateHired !== undefined ? { dateHired: input.dateHired } : {}),
+  };
+
+  const [updated] =
+    Object.keys(profileChanges).length > 0
+      ? await tx
+          .update(staff)
+          .set(profileChanges)
+          .where(eq(staff.id, profile.id))
+          .returning()
+      : await tx.select().from(staff).where(eq(staff.id, profile.id)).limit(1);
+
+  return c.json(updated);
+});
+
+staffRoutes.delete('/:id', admin, async (c) => {
+  const tx = c.get('db');
+  const [profile] = await tx
+    .select()
+    .from(staff)
+    .where(eq(staff.id, c.req.param('id')))
+    .limit(1);
+
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const now = new Date();
+  await tx.update(staff).set({ deletedAt: now }).where(eq(staff.id, profile.id));
+  await tx.update(users).set({ deletedAt: now }).where(eq(users.id, profile.userId));
+
+  return c.json({ ok: true });
+});

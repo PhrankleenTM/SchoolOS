@@ -1,0 +1,915 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table';
+import { ApiError, apiFetch } from '../../lib/api';
+import { cn } from '../../lib/cn';
+import { useSession } from '../../lib/session';
+
+type Session = { id: string; name: string; isCurrent: boolean };
+type Term = { id: string; sessionId: string; name: string; isCurrent: boolean };
+type ClassLevel = { id: string; name: string };
+type ClassRow = { id: string; name: string; levelName: string; classLevelId: string };
+type Subject = { id: string; name: string; code: string };
+
+const tabs = [
+  { id: 'sessions', label: 'Sessions and terms' },
+  { id: 'classes', label: 'Classes' },
+  { id: 'subjects', label: 'Subjects' },
+  { id: 'promotion', label: 'Promotion' },
+] as const;
+
+type TabId = (typeof tabs)[number]['id'];
+
+function useCanManage() {
+  const { data } = useSession();
+  return data?.user.role === 'school_admin';
+}
+
+function ErrorText({ error }: { error: unknown }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {error instanceof ApiError ? error.message : 'Something went wrong'}
+    </p>
+  );
+}
+
+function EmptyRow({ colSpan, label }: { colSpan: number; label: string }) {
+  return (
+    <TableRow>
+      <TableCell colSpan={colSpan} className="text-center text-muted-foreground">
+        {label}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+export function AcademicsPage() {
+  const [tab, setTab] = useState<TabId>('sessions');
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-heading text-2xl font-semibold">Academics</h1>
+        <p className="text-muted-foreground">Sessions, terms, classes and subjects.</p>
+      </div>
+
+      <div role="tablist" aria-label="Academics sections" className="flex flex-wrap gap-2">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            role="tab"
+            aria-selected={tab === item.id}
+            onClick={() => setTab(item.id)}
+            className={cn(
+              'inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium transition-colors',
+              tab === item.id
+                ? 'border-primary bg-primary text-on-primary'
+                : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'sessions' ? <SessionsTermsTab /> : null}
+      {tab === 'classes' ? <ClassesTab /> : null}
+      {tab === 'subjects' ? <SubjectsTab /> : null}
+      {tab === 'promotion' ? <PromotionTab /> : null}
+    </div>
+  );
+}
+
+function SessionsTermsTab() {
+  const canManage = useCanManage();
+  const queryClient = useQueryClient();
+  const [sessionName, setSessionName] = useState('');
+  const [termSessionId, setTermSessionId] = useState('');
+  const [termName, setTermName] = useState<'first' | 'second' | 'third'>('first');
+
+  const sessions = useQuery({
+    queryKey: ['sessions'],
+    queryFn: () => apiFetch<Session[]>('/api/academics/sessions'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['sessions'] });
+    queryClient.invalidateQueries({ queryKey: ['terms'] });
+  };
+
+  const createSession = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/sessions', {
+        method: 'POST',
+        body: JSON.stringify({ name: sessionName }),
+      }),
+    onSuccess: () => {
+      setSessionName('');
+      refresh();
+    },
+  });
+
+  const setCurrentSession = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/academics/sessions/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isCurrent: true }),
+      }),
+    onSuccess: refresh,
+  });
+
+  const createTerm = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/terms', {
+        method: 'POST',
+        body: JSON.stringify({ sessionId: termSessionId, name: termName }),
+      }),
+    onSuccess: refresh,
+  });
+
+  const setCurrentTerm = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/academics/terms/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isCurrent: true }),
+      }),
+    onSuccess: refresh,
+  });
+
+  const remove = useMutation({
+    mutationFn: ({ path }: { path: string }) => apiFetch(path, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  const sessionNames = new Map((sessions.data ?? []).map((row) => [row.id, row.name]));
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Sessions</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {canManage ? (
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createSession.mutate();
+              }}
+            >
+              <Input
+                aria-label="Session name"
+                placeholder="2026/2027"
+                value={sessionName}
+                onChange={(event) => setSessionName(event.target.value)}
+                required
+              />
+              <Button type="submit" disabled={createSession.isPending}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add
+              </Button>
+            </form>
+          ) : null}
+          <ErrorText error={createSession.error ?? remove.error} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Session</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(sessions.data ?? []).length === 0 ? (
+                <EmptyRow colSpan={3} label="No sessions yet" />
+              ) : (
+                sessions.data?.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">{row.name}</TableCell>
+                    <TableCell>
+                      {row.isCurrent ? (
+                        <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                          Current
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Inactive</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canManage ? (
+                        <div className="flex justify-end gap-1">
+                          {!row.isCurrent ? (
+                            <Button
+                              variant="ghost"
+                              onClick={() => setCurrentSession.mutate(row.id)}
+                            >
+                              Set current
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete session ${row.name}`}
+                            onClick={() =>
+                              remove.mutate({ path: `/api/academics/sessions/${row.id}` })
+                            }
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Terms</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {canManage ? (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createTerm.mutate();
+              }}
+            >
+              <select
+                aria-label="Session for term"
+                className="h-11 min-w-32 flex-1 rounded-md border border-border bg-card px-3 text-sm"
+                value={termSessionId}
+                onChange={(event) => setTermSessionId(event.target.value)}
+                required
+              >
+                <option value="">Select session</option>
+                {(sessions.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Term name"
+                className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                value={termName}
+                onChange={(event) =>
+                  setTermName(event.target.value as 'first' | 'second' | 'third')
+                }
+              >
+                <option value="first">First</option>
+                <option value="second">Second</option>
+                <option value="third">Third</option>
+              </select>
+              <Button type="submit" disabled={createTerm.isPending || !termSessionId}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add
+              </Button>
+            </form>
+          ) : null}
+          <ErrorText error={createTerm.error} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Term</TableHead>
+                <TableHead>Session</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(terms.data ?? []).length === 0 ? (
+                <EmptyRow colSpan={3} label="No terms yet" />
+              ) : (
+                terms.data?.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium capitalize">
+                      {row.name}
+                      {row.isCurrent ? (
+                        <span className="ml-2 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
+                          Current
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {sessionNames.get(row.sessionId) ?? 'Unknown'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canManage ? (
+                        <div className="flex justify-end gap-1">
+                          {!row.isCurrent ? (
+                            <Button variant="ghost" onClick={() => setCurrentTerm.mutate(row.id)}>
+                              Set current
+                            </Button>
+                          ) : null}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete term ${row.name}`}
+                            onClick={() =>
+                              remove.mutate({ path: `/api/academics/terms/${row.id}` })
+                            }
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ClassesTab() {
+  const canManage = useCanManage();
+  const queryClient = useQueryClient();
+  const [levelName, setLevelName] = useState('');
+  const [levelId, setLevelId] = useState('');
+  const [arm, setArm] = useState('');
+
+  const levels = useQuery({
+    queryKey: ['class-levels'],
+    queryFn: () => apiFetch<ClassLevel[]>('/api/academics/class-levels'),
+  });
+  const classRows = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['class-levels'] });
+    queryClient.invalidateQueries({ queryKey: ['classes'] });
+  };
+
+  const createLevel = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/class-levels', {
+        method: 'POST',
+        body: JSON.stringify({ name: levelName }),
+      }),
+    onSuccess: () => {
+      setLevelName('');
+      refresh();
+    },
+  });
+
+  const createClass = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/classes', {
+        method: 'POST',
+        body: JSON.stringify({ classLevelId: levelId, name: arm }),
+      }),
+    onSuccess: () => {
+      setArm('');
+      refresh();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: ({ path }: { path: string }) => apiFetch(path, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>Class levels</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {canManage ? (
+            <form
+              className="flex gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createLevel.mutate();
+              }}
+            >
+              <Input
+                aria-label="Class level name"
+                placeholder="JSS1"
+                value={levelName}
+                onChange={(event) => setLevelName(event.target.value)}
+                required
+              />
+              <Button type="submit" disabled={createLevel.isPending}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add
+              </Button>
+            </form>
+          ) : null}
+          <ErrorText error={createLevel.error} />
+          <ul className="flex flex-col divide-y divide-border">
+            {(levels.data ?? []).length === 0 ? (
+              <li className="py-3 text-sm text-muted-foreground">No class levels yet</li>
+            ) : (
+              levels.data?.map((row) => (
+                <li key={row.id} className="flex min-h-11 items-center justify-between gap-2">
+                  <span className="font-medium">{row.name}</span>
+                  {canManage ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete class level ${row.name}`}
+                      onClick={() =>
+                        remove.mutate({ path: `/api/academics/class-levels/${row.id}` })
+                      }
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  ) : null}
+                </li>
+              ))
+            )}
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Class arms</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {canManage ? (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createClass.mutate();
+              }}
+            >
+              <select
+                aria-label="Class level for arm"
+                className="h-11 min-w-32 flex-1 rounded-md border border-border bg-card px-3 text-sm"
+                value={levelId}
+                onChange={(event) => setLevelId(event.target.value)}
+                required
+              >
+                <option value="">Select level</option>
+                {(levels.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label="Arm name"
+                placeholder="A"
+                className="w-20"
+                value={arm}
+                onChange={(event) => setArm(event.target.value)}
+                required
+              />
+              <Button type="submit" disabled={createClass.isPending || !levelId}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add
+              </Button>
+            </form>
+          ) : null}
+          <ErrorText error={createClass.error} />
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Class</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(classRows.data ?? []).length === 0 ? (
+                <EmptyRow colSpan={2} label="No classes yet" />
+              ) : (
+                classRows.data?.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="font-medium">
+                      {row.levelName} {row.name}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canManage ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete class ${row.levelName} ${row.name}`}
+                          onClick={() =>
+                            remove.mutate({ path: `/api/academics/classes/${row.id}` })
+                          }
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SubjectsTab() {
+  const canManage = useCanManage();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+
+  const subjectRows = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/subjects', {
+        method: 'POST',
+        body: JSON.stringify({ name, code }),
+      }),
+    onSuccess: () => {
+      setName('');
+      setCode('');
+      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/academics/subjects/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['subjects'] }),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Subjects</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {canManage ? (
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate();
+            }}
+          >
+            <Input
+              aria-label="Subject name"
+              placeholder="Mathematics"
+              className="min-w-40 flex-1"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              required
+            />
+            <Input
+              aria-label="Subject code"
+              placeholder="MTH"
+              className="w-24"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              required
+            />
+            <Button type="submit" disabled={create.isPending}>
+              <Plus className="size-4" aria-hidden="true" />
+              Add
+            </Button>
+          </form>
+        ) : null}
+        <ErrorText error={create.error ?? remove.error} />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Subject</TableHead>
+              <TableHead>Code</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(subjectRows.data ?? []).length === 0 ? (
+              <EmptyRow colSpan={3} label="No subjects yet" />
+            ) : (
+              subjectRows.data?.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell className="font-medium">{row.name}</TableCell>
+                  <TableCell className="font-mono text-xs">{row.code}</TableCell>
+                  <TableCell className="text-right">
+                    {canManage ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete subject ${row.name}`}
+                        onClick={() => remove.mutate(row.id)}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+type PromotionOutcome = 'promote' | 'repeat' | 'graduate' | 'withdraw';
+
+type PromotionStudent = {
+  studentId: string;
+  name: string;
+  regNumber: string | null;
+  classId: string | null;
+  className: string | null;
+  levelName: string | null;
+  targetClassId: string | null;
+  targetClassName: string | null;
+  outcome: 'promote' | 'repeat' | 'graduate';
+};
+
+type PromotionPlan = {
+  levels: { id: string; name: string; orderIndex: number }[];
+  classes: { id: string; name: string; levelName: string; classLevelId: string }[];
+  students: PromotionStudent[];
+  summary: { promote: number; repeat: number; graduate: number };
+};
+
+type PromotionDecision = { outcome: PromotionOutcome; targetClassId: string };
+
+type PromotionResult = {
+  promote: number;
+  repeat: number;
+  graduate: number;
+  withdraw: number;
+  invoicesCreated: number;
+  currentTermId: string | null;
+};
+
+function PromotionTab() {
+  const canManage = useCanManage();
+  const queryClient = useQueryClient();
+  const [decisions, setDecisions] = useState<Record<string, PromotionDecision>>({});
+  const [filterClassId, setFilterClassId] = useState('');
+  const [setCurrentTermId, setSetCurrentTermId] = useState('');
+  const [createInvoices, setCreateInvoices] = useState(false);
+
+  const plan = useQuery({
+    queryKey: ['promotion-preview'],
+    queryFn: () => apiFetch<PromotionPlan>('/api/academics/promotion/preview'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const sessions = useQuery({
+    queryKey: ['sessions'],
+    queryFn: () => apiFetch<Session[]>('/api/academics/sessions'),
+  });
+
+  const sessionNames = new Map((sessions.data ?? []).map((row) => [row.id, row.name]));
+
+  const effective = (row: PromotionStudent) => {
+    const decision = decisions[row.studentId];
+    return {
+      outcome: decision?.outcome ?? row.outcome,
+      targetClassId: decision?.targetClassId ?? row.targetClassId ?? '',
+    };
+  };
+
+  const apply = useMutation({
+    mutationFn: () => {
+      const rows = plan.data?.students ?? [];
+      return apiFetch<PromotionResult>('/api/academics/promotion', {
+        method: 'POST',
+        body: JSON.stringify({
+          decisions: rows.map((row) => {
+            const value = effective(row);
+            return {
+              studentId: row.studentId,
+              outcome: value.outcome,
+              targetClassId: value.outcome === 'promote' ? value.targetClassId : null,
+            };
+          }),
+          ...(setCurrentTermId ? { setCurrentTermId } : {}),
+          ...(createInvoices ? { createInvoices: true } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setDecisions({});
+      queryClient.invalidateQueries({ queryKey: ['promotion-preview'] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+      queryClient.invalidateQueries({ queryKey: ['terms'] });
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid'] });
+      queryClient.invalidateQueries({ queryKey: ['results'] });
+    },
+  });
+
+  const rows = plan.data?.students ?? [];
+  const visibleRows = filterClassId
+    ? rows.filter((row) => row.classId === filterClassId)
+    : rows;
+  const counts = { promote: 0, repeat: 0, graduate: 0, withdraw: 0 };
+  for (const row of rows) {
+    counts[effective(row).outcome] += 1;
+  }
+
+  const updateDecision = (studentId: string, patch: Partial<PromotionDecision>) => {
+    setDecisions((current) => {
+      const row = rows.find((entry) => entry.studentId === studentId);
+      const base: PromotionDecision = current[studentId] ?? {
+        outcome: row?.outcome ?? 'repeat',
+        targetClassId: row?.targetClassId ?? '',
+      };
+      return { ...current, [studentId]: { ...base, ...patch } };
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>End-of-term rollover</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            Review the suggested moves, change any student's outcome, then apply. Promotion
+            moves a student to the next class level; the final level graduates. You can make
+            the next term current and raise its invoices in the same step.
+          </p>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <select
+              aria-label="Set current term after promotion"
+              className="h-11 min-w-48 rounded-md border border-border bg-card px-3 text-sm"
+              value={setCurrentTermId}
+              onChange={(event) => setSetCurrentTermId(event.target.value)}
+            >
+              <option value="">Keep the current term</option>
+              {(terms.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {sessionNames.get(row.sessionId) ?? 'Session'} · {row.name}
+                  {row.isCurrent ? ' (current)' : ''}
+                </option>
+              ))}
+            </select>
+
+            <label className="flex h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={createInvoices}
+                disabled={!setCurrentTermId}
+                onChange={(event) => setCreateInvoices(event.target.checked)}
+              />
+              Create invoices for that term
+            </label>
+
+            <Button
+              onClick={() => apply.mutate()}
+              disabled={!canManage || rows.length === 0 || apply.isPending}
+            >
+              {apply.isPending ? 'Applying...' : `Apply to ${rows.length} students`}
+            </Button>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            Planned: {counts.promote} promote, {counts.repeat} repeat, {counts.graduate}{' '}
+            graduate, {counts.withdraw} withdraw.
+          </p>
+
+          <ErrorText error={plan.error ?? apply.error} />
+          {apply.data ? (
+            <p role="status" className="text-sm font-medium">
+              Promoted {apply.data.promote}, repeated {apply.data.repeat}, graduated{' '}
+              {apply.data.graduate}, withdrawn {apply.data.withdraw}.{' '}
+              {apply.data.invoicesCreated} invoice(s) created.
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Students</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <select
+            aria-label="Filter by current class"
+            className="h-11 w-56 rounded-md border border-border bg-card px-3 text-sm"
+            value={filterClassId}
+            onChange={(event) => setFilterClassId(event.target.value)}
+          >
+            <option value="">All classes</option>
+            {(plan.data?.classes ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.levelName} {row.name}
+              </option>
+            ))}
+          </select>
+
+          {plan.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading roster...</p>
+          ) : visibleRows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No active students to promote.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Current class</TableHead>
+                  <TableHead>Outcome</TableHead>
+                  <TableHead>Target class</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visibleRows.map((row) => {
+                  const value = effective(row);
+                  return (
+                    <TableRow key={row.studentId}>
+                      <TableCell>
+                        <p className="font-medium">{row.name}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {row.regNumber ?? 'No reg number'}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        {row.levelName && row.className
+                          ? `${row.levelName} ${row.className}`
+                          : 'Unassigned'}
+                      </TableCell>
+                      <TableCell>
+                        <select
+                          aria-label={`Outcome for ${row.name}`}
+                          className="h-11 rounded-md border border-border bg-card px-2 text-sm"
+                          value={value.outcome}
+                          disabled={!canManage}
+                          onChange={(event) =>
+                            updateDecision(row.studentId, {
+                              outcome: event.target.value as PromotionOutcome,
+                            })
+                          }
+                        >
+                          <option value="promote">Promote</option>
+                          <option value="repeat">Repeat</option>
+                          <option value="graduate">Graduate</option>
+                          <option value="withdraw">Withdraw</option>
+                        </select>
+                      </TableCell>
+                      <TableCell>
+                        <select
+                          aria-label={`Target class for ${row.name}`}
+                          className="h-11 rounded-md border border-border bg-card px-2 text-sm"
+                          value={value.targetClassId}
+                          disabled={!canManage || value.outcome !== 'promote'}
+                          onChange={(event) =>
+                            updateDecision(row.studentId, {
+                              targetClassId: event.target.value,
+                            })
+                          }
+                        >
+                          <option value="">Select class</option>
+                          {(plan.data?.classes ?? []).map((klass) => (
+                            <option key={klass.id} value={klass.id}>
+                              {klass.levelName} {klass.name}
+                            </option>
+                          ))}
+                        </select>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,740 @@
+# SchoolOS (School Management System MVP)
+
+> Read this file first. It describes the whole project and where work stopped.
+
+## 1. Overview
+A school management system for running a school from one app: students, staff, attendance,
+continuous assessment, exams (including computer based tests), results and report cards,
+and fee payments. Two deployment modes share one codebase: SaaS (multi-tenant) and
+single-tenant. Primary market: Nigeria (Naira, three-term year, WAEC style grading).
+Working name is SchoolOS and must be a single config constant so it can be rebranded.
+
+## 2. Current Status
+- Stage: Testing
+- Last updated: 2026-12-15
+- Last completed step: CBT offline cache and shuffle, guardian logins, and portal e2e flows
+- Currently working on: nothing, waiting for the next item
+
+## 3. Next Steps
+The planned pipeline and the recent backlog are done. What is left is recorded under
+Known Issues: feature-flag enforcement, SMS/email delivery, live Paystack testing,
+exam-room offline and payment e2e coverage.
+
+## 4. Tech Stack
+| Part | Choice | Notes |
+|------|--------|-------|
+| Frontend | React + TypeScript + Vite | React Router, TanStack Query, RHF + Zod, Tailwind, Lucide, Recharts |
+| Database | Neon (serverless Postgres) | Drizzle ORM, versioned SQL migrations |
+| Backend API | TypeScript API in /server | Hono on Node |
+| Auth | Better Auth | Self-managed in the API, argon2id hashes, reg-number credential flow |
+| Tenant isolation | Postgres RLS | Per-request session variables |
+| File storage | Cloudflare R2 or S3 compatible | Behind a StorageProvider interface |
+| Payments | Pluggable providers | Paystack first, Monnify and Flutterwave stubs |
+| Testing | Vitest + Playwright | |
+
+## 5. Folder Structure
+```
+SMS/
+  .opencode/                  (installed skills)
+  design-system/schoolos/     (MASTER.md design tokens, page overrides)
+  docs/                       (design-system, permissions, erd, deployment,
+                               saas-vs-single)
+  server/                     (Hono API, npm workspace)
+    db/migrations/            (SQL migrations: schema, RLS, app role)
+    drizzle.config.ts         (Drizzle Kit config)
+    src/index.ts              (server entry)
+    src/app.ts                (Hono app factory, routes, error handling)
+    src/auth.ts               (Better Auth instance)
+    src/modules/setup.ts      (setup wizard logic and schema, tested)
+    src/env.ts                (Zod validated env)
+    src/config.ts             (app name, deployment mode helpers)
+    src/request-context.ts    (AsyncLocalStorage request context)
+    src/types.ts              (Hono app env types)
+    src/middleware/           (school resolution, session loading, tenant db, roles)
+    src/routes/               (config, auth, account, users, academics, students, staff,
+                               attendance, setup, me)
+    src/lib/tenant.ts         (RLS transaction wrapper)
+    src/lib/billing.ts        (term invoice creation shared by fees and enrollment)
+    src/payments/             (provider types, registry, Paystack, Monnify and
+                               Flutterwave stubs, shared apply logic)
+    src/db/client.ts          (Drizzle client, pg pool)
+    src/db/seed.ts            (demo school seed)
+    src/db/rls.test.ts        (tenant isolation tests)
+    src/db/schema/            (44 tables in domain files)
+  src/                        (React web app)
+    app/guards.tsx            (auth and role guards)
+    app/layouts/              (staff, portal, exam shells)
+    app/providers.tsx         (React Query provider)
+    app/router.tsx            (routes)
+    components/ui/            (button, input, card, table)
+    components/placeholder-page.tsx
+    features/auth/            (login page)
+    features/dashboard/       (school, teacher and bursar dashboards)
+    features/portal/          (student and parent home, child switcher, attendance,
+                               results, fees)
+    features/cbt/             (question bank authoring, exam room)
+    features/setup/           (setup wizard, status hook)
+    features/academics/       (sessions, terms, classes, subjects)
+    features/students/        (student CRUD, search, filters, import, slips, profile
+                               statement with tabs)
+    features/staff/           (staff CRUD, search, filters, pagination)
+    features/attendance/      (class register, status marking, export)
+    features/assessments/     (score entry grid, lock)
+    features/results/         (compute, publish, printable report card)
+    features/fees/            (invoices, manual payments, fee structure)
+    features/announcements/   (compose and list announcements)
+    features/settings/        (school profile and policies)
+    features/platform/        (tenants, plans, feature flags)
+    lib/api.ts                (fetch wrapper, ApiError)
+    lib/session.ts            (session and config hooks, role helpers)
+    lib/cn.ts                 (class name helper)
+    main.tsx                  (entry)
+    index.css                 (design tokens, Tailwind theme)
+  index.html
+  vite.config.ts              (React, Tailwind, /api proxy)
+  tsconfig.json               (strict, web)
+  tsconfig.node.json          (vite config types)
+  eslint.config.js
+  package.json                (npm scripts, workspaces)
+  .env.example                (variable names only)
+  PROJECT.md
+  README.md                   (setup, scripts, demo logins)
+```
+Planned (from the brief): /src (features, components, hooks, types), /server (db,
+modules, payments, jobs, lib), /docs (permissions.md, erd.md, deployment.md,
+saas-vs-single.md).
+
+## 6. Features
+| Feature | Status | Where it lives |
+|---------|--------|----------------|
+| Setup wizard | In progress | /src/features/setup, /server/src/modules/setup.ts |
+| Sessions, terms, classes, subjects | In progress | /src/features/academics, /server/src/routes/academics.ts |
+| Students and staff | In progress | /src/features/students, /src/features/staff |
+| Attendance | In progress | /src/features/attendance, /server/src/routes/attendance.ts |
+| Assessments and scores | In progress | /src/features/assessments, /server/src/routes/assessments.ts |
+| Results and report cards | In progress | /src/features/results, /server/src/routes/results.ts |
+| Fees and payments | In progress | /src/features/fees, /server/src/routes/fees.ts, /server/src/payments |
+| CBT exam room | In progress | /src/features/cbt, /server/src/routes/cbt.ts |
+| Dashboards | In progress | /src/features/dashboard, /src/features/portal |
+| Announcements and settings | Not started | /src/features/settings |
+| SaaS operator tools | Not started | /src/features/saas-admin |
+
+## 7. Database
+Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
+Postgres 18. Connection strings live in `.env` (never committed).
+
+43 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+sessions and terms, class levels, classes, subjects, users, sessions, accounts,
+verifications, students, guardians, staff, teacher assignments, attendance,
+assessment types, grading scales and ranges, scores, results, fee structures and
+items, invoices, payments, provider configs, webhook events, receipts, discounts,
+question banks, questions, options, exams, exam classes, attempts, answers,
+announcements, notifications, audit logs, timetable slots.
+
+Every table carries `school_id` (except `schools` itself) and has Row Level Security
+enabled and forced. Policies read `app.current_school_id()` and `app.current_role()`.
+The API connects as `schoolos_app` (no RLS bypass). Migrations run as the owner role.
+`scores.source` records whether a score is `manual` or came from a CBT exam, and
+`results.incomplete` flags a result with missing assessment components.
+Migrations: `server/db/migrations/0000_*` (schema), `0001_rls.sql` (policies),
+`0002_app_role.sql` (app role grants).
+
+Seed: Greenfield Academy, 1 session and 3 terms, 2 class levels, 2 classes, 6 subjects,
+WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scores.
+
+## 8. API / Routes
+- `GET /api/health`: returns `{ ok: true, mode }` for the current deployment mode.
+- `GET /api/config`: deployment mode, app name, current school branding.
+- `GET /api/setup/status`: whether first-run setup is needed, and the mode.
+- `POST /api/setup`: creates the school, session and terms, classes, subjects, grading
+  scale, assessment types and admin account in one transaction (single mode only).
+- `/api/academics/*`: sessions, terms, class levels, classes and subjects. Reads for any
+  staff session, writes for `school_admin`, all tenant-scoped through RLS. Also
+  `GET /promotion/preview` (active students with a suggested promote, repeat or graduate
+  outcome and target class) and `POST /promotion` (apply in one transaction, optionally
+  set the next current term and create its invoices).
+- `/api/students/*`: list with search, class and status filters plus pagination; enroll
+  (one transaction: user, student, account, guardian links and this term's invoice from
+  the class fee structure) with auto reg number and temp password; update, soft delete;
+  `GET /:id/statement` returns one student's profile, guardians, term, fees and payments,
+  attendance, assigned CBT exams with attempts, score sheet and result (staff, the
+  student or a linked parent). `POST /:id/guardians/:guardianId/account` creates or links
+  a parent login for a guardian and returns a one-time temporary password. Writes for
+  `school_admin`. `GET /import/template` returns a CSV template and `POST /import`
+  validates rows and returns row-level errors or the one-time credentials.
+- `/api/staff/*`: list with search and role filters plus pagination; create (temp
+  password), update, soft delete. Writes for `school_admin`.
+- `/api/attendance/*`: class roster for a date, bulk save (upsert per student), class
+  summary, today's school rate, CSV export, school absentee list, per-student summary
+  and the logged-in student's own attendance.
+- `/api/assessments/*`: assessment type config (max 100 total), score grid for a
+  class/subject/term, bulk score save with max and lock validation, lock and unlock.
+  Scores entered by a CBT exam are marked as source `cbt` and the grid shows them
+  read-only.
+- `/api/results/*`: compute results for a class and term (grades, subject and overall
+  positions, per-subject component detail with CBT/paper totals and an incomplete flag,
+  optional `skipIncomplete`), list results, edit remarks, publish (skips incomplete
+  results unless `includeIncomplete`), the logged-in student's published results, and
+  the full printable report card with attendance summary.
+- `/api/fees/*`: fee structures with items, invoice generation per class and term,
+  paginated invoice list, invoice detail with payments and receipts, manual payment
+  recording (updates balance and creates a receipt), a collection summary, checkout
+  initialization, provider settings, and the student's own fees. Reports:
+  `GET /reports/summary` (overall, by status, by class), `GET /reports/debtors` (students
+  with a balance) and `GET /reports/debtors/:studentId/statement` (printable statement
+  with invoice items, payments and receipts).
+- `POST /webhooks/payments/:provider`: verifies the provider signature, stores the event
+  idempotently, and applies the payment result through one shared function.
+- `/api/cbt/*`: question banks and questions, exams (create, list, status, questions),
+  analytics, the student's available exams, starting and resuming attempts, fetching an
+  attempt with saved answers, answer autosave, and submit with auto marking and score
+  posting to the linked assessment component. Question and option order honors the
+  exam's shuffle flags, deterministically per attempt so a refresh keeps the same order.
+- `/api/dashboard/summary`: enrollment, today's attendance rate, fee totals for the
+  current term, live exams and recent activity. `/api/dashboard/teacher`: my
+  assignments with score-entry progress and today's attendance per class.
+  `/api/dashboard/bursar`: term fee totals, status split, top debtors and recent
+  payments.
+- `/api/announcements/*`: staff list and compose, audience feed for students and parents,
+  delete. Creating one notifies every user in the school.
+- `/api/notifications/*`: my notifications with unread count, mark one read, mark all read.
+- `/api/settings`: school profile, branding and policy settings, editable by `school_admin`.
+- `/api/platform/*`: super admin tenant list with student counts and features, platform stats,
+  school creation (school plus admin with temp password), plan and status updates, and
+  per-school feature toggles.
+- `/api/auth/*`: Better Auth handler (sign up, sign in, session, sign out).
+- `POST /api/account/login`: identifier (reg number, email or phone) plus password.
+  Handles lockout and audit logging.
+- `POST /api/account/change-password`: current plus new password for the session.
+- `POST /api/users/:id/reset-password`: admin or teacher resets a student password, and
+  a school admin can reset a parent password; returns a one-time temporary password.
+- `GET /api/me`: current user plus a tenant-scoped student count (proves RLS).
+- `GET /api/me/children`: the students a portal account can see (the student
+  themselves, or a parent's linked children). The portal `me` endpoints (`attendance`,
+  `results`, `fees`) accept `?studentId=` and authorize it against that list. Students and
+  parents are limited to the portal allowlist; other tenant routes return 403 for them.
+
+## 9. Environment Variables
+Names only, values live in `.env` (gitignored):
+- `DEPLOYMENT_MODE`: `saas` or `single`
+- `PORT`: API port (3001)
+- `DATABASE_URL`: pooled Neon connection as the `schoolos_app` role (RLS enforced)
+- `DIRECT_DATABASE_URL`: direct Neon connection as the owner role (migrations only)
+- `NODE_ENV`: development, test or production
+- `BETTER_AUTH_SECRET`: signs sessions and cookies
+- `APP_URL`: API origin (http://localhost:3001)
+- `WEB_URL`: web origin (http://localhost:5173)
+- `PAYSTACK_SECRET_KEY`: server-side Paystack key (optional until online payments are on)
+
+## 10. How to Run
+```
+npm install          # install all dependencies
+npm run dev          # web on http://localhost:5173 and API on http://localhost:3001
+npm run dev:web      # web only
+npm run dev:server   # API only
+npm run lint
+npm run typecheck
+npm test
+npm run test:e2e
+npm run build
+npm --workspace server run db:generate   # create a migration from schema changes
+npm --workspace server run db:migrate    # apply migrations (owner role)
+npm --workspace server run db:seed       # seed the demo school
+npm --workspace server run db:studio     # Drizzle Studio
+```
+Health check: `GET http://localhost:3001/api/health`.
+
+## 11. Decisions
+- 2026-12-15: Paystack is left as is until launch, when a Paystack account and keys are
+  set up. The adapter and webhook code stay in place, untested live.
+- 2026-12-15: Student login uses the Better Auth username plugin with the registration
+  number as username. Staff log in with email.
+- 2026-12-15: Login endpoint enforces lockout after 5 failed attempts for 15 minutes and
+  writes audit log entries.
+- 2026-12-15: Better Auth runs on the owner (DIRECT_DATABASE_URL) connection because
+  identity must be resolved before a tenant context exists. All domain data access uses
+  schoolos_app with RLS.
+- 2026-12-15: Better Auth generates uuid ids (advanced.database.generateId) to match the
+  uuid schema. Passwords use argon2id.
+- 2026-12-15: RLS is enforced with FORCE ROW LEVEL SECURITY, and the API connects as a
+  dedicated `schoolos_app` role with no RLS bypass. The owner role is used only for
+  migrations, because the Neon owner role bypasses RLS.
+- 2026-12-15: All ids are uuid. Better Auth tables are named users, sessions, accounts
+  and verifications, with extra school_id and domain columns.
+- 2026-12-15: Money is stored as bigint in kobo. Scores and totals use numeric.
+- 2026-12-14: Neon project SchoolOS created in aws-eu-west-2 (London), closest region to Nigeria.
+- 2026-12-14: API framework is Hono, auth is Better Auth (owner confirmed).
+- 2026-12-14: Both deployment modes (saas and single) are in scope. A written draft of
+  how to move between them is pending owner approval.
+- 2026-12-14: Database is Neon Postgres. The "supabase client" mention in the brief's
+  folder example is ignored.
+- 2026-12-14: Package manager is npm. A git repo will be initialized in the project root.
+- 2026-12-14: Design system generated with ui-ux-pro-max and saved to
+  docs/design-system.md and design-system/schoolos/MASTER.md.
+
+## 12. Open Questions
+1. Approve the folder structure and Phase 1 build order proposed in chat.
+
+## 13. Known Issues
+- Paystack checkout is coded but not tested with live keys.
+- Feature flags are stored but not yet enforced by a shared hasFeature() helper.
+- SMS and email delivery hooks are not built (in-app notifications only).
+- The CBT offline cache uses localStorage, so it is bounded by browser storage limits.
+- CBT-entered scores are read-only in the assessment grid for every role; there is no
+  admin override yet.
+- The student profile lives in the staff app; the student and parent portal still uses
+  separate pages rather than the shared statement view.
+- Incomplete results are flagged, but there is no make-up entry from the profile page;
+  missing paper scores are entered on the Assessments page.
+- CBT result release controls are basic.
+- Paystack checkout is coded but not tested with live keys (no key configured yet).
+- Fee reports and debtor statements are read-only; there is no CSV export yet, only
+  browser printing.
+- The result approval flow is simplified (compute, then publish); there is no separate
+  review state or per-result approval yet.
+- Attendance has no edit-window enforcement.
+- Student photo upload is not built yet.
+- Printed slips show the registration number only; passwords are shown once at creation.
+- Class-subject mapping is only done in the setup wizard; no management UI yet.
+- The demo seed has no classes under JSS2, so promotion suggestions have no target
+  class until an admin creates them.
+- Setup runs in single mode only; SaaS tenant creation comes with operator tools.
+- The setup wizard does not collect fee items yet (fees module comes later).
+- Super admin login has no school context yet; needs a design.
+- Phone number login works only when the phone is stored on the user.
+- Better Auth session rows have a null school_id; auth reads run on the owner connection.
+- The portal child selection is held in memory, so it resets to the first child on reload.
+- Playwright covers the smoke flows, accessibility checks and a few core staff/portal
+  flows; exam-room offline and payment flows are not automated.
+- Startup guardrails for mode switching are documented but not implemented.
+
+## 14. Change Log
+### 2026-12-15 CBT offline cache and shuffle
+- What changed: Question and option order now honors the exam shuffle flags with a
+  deterministic seeded shuffle per attempt, so a refresh keeps the same order. The
+  shuffle moved to a tested helper. The exam room keeps unsaved answers in localStorage,
+  shows an offline or pending-sync status message, flushes them when the connection
+  returns or before submit, and clears the cache after a successful submit.
+- Verified: 4 shuffle unit tests pass; typecheck, lint and build pass. The offline flow
+  was not automated.
+- Files touched: server/src/lib/shuffle.ts, server/src/lib/shuffle.test.ts,
+  server/src/routes/cbt.ts, src/features/cbt/exam-room.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Guardian logins
+- What changed: Added an endpoint that creates or links a parent login for a guardian
+  from the student profile (one-time temporary password), and let school admins reset a
+  parent password. Guardian cards in the student profile show whether a login is linked,
+  with create and reset actions.
+- Verified live: created a login for Amina Bello's guardian, signed in as the parent, and
+  `/api/me/children` returned Amina. The test account was removed afterwards.
+- Files touched: server/src/routes/students.ts, server/src/routes/users.ts,
+  src/features/students/student-profile-page.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Portal e2e flows
+- What changed: Added Playwright flows for the student profile tabs, the promotion
+  preview, and the student portal attendance, results and fees pages. Raised the expect
+  timeout for the remote database latency. All 7 e2e tests pass.
+- Files touched: e2e/flows.spec.ts, playwright.config.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Parent views and portal role gate
+- What changed: Added `GET /api/me/children` (a student sees themselves, a parent sees
+  their linked children) and made the portal `me` endpoints for attendance, results and
+  fees accept and authorize `?studentId=`. The portal shell now resolves the children,
+  shows a child switcher for parents and passes the active child to every page through
+  outlet context; home, attendance, results and fees all follow it. The portal nav gained
+  Attendance and dropped the dead More link. Also closed a gap that parent logins would
+  have exposed: students and parents are now limited to a portal allowlist inside
+  `tenantDb`, so staff-only tenant endpoints return 403 for them. Verified live with a
+  temporary parent linked to two students: children list, fees, attendance and results
+  worked per child, another child's fees/results/report returned 403, and the parent got
+  403 on students, staff, invoices, academics and dashboard. Student access still worked
+  for attendance, fees, results and CBT, and was blocked from staff endpoints. The test
+  parent was removed afterwards. Typecheck, lint, build and the 6 DB tests pass.
+- Files touched: server/src/lib/portal.ts, server/src/middleware/tenant.ts,
+  server/src/routes/me.ts, server/src/routes/fees.ts, server/src/routes/attendance.ts,
+  server/src/routes/results.ts, src/lib/portal.ts, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, src/features/portal/attendance-page.tsx,
+  src/features/portal/results-page.tsx, src/features/portal/fees-page.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Role-aware dashboards
+- What changed: Added `GET /api/dashboard/teacher` (my assignments for the current term
+  with score-entry progress, today's attendance per class, live exams) and
+  `GET /api/dashboard/bursar` (term fee totals, status split, top debtors, recent
+  payments). The dashboard route now renders a teacher or bursar view by role, and the
+  staff navigation hides sections a role cannot use. Verified live: the teacher (ada)
+  saw 2 assignments across 2 classes with today's attendance marked; a teacher calling
+  the bursar endpoint got 403; the school admin got the bursar payload. Typecheck, lint,
+  build and the 6 DB tests pass.
+- Files touched: server/src/routes/dashboard.ts, src/features/dashboard/admin-dashboard.tsx,
+  src/features/dashboard/teacher-dashboard.tsx,
+  src/features/dashboard/bursar-dashboard.tsx, src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Fee reports and debtor statements
+- What changed: Added fee report endpoints for the collection summary (overall, by
+  status and by class), the debtor list with per-student balances and totals, and a
+  printable per-student debtor statement with invoice items, successful payments and
+  receipt numbers. Added the Collection report and Debtors cards to the Fees page and a
+  printable Debtor statement page at `/admin/fees/debtors/:studentId/statement`.
+  Verified live: generated 10 invoices for JSS1 A, recorded a ₦50,000 partial payment
+  (receipt RCP-2026-0001), and the summary (₦2,000,000 expected, ₦50,000 collected,
+  ₦1,950,000 outstanding), debtor totals, status split and paid student's statement
+  (payment plus receipt) were correct. The generated invoices, items, payments and
+  receipts were cleaned up afterwards. Typecheck, lint, build and the 6 DB tests pass.
+- Files touched: server/src/routes/fees.ts, src/features/fees/fees-page.tsx,
+  src/features/fees/debtor-statement-page.tsx, src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Term rollover and class promotion
+- What changed: Added the promotion preview and apply endpoints. Preview lists active
+  students with a suggested outcome (promote to the next class level, matching the arm
+  first; graduate at the final level) and the admin can change each outcome or target
+  class. Apply runs in one transaction: promote, repeat, graduate or withdraw (updates
+  student and user status), optionally set the next current term and create that term's
+  invoices through `ensureTermInvoice`, and write an audit log entry. Added the
+  Promotion tab to Academics with a roster table, per-student outcome and target
+  selectors, a term selector and an invoice option. Verified live: preview returned 20
+  promote for JSS1 (no JSS2 classes exist yet), the default apply returned 422 with
+  per-student target errors, and an explicit repeat-all apply returned 20 repeat. The
+  test audit entry was removed afterwards. Typecheck, lint, build and the 6 DB tests
+  pass.
+- Files touched: server/src/routes/academics.ts, src/features/academics/academics-page.tsx,
+  PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Student pipeline: registration to results
+- What changed: Added `scores.source` (manual or cbt) so CBT submissions are marked and
+  the assessment grid shows them read-only. Result computation now stores per-subject
+  component detail (score, max, source, taken) plus CBT and paper totals, a missing
+  count and an `incomplete` flag, with a `skipIncomplete` option. Publishing skips
+  incomplete results unless `includeIncomplete` is set. Added the per-student statement
+  endpoint (profile, guardians, term, fees and payments, attendance, assigned CBT exams
+  with attempts, score sheet and result) and the tabbed student profile page linked from
+  the Students list. Verified live: statement loaded for a JSS1 B student; compute on
+  JSS1 B returned 10 computed and 10 incomplete, `skipIncomplete` returned 0 computed,
+  publish skipped all 10 incomplete; the report breakdown had 3 components, all missing.
+  Draft test results were cleaned up afterwards. Typecheck, lint, build and the 6 DB
+  tests pass.
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0006_silky_union_jack.sql, server/src/routes/assessments.ts,
+  server/src/routes/cbt.ts, server/src/routes/results.ts, server/src/routes/students.ts,
+  src/features/assessments/assessments-page.tsx, src/features/results/results-page.tsx,
+  src/features/results/report-card-page.tsx, src/features/students/students-page.tsx,
+  src/features/students/student-profile-page.tsx, src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Enrollment transaction
+- What changed: Student enrollment now runs as one transaction that creates the user,
+  student and credential account, links guardians (reusing an existing guardian by
+  phone or email within the school), and optionally creates this term's invoice from the
+  class level fee structure through a shared `ensureTermInvoice` helper. The Students
+  form gained guardian fields and a create-invoice checkbox. Verified live: enrolled a
+  student (GRE/2026/0021), guardian Ada Enroll linked, invoice INV-2026-0001 created for
+  ₦200,000; test rows cleaned up. Typecheck, lint and the 6 DB tests pass.
+- Files touched: server/src/lib/billing.ts, server/src/routes/students.ts,
+  src/features/students/students-page.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Enforce fee withholding on publication
+- What changed: Publishing results now checks the school policy. When
+  withholdResultsForUnpaidFees is on, students with an outstanding invoice balance for
+  that term are marked withheld and skipped, and the response reports published and
+  withheld counts. Typecheck passes; not yet runtime tested.
+- Files touched: server/src/routes/results.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Impersonation banner
+- What changed: The staff shell now shows an "You are impersonating X" banner with a
+  Stop impersonating action when the session has impersonatedBy set. Recorded that
+  Paystack is deferred until launch.
+- Files touched: src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Tenant impersonation
+- What changed: Enabled the Better Auth admin plugin with access-control roles for all
+  seven roles, added the platform impersonation endpoint with an audit log entry, and an
+  Impersonate button on the Platform page. Verified: impersonation returns a session,
+  /api/me then resolves to the school admin (Ibrahim Sule), and the audit entry is written.
+- Files touched: server/src/auth.ts, server/src/routes/platform.ts,
+  src/features/platform/platform-page.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 9 accessibility audit
+- What changed: Added axe accessibility tests for the login page and the student portal.
+  The portal flagged invalid heading order; CardTitle now renders h2 instead of h3. Both
+  pages now pass with zero detectable violations.
+- Files touched: e2e/a11y.spec.ts, src/components/ui/card.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 9 Playwright flows
+- What changed: Added Playwright with a chromium project and two smoke flows (staff
+  login to the dashboard, student login to the portal). Both pass. Added the test:e2e
+  script and type-checked the e2e config.
+- Files touched: playwright.config.ts, e2e/smoke.spec.ts, package.json,
+  tsconfig.node.json, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 9 code splitting
+- What changed: Made every feature page lazy loaded per route. The main bundle dropped
+  from 438 kB to 321 kB with about 24 route chunks. Build and lint pass.
+- Files touched: src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 9 hardening checks
+- What changed: Ran the full verification suite (production build, lint, typecheck, 6
+  tests all pass) and added a README with setup, scripts, demo logins and structure.
+  Remaining: Playwright flows, code splitting and a browser accessibility audit.
+- Files touched: README.md, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 8 platform tools
+- What changed: Added the super admin platform API (tenant list, stats, school creation
+  with an admin and temp password, plan and status updates, feature flags) and the
+  Platform page, shown only in SaaS mode for super admins. Verified: super admin reads and
+  toggles features, a normal admin gets 403.
+- Files touched: server/src/routes/platform.ts, server/src/middleware/tenant.ts,
+  server/src/app.ts, src/features/platform/platform-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 7 dashboards and communication
+- What changed: Added the dashboard summary API and wired the admin dashboard (stats,
+  live exams, notifications, recent activity), announcements with notification fan-out
+  and a student/parent feed, notification read APIs, and the settings page for profile,
+  branding and policies. Verified live: summary, announcement create/list, notification
+  read, settings patch and the student feed.
+- Files touched: server/src/routes/dashboard.ts, announcements.ts, notifications.ts,
+  settings.ts, server/src/app.ts, src/features/dashboard/admin-dashboard.tsx,
+  src/features/announcements/announcements-page.tsx,
+  src/features/settings/settings-page.tsx, src/features/portal/portal-home.tsx,
+  src/app/router.tsx, src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 6 CBT flow
+- What changed: Added exam_questions (migration 0004), the exam builder API and UI
+  (create exam with classes and questions, go live or close, analytics), the student
+  exam room (server timer, question navigator, flagging, autosave, submit), auto marking
+  for objective questions, and score posting to the linked assessment component.
+  Verified end to end: exam created and made live, student saw it, started an attempt,
+  autosaved 2 answers, submitted with 2 of 3 marks, analytics showed 1 attempt and 9
+  not taken.
+- Files touched: server/src/db/schema/cbt.ts, server/db/migrations/0004_*,
+  server/src/routes/cbt.ts, src/features/cbt/cbt-page.tsx,
+  src/features/cbt/exam-room.tsx, src/features/portal/portal-home.tsx,
+  src/app/layouts/exam-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 6 question bank
+- What changed: Added the CBT authoring API (banks, questions, typed options with
+  validation) and the admin CBT page with bank creation and selection, question form,
+  option editor and question list. Verified live: bank and question created, options
+  returned, invalid question rejected, deletes work.
+- Files touched: server/src/routes/cbt.ts, server/src/app.ts,
+  src/features/cbt/cbt-page.tsx, src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 5 payments
+- What changed: Added the generic signed webhook route with idempotent event storage and
+  the shared applyPaymentResult (invoice balance, receipt, audit, no double credit),
+  checkout initialization, provider settings, the portal fee view, and a committed test
+  for the apply logic. Verified: providers list, setting a default provider, student fee
+  summary, and 6 passing tests.
+- Files touched: server/src/app.ts, server/src/routes/fees.ts,
+  server/src/payments/apply.ts, server/src/payments/apply.test.ts,
+  server/src/payments/types.ts, server/src/payments/paystack.ts,
+  src/features/fees/fees-page.tsx, src/features/portal/fees-page.tsx,
+  src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 5 fees core
+- What changed: Added the fees API (structures and items, invoice generation, invoice
+  list and detail, manual payments with receipt and balance update, summary), the
+  provider interface and registry with a working Paystack adapter and Monnify and
+  Flutterwave stubs, the provider guide, and the Fees admin page. Verified live: 10
+  invoices generated (₦650,000 expected), partial then full payment, receipt issued,
+  overpayment rejected.
+- Files touched: server/src/routes/fees.ts, server/src/payments/*,
+  server/src/app.ts, server/src/env.ts, src/features/fees/fees-page.tsx,
+  src/app/router.tsx, docs/adding-a-payment-provider.md, .env.example, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 4 results and report cards
+- What changed: Added result computation (subject totals, grades from the WAEC scale,
+  subject and overall positions), the results list, remark editing, publishing, the
+  student's published results, and the printable report card with attendance. Added the
+  Results admin page, portal results list and shared report card page. Verified live:
+  10 results computed, published, student sees their own report, another student's
+  report returns 403.
+- Files touched: server/src/routes/results.ts, server/src/db/schema/academics.ts,
+  server/src/app.ts, src/features/results/results-page.tsx,
+  src/features/results/report-card-page.tsx, src/features/portal/results-page.tsx,
+  src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 4 score entry
+- What changed: Added assessment type config and the score entry API (grid, bulk save
+  with max score and lock checks, lock and unlock with role rules), plus the Assessments
+  page with class, subject and term filters, keyboard navigable grid, progress count and
+  lock controls. Verified live: 6 scores saved, over-max rejected (422), lock blocked
+  further saves (422), unlock works.
+- Files touched: server/src/routes/assessments.ts, server/src/app.ts,
+  src/features/assessments/assessments-page.tsx, src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 3 attendance reports
+- What changed: Added the school absentee list and the logged-in student's attendance
+  view (rate, totals, recent days) with a portal page and home link. Verified live:
+  student attendance returns 200 and the absentee list returns 200.
+- Files touched: server/src/routes/attendance.ts,
+  src/features/attendance/attendance-page.tsx, src/features/portal/attendance-page.tsx,
+  src/features/portal/portal-home.tsx, src/app/router.tsx, src/app/layouts/exam-shell.tsx,
+  PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 3 attendance core
+- What changed: Added the attendance API (roster, bulk save, class summary, today rate,
+  CSV export, per-student summary), the attendance marking page with P/A/L/E toggles,
+  mark all present, progress counts and export, and wired today's rate into the admin
+  dashboard. Verified live: saved 10 records (8 present, 1 late, 1 absent), 90% rate,
+  CSV export and student summary.
+- Files touched: server/src/routes/attendance.ts, server/src/app.ts,
+  src/features/attendance/attendance-page.tsx, src/features/dashboard/admin-dashboard.tsx,
+  src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 2 piece 5 printable slips
+- What changed: Added a printable student ID slip page with a class filter and print
+  button, a link from the Students page, and print styles that hide the shell chrome.
+- Files touched: src/features/students/slips-page.tsx,
+  src/features/students/students-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 2 piece 4 CSV import
+- What changed: Added a CSV template endpoint and a student import endpoint with row
+  level validation (all or nothing), class name matching, duplicate reg number checks
+  and one-time credentials in the response. Added the import panel to the Students page
+  with file picker, paste area, error list and credential table. Verified: template
+  download, 422 on an unknown class, 2 students imported, search finds them.
+- Files touched: server/src/routes/students.ts, src/features/students/students-page.tsx,
+  src/lib/api.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 2 piece 3 students and staff
+- What changed: Added the students and staff APIs (paginated list with search and
+  filters, create with auto reg number and one-time temp password, update, soft delete)
+  and the Students and Staff management pages with forms and pagination. Verified
+  against the live API: list 10 of 20, search, create/update/delete for both.
+- Files touched: server/src/routes/students.ts, server/src/routes/staff.ts,
+  server/src/app.ts, src/features/students/students-page.tsx,
+  src/features/staff/staff-page.tsx, src/lib/use-debounced.ts, src/app/router.tsx,
+  PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 2 piece 2 academics management
+- What changed: Added tenant middleware and role guards, the academics API (sessions,
+  terms, class levels, classes, subjects with current-term/session switching), and the
+  Academics page with three tabs. Verified against the live API: 401 without a session,
+  reads return seeded rows, and a subject create/delete round trip works.
+- Files touched: server/src/middleware/tenant.ts, server/src/routes/academics.ts,
+  server/src/app.ts, server/src/types.ts, src/features/academics/academics-page.tsx,
+  src/app/router.tsx, src/app/layouts/staff-shell.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Phase 2 piece 1 setup wizard
+- What changed: Added the setup module (Zod schema, transactional school creation with
+  session, terms, classes, subjects, WAEC grading, assessment types and admin account),
+  the setup status and submit routes, a resumable 4-step wizard UI, and a rollback test.
+  All 5 tests pass.
+- Files touched: server/src/modules/setup.ts, server/src/modules/setup.test.ts,
+  server/src/routes/setup.ts, server/src/app.ts, src/features/setup/setup-wizard.tsx,
+  src/features/setup/use-setup.ts, src/app/router.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Step 7 verification
+- What changed: Production build passes; all design token color pairs pass WCAG AA;
+  added skip links to the staff and portal shells; added a committed RLS isolation test
+  suite (4 passing tests); wrote permissions, ERD, deployment and SaaS-vs-single docs.
+- Files touched: src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  server/src/db/rls.test.ts, docs/permissions.md, docs/erd.md, docs/deployment.md,
+  docs/saas-vs-single.md, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Step 6 app shells
+- What changed: Added the login page, session and config hooks, auth and role guards,
+  the staff, portal and exam shells, and placeholder module pages. Lint and typecheck pass.
+- Files touched: src/app/router.tsx, src/app/guards.tsx, src/app/layouts/*,
+  src/features/auth/login.tsx, src/features/dashboard/admin-dashboard.tsx,
+  src/features/portal/portal-home.tsx, src/features/cbt/exam-room.tsx,
+  src/components/placeholder-page.tsx, src/lib/api.ts, src/lib/session.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Step 5 auth flows
+- What changed: Added the username plugin (reg number as student username), a login
+  endpoint with lockout and audit logging, change password, and student password reset
+  by admin or teacher. Seeded demo credentials. Verified student and staff login,
+  lockout after 5 failures, reset, login with the temp password, and change password.
+- Files touched: server/src/auth.ts, server/src/routes/account.ts,
+  server/src/routes/users.ts, server/src/app.ts, server/src/db/schema/auth.ts,
+  server/src/db/seed.ts, server/db/migrations/0003_*, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Step 4 API core and auth
+- What changed: Added the Hono app factory, Better Auth with the Drizzle adapter,
+  argon2id hashing, uuid ids and additional user fields, per-request school resolution,
+  the RLS transaction wrapper, and routes for config, auth and me. Verified sign up,
+  sign in, session cookie, and tenant-scoped queries end to end.
+- Files touched: server/src/app.ts, auth.ts, request-context.ts, types.ts,
+  middleware/school.ts, middleware/session.ts, routes/config.ts, routes/auth.ts,
+  routes/me.ts, lib/tenant.ts, index.ts, env.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-15 Step 3 database
+- What changed: Added the Drizzle schema (43 tables), generated and applied migrations,
+  added RLS policies and the non-bypass app role, seeded the demo school, and verified
+  RLS isolation (other tenant sees 0 rows). Also ran the production build once.
+- Files touched: server/src/db/schema/*, server/src/db/client.ts, server/src/db/seed.ts,
+  server/drizzle.config.ts, server/db/migrations/*, server/package.json,
+  server/tsconfig.json, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-14 Step 2 design tokens
+- What changed: Added light and dark design tokens as CSS variables mapped into the
+  Tailwind theme (colors, fonts, radius, shadows), plus base components: Button,
+  Input, Card and Table. Lint and typecheck pass.
+- Files touched: src/index.css, src/lib/cn.ts, src/components/ui/button.tsx,
+  src/components/ui/input.tsx, src/components/ui/card.tsx,
+  src/components/ui/table.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-14 Step 1 scaffold
+- What changed: Initialized git, npm workspaces, Vite React app, Hono server with a
+  health route, Zod env validation, deployment mode helpers, ESLint/Prettier, and
+  installed the Phase 1 dependencies. Lint, typecheck and the health endpoint pass.
+- Files touched: package.json, tsconfig.json, tsconfig.node.json, vite.config.ts,
+  index.html, eslint.config.js, .prettierrc, .gitignore, .env.example, .env,
+  src/main.tsx, src/app/providers.tsx, src/app/router.tsx, src/index.css,
+  src/vite-env.d.ts, server/package.json, server/tsconfig.json, server/src/index.ts,
+  server/src/env.ts, server/src/config.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-14 Neon project
+- What changed: Created the Neon project SchoolOS (quiet-night-90085914) in
+  aws-eu-west-2 and retrieved the connection string.
+- Files touched: PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-14 Design system
+- What changed: Generated the SchoolOS design system with ui-ux-pro-max and wrote it
+  to docs/design-system.md and design-system/schoolos/MASTER.md.
+- Files touched: docs/design-system.md, design-system/schoolos/MASTER.md, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-14 Project initialized
+- What changed: Created PROJECT.md from the AGENT-CONFIG template.
+- Files touched: PROJECT.md
+- Approved by owner: yes (creating PROJECT.md is allowed without approval)

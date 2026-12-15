@@ -1,0 +1,66 @@
+import { sql } from 'drizzle-orm';
+import { createMiddleware } from 'hono/factory';
+import { db } from '../db/client.js';
+import { withTenant } from '../lib/tenant.js';
+import type { AppEnv } from '../types.js';
+
+// Endpoints a student or parent may call. Everything else that runs in a
+// tenant context is staff-only.
+const PORTAL_ALLOWED = [
+  /^\/api\/auth(\/|$)/,
+  /^\/api\/account(\/|$)/,
+  /^\/api\/config$/,
+  /^\/api\/me(\/|$)/,
+  /^\/api\/announcements\/feed$/,
+  /^\/api\/notifications(\/|$)/,
+  /^\/api\/attendance\/me$/,
+  /^\/api\/results\/me$/,
+  /^\/api\/results\/[^/]+\/report$/,
+  /^\/api\/fees\/me$/,
+  /^\/api\/cbt\/available$/,
+  /^\/api\/cbt\/exams\/[^/]+\/start$/,
+  /^\/api\/cbt\/attempts(\/|$)/,
+];
+
+export const tenantDb = createMiddleware<AppEnv>(async (c, next) => {
+  const session = c.get('session');
+  const schoolId = c.get('schoolId');
+
+  if (!session || !schoolId) {
+    return c.json({ error: 'Unauthorized' }, 401);
+  }
+
+  const role = session.user.role ?? '';
+  if (
+    (role === 'student' || role === 'parent') &&
+    !PORTAL_ALLOWED.some((pattern) => pattern.test(c.req.path))
+  ) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  await withTenant(
+    { schoolId, userId: session.user.id, role: session.user.role ?? '' },
+    async (tx) => {
+      c.set('db', tx);
+      await next();
+    },
+  );
+});
+
+export function requireRole(...roles: string[]) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    const role = c.get('session')?.user.role ?? '';
+    if (!roles.includes(role)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+    await next();
+  });
+}
+
+export const platformDb = createMiddleware<AppEnv>(async (c, next) => {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.role', 'super_admin', true)`);
+    c.set('db', tx);
+    await next();
+  });
+});

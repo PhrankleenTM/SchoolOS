@@ -1,0 +1,671 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { ApiError, apiFetch } from '../../lib/api';
+import { cn } from '../../lib/cn';
+
+type Subject = { id: string; name: string };
+type Bank = {
+  id: string;
+  name: string;
+  subjectId: string;
+  subjectName: string;
+};
+type Option = { id: string; label: string; text: string; isCorrect: boolean };
+type Question = {
+  id: string;
+  type: 'mcq_single' | 'mcq_multi' | 'true_false' | 'short_answer';
+  text: string;
+  marks: number;
+  options: Option[];
+};
+
+type DraftOption = { label: string; text: string; isCorrect: boolean };
+
+const typeLabels: Record<Question['type'], string> = {
+  mcq_single: 'Multiple choice',
+  mcq_multi: 'Multiple choice (multi)',
+  true_false: 'True / false',
+  short_answer: 'Short answer',
+};
+
+export function CbtPage() {
+  const queryClient = useQueryClient();
+  const [selectedBankId, setSelectedBankId] = useState('');
+  const [bankSubjectId, setBankSubjectId] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [questionType, setQuestionType] = useState<Question['type']>('mcq_single');
+  const [questionText, setQuestionText] = useState('');
+  const [marks, setMarks] = useState('1');
+  const [draftOptions, setDraftOptions] = useState<DraftOption[]>([
+    { label: 'A', text: '', isCorrect: true },
+    { label: 'B', text: '', isCorrect: false },
+  ]);
+  const [error, setError] = useState<string | null>(null);
+
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const banks = useQuery({
+    queryKey: ['cbt-banks'],
+    queryFn: () => apiFetch<Bank[]>('/api/cbt/banks'),
+  });
+  const questions = useQuery({
+    queryKey: ['cbt-questions', selectedBankId],
+    queryFn: () => apiFetch<Question[]>(`/api/cbt/questions?bankId=${selectedBankId}`),
+    enabled: Boolean(selectedBankId),
+  });
+
+  const createBank = useMutation({
+    mutationFn: () =>
+      apiFetch<Bank>('/api/cbt/banks', {
+        method: 'POST',
+        body: JSON.stringify({ subjectId: bankSubjectId, name: bankName }),
+      }),
+    onSuccess: (bank) => {
+      setBankName('');
+      setSelectedBankId(bank.id);
+      queryClient.invalidateQueries({ queryKey: ['cbt-banks'] });
+    },
+  });
+
+  const deleteBank = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/cbt/banks/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setSelectedBankId('');
+      queryClient.invalidateQueries({ queryKey: ['cbt-banks'] });
+    },
+  });
+
+  const createQuestion = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/cbt/questions', {
+        method: 'POST',
+        body: JSON.stringify({
+          bankId: selectedBankId,
+          type: questionType,
+          text: questionText,
+          marks: Number(marks),
+          options: questionType === 'short_answer' ? undefined : draftOptions,
+        }),
+      }),
+    onSuccess: () => {
+      setQuestionText('');
+      setMarks('1');
+      setDraftOptions([
+        { label: 'A', text: '', isCorrect: true },
+        { label: 'B', text: '', isCorrect: false },
+      ]);
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ['cbt-questions', selectedBankId] });
+    },
+    onError: (cause) => {
+      setError(cause instanceof ApiError ? cause.message : 'Could not save the question');
+    },
+  });
+
+  const deleteQuestion = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/cbt/questions/${id}`, { method: 'DELETE' }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['cbt-questions', selectedBankId] }),
+  });
+
+  const selectedBank = banks.data?.find((bank) => bank.id === selectedBankId);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-heading text-2xl font-semibold">CBT question bank</h1>
+        <p className="text-muted-foreground">
+          Author reusable questions for computer based tests and exams.
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Banks</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createBank.mutate();
+              }}
+            >
+              <select
+                aria-label="Subject for bank"
+                className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                value={bankSubjectId}
+                onChange={(event) => setBankSubjectId(event.target.value)}
+                required
+              >
+                <option value="">Select subject</option>
+                {(subjects.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label="Bank name"
+                placeholder="Bank name"
+                value={bankName}
+                onChange={(event) => setBankName(event.target.value)}
+                required
+              />
+              <Button type="submit" disabled={createBank.isPending}>
+                <Plus className="size-4" aria-hidden="true" />
+                Create bank
+              </Button>
+            </form>
+
+            <ErrorText error={createBank.error ?? deleteBank.error} />
+
+            <ul className="flex flex-col gap-1">
+              {(banks.data ?? []).length === 0 ? (
+                <li className="text-sm text-muted-foreground">No banks yet</li>
+              ) : (
+                banks.data?.map((bank) => (
+                  <li key={bank.id} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedBankId(bank.id)}
+                      className={cn(
+                        'min-h-11 flex-1 rounded-md px-3 text-left text-sm',
+                        bank.id === selectedBankId
+                          ? 'bg-primary text-on-primary'
+                          : 'text-muted-foreground hover:bg-muted',
+                      )}
+                    >
+                      <span className="block font-medium">{bank.name}</span>
+                      <span className="block text-xs opacity-80">{bank.subjectName}</span>
+                    </button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete bank ${bank.name}`}
+                      onClick={() => deleteBank.mutate(bank.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {selectedBank ? `Questions in ${selectedBank.name}` : 'Questions'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {!selectedBankId ? (
+              <p className="text-sm text-muted-foreground">Select or create a bank first.</p>
+            ) : (
+              <>
+                <form
+                  className="flex flex-col gap-3 rounded-md border border-border p-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    createQuestion.mutate();
+                  }}
+                >
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      aria-label="Question type"
+                      className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                      value={questionType}
+                      onChange={(event) =>
+                        setQuestionType(event.target.value as Question['type'])
+                      }
+                    >
+                      {Object.entries(typeLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      aria-label="Marks"
+                      type="number"
+                      min={1}
+                      className="w-24"
+                      value={marks}
+                      onChange={(event) => setMarks(event.target.value)}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium" htmlFor="question-text">
+                      Question
+                    </label>
+                    <textarea
+                      id="question-text"
+                      className="min-h-20 w-full rounded-md border border-border bg-card p-3 text-sm"
+                      value={questionText}
+                      onChange={(event) => setQuestionText(event.target.value)}
+                      required
+                    />
+                  </div>
+
+                  {questionType !== 'short_answer' ? (
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm font-medium">Options</p>
+                      {draftOptions.map((option, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <span className="w-6 text-center font-mono text-sm">{option.label}</span>
+                          <Input
+                            aria-label={`Option ${option.label} text`}
+                            placeholder="Option text"
+                            value={option.text}
+                            onChange={(event) => {
+                              const next = [...draftOptions];
+                              next[index] = { ...option, text: event.target.value };
+                              setDraftOptions(next);
+                            }}
+                            required
+                          />
+                          <label className="flex min-h-11 items-center gap-1 text-xs">
+                            <input
+                              type={questionType === 'mcq_multi' ? 'checkbox' : 'radio'}
+                              name="correct-option"
+                              checked={option.isCorrect}
+                              onChange={(event) => {
+                                const next = draftOptions.map((row, position) =>
+                                  questionType === 'mcq_multi'
+                                    ? position === index
+                                      ? { ...row, isCorrect: event.target.checked }
+                                      : row
+                                    : { ...row, isCorrect: position === index },
+                                );
+                                setDraftOptions(next);
+                              }}
+                            />
+                            Correct
+                          </label>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove option ${option.label}`}
+                            onClick={() =>
+                              setDraftOptions(draftOptions.filter((_, position) => position !== index))
+                            }
+                            disabled={draftOptions.length <= 2}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button
+                        variant="secondary"
+                        onClick={() =>
+                          setDraftOptions([
+                            ...draftOptions,
+                            {
+                              label: String.fromCharCode(65 + draftOptions.length),
+                              text: '',
+                              isCorrect: false,
+                            },
+                          ])
+                        }
+                      >
+                        <Plus className="size-4" aria-hidden="true" />
+                        Add option
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  <Button type="submit" disabled={createQuestion.isPending}>
+                    {createQuestion.isPending ? 'Saving...' : 'Save question'}
+                  </Button>
+                  <ErrorText error={error ?? createQuestion.error} />
+                </form>
+
+                <ul className="flex flex-col gap-2">
+                  {(questions.data ?? []).length === 0 ? (
+                    <li className="text-sm text-muted-foreground">No questions yet</li>
+                  ) : (
+                    questions.data?.map((question, index) => (
+                      <li
+                        key={question.id}
+                        className="rounded-md border border-border p-3 text-sm"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-medium">
+                            {index + 1}. {question.text}
+                          </p>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Delete question"
+                            onClick={() => deleteQuestion.mutate(question.id)}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {typeLabels[question.type]} · {question.marks} mark
+                          {question.marks === 1 ? '' : 's'}
+                        </p>
+                        {question.options.length > 0 ? (
+                          <ul className="mt-2 flex flex-col gap-1">
+                            {question.options.map((option) => (
+                              <li
+                                key={option.id}
+                                className={cn(
+                                  'rounded px-2 py-1',
+                                  option.isCorrect
+                                    ? 'bg-primary/10 font-medium text-primary'
+                                    : 'text-muted-foreground',
+                                )}
+                              >
+                                {option.label}. {option.text}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <ExamsCard bankId={selectedBankId} />
+    </div>
+  );
+}
+
+type ExamRow = {
+  id: string;
+  title: string;
+  kind: string;
+  durationMinutes: number;
+  status: string;
+  subjectName: string;
+  questionCount: number;
+};
+
+type Term = { id: string; name: string; isCurrent: boolean };
+type ClassOption = { id: string; name: string; levelName: string };
+
+function ExamsCard({ bankId }: { bankId: string }) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [duration, setDuration] = useState('30');
+  const [kind, setKind] = useState<'test' | 'exam'>('test');
+  const [classIds, setClassIds] = useState<string[]>([]);
+  const [questionIds, setQuestionIds] = useState<string[]>([]);
+  const [openExamId, setOpenExamId] = useState<string | null>(null);
+
+  const exams = useQuery({
+    queryKey: ['cbt-exams'],
+    queryFn: () => apiFetch<ExamRow[]>('/api/cbt/exams'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => apiFetch<ClassOption[]>('/api/academics/classes'),
+  });
+  const questions = useQuery({
+    queryKey: ['cbt-questions', bankId],
+    queryFn: () => apiFetch<Question[]>(`/api/cbt/questions?bankId=${bankId}`),
+    enabled: Boolean(bankId),
+  });
+  const analytics = useQuery({
+    queryKey: ['cbt-analytics', openExamId],
+    queryFn: () =>
+      apiFetch<{
+        attempts: number;
+        submitted: number;
+        notTaken: number;
+        averageScore: number | null;
+        highest: number | null;
+        lowest: number | null;
+      }>(`/api/cbt/exams/${openExamId}/analytics`),
+    enabled: Boolean(openExamId),
+  });
+
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const toggle = (values: string[], value: string, set: (next: string[]) => void) => {
+    set(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
+  };
+
+  const createExam = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/cbt/exams', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          subjectId,
+          termId: effectiveTermId,
+          kind,
+          durationMinutes: Number(duration),
+          classIds,
+          questionIds,
+        }),
+      }),
+    onSuccess: () => {
+      setTitle('');
+      setQuestionIds([]);
+      queryClient.invalidateQueries({ queryKey: ['cbt-exams'] });
+    },
+  });
+
+  const setStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      apiFetch(`/api/cbt/exams/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cbt-exams'] }),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Exams</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-6">
+        <form
+          className="flex flex-col gap-4 rounded-md border border-border p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            createExam.mutate();
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input
+              aria-label="Exam title"
+              placeholder="Exam title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+            />
+            <select
+              aria-label="Exam subject"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={subjectId}
+              onChange={(event) => setSubjectId(event.target.value)}
+              required
+            >
+              <option value="">Subject</option>
+              {(subjects.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Exam term"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={effectiveTermId}
+              onChange={(event) => setTermId(event.target.value)}
+            >
+              {(terms.data ?? []).map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name.charAt(0).toUpperCase() + term.name.slice(1)}
+                  {term.isCurrent ? ' (current)' : ''}
+                </option>
+              ))}
+            </select>
+            <div className="flex gap-2">
+              <select
+                aria-label="Exam kind"
+                className="h-11 flex-1 rounded-md border border-border bg-card px-3 text-sm"
+                value={kind}
+                onChange={(event) => setKind(event.target.value as 'test' | 'exam')}
+              >
+                <option value="test">Test</option>
+                <option value="exam">Exam</option>
+              </select>
+              <Input
+                aria-label="Duration in minutes"
+                type="number"
+                min={5}
+                max={240}
+                className="w-28"
+                value={duration}
+                onChange={(event) => setDuration(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-1 text-sm font-medium">Classes</legend>
+              {(classes.data ?? []).map((row) => (
+                <label key={row.id} className="flex min-h-9 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={classIds.includes(row.id)}
+                    onChange={() => toggle(classIds, row.id, setClassIds)}
+                  />
+                  {row.levelName} {row.name}
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-1 text-sm font-medium">
+                Questions {bankId ? '' : '(select a bank)'}
+              </legend>
+              <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                {(questions.data ?? []).map((question, index) => (
+                  <label key={question.id} className="flex min-h-9 items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={questionIds.includes(question.id)}
+                      onChange={() => toggle(questionIds, question.id, setQuestionIds)}
+                    />
+                    <span>
+                      {index + 1}. {question.text}
+                    </span>
+                  </label>
+                ))}
+                {bankId && (questions.data ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No questions in this bank</p>
+                ) : null}
+              </div>
+            </fieldset>
+          </div>
+
+          <Button
+            type="submit"
+            disabled={
+              createExam.isPending ||
+              !title ||
+              !subjectId ||
+              classIds.length === 0 ||
+              questionIds.length === 0
+            }
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Create exam
+          </Button>
+          <ErrorText error={createExam.error} />
+        </form>
+
+        <ul className="flex flex-col gap-2">
+          {(exams.data ?? []).length === 0 ? (
+            <li className="text-sm text-muted-foreground">No exams yet</li>
+          ) : (
+            exams.data?.map((exam) => (
+              <li key={exam.id} className="rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{exam.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {exam.subjectName} · {exam.kind} · {exam.durationMinutes} min ·{' '}
+                      {exam.questionCount} questions · {exam.status}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {exam.status !== 'live' ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setStatus.mutate({ id: exam.id, status: 'live' })}
+                      >
+                        Go live
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        onClick={() => setStatus.mutate({ id: exam.id, status: 'closed' })}
+                      >
+                        Close
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      onClick={() => setOpenExamId(openExamId === exam.id ? null : exam.id)}
+                    >
+                      Analytics
+                    </Button>
+                  </div>
+                </div>
+                {openExamId === exam.id && analytics.data ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {analytics.data.attempts} attempts, {analytics.data.submitted} submitted,{' '}
+                    {analytics.data.notTaken} not taken, average {analytics.data.averageScore ?? '-'}
+                    , highest {analytics.data.highest ?? '-'}, lowest {analytics.data.lowest ?? '-'}
+                  </p>
+                ) : null}
+              </li>
+            ))
+          )}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ErrorText({ error }: { error: unknown }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'Something went wrong'}
+    </p>
+  );
+}

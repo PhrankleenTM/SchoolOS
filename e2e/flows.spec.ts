@@ -1,0 +1,53 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function staffLogin(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('Registration number, email or phone').fill('principal@greenfield.test');
+  await page.getByLabel('Password').fill('Staff@123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
+}
+
+test('staff can open a student profile and move through its tabs', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Students' }).click();
+  await expect(page.getByRole('heading', { name: 'Students' })).toBeVisible();
+
+  await page.locator('tbody tr').first().getByRole('link').first().click();
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  await page.getByRole('tab', { name: 'Fees' }).click();
+  await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Tests & Exams' }).click();
+  await expect(page.getByRole('heading', { name: 'Score sheet' })).toBeVisible();
+});
+
+test('staff can preview class promotion', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Academics' }).click();
+  await page.getByRole('tab', { name: 'Promotion' }).click();
+
+  await expect(page.getByRole('heading', { name: 'End-of-term rollover' })).toBeVisible();
+  await expect(page.getByText(/Planned:/)).toBeVisible();
+});
+
+test('student portal shows attendance, results and fees', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');
+  await page.getByLabel('Password').fill('Student@123');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: /Hello/ })).toBeVisible();
+
+  await page.goto('/portal/attendance');
+  await expect(page.getByRole('heading', { level: 1, name: /attendance/i })).toBeVisible();
+
+  await page.goto('/portal/results');
+  await expect(page.getByRole('heading', { level: 1, name: /results/i })).toBeVisible();
+
+  await page.goto('/portal/fees');
+  await expect(page.getByRole('heading', { level: 1, name: /fees/i })).toBeVisible();
+});

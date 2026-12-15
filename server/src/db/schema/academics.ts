@@ -1,0 +1,131 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from './auth.js';
+import { idColumn, timestamps } from './columns.js';
+import { resultStatus } from './enums.js';
+import { students } from './people.js';
+import { classes, schoolIdColumn, subjects, terms } from './school.js';
+
+export const assessmentTypes = pgTable(
+  'assessment_types',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    name: text('name').notNull(),
+    maxScore: integer('max_score').notNull(),
+    orderIndex: integer('order_index').notNull().default(0),
+    isExam: boolean('is_exam').notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('assessment_types_school_name_idx').on(t.schoolId, t.name)],
+);
+
+export const gradingScales = pgTable(
+  'grading_scales',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    name: text('name').notNull(),
+    isDefault: boolean('is_default').notNull().default(false),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('grading_scales_school_name_idx').on(t.schoolId, t.name)],
+);
+
+export const gradingScaleRanges = pgTable(
+  'grading_scale_ranges',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    gradingScaleId: uuid('grading_scale_id')
+      .notNull()
+      .references(() => gradingScales.id, { onDelete: 'cascade' }),
+    minScore: integer('min_score').notNull(),
+    maxScore: integer('max_score').notNull(),
+    grade: text('grade').notNull(),
+    remark: text('remark'),
+    orderIndex: integer('order_index').notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [index('grading_ranges_scale_idx').on(t.gradingScaleId)],
+);
+
+export const scores = pgTable(
+  'scores',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    assessmentTypeId: uuid('assessment_type_id')
+      .notNull()
+      .references(() => assessmentTypes.id, { onDelete: 'cascade' }),
+    score: numeric('score', { precision: 6, scale: 2 }).notNull(),
+    source: text('source').notNull().default('manual'),
+    enteredBy: uuid('entered_by').references(() => users.id, { onDelete: 'set null' }),
+    locked: boolean('locked').notNull().default(false),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('scores_unique_idx').on(
+      t.studentId,
+      t.subjectId,
+      t.termId,
+      t.assessmentTypeId,
+    ),
+    index('scores_school_term_idx').on(t.schoolId, t.termId),
+  ],
+);
+
+export const results = pgTable(
+  'results',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    total: numeric('total', { precision: 8, scale: 2 }),
+    average: numeric('average', { precision: 6, scale: 2 }),
+    position: integer('position'),
+    subjectBreakdown: jsonb('subject_breakdown').$type<unknown>().notNull().default({}),
+    teacherRemark: text('teacher_remark'),
+    principalRemark: text('principal_remark'),
+    status: resultStatus('status').notNull().default('draft'),
+    withheld: boolean('withheld').notNull().default(false),
+    incomplete: boolean('incomplete').notNull().default(false),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('results_student_term_idx').on(t.studentId, t.termId),
+    index('results_school_term_idx').on(t.schoolId, t.termId),
+  ],
+);

@@ -1,0 +1,749 @@
+import { and, asc, count, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  classes,
+  classLevels,
+  feeItems,
+  feeStructures,
+  guardians,
+  invoiceItems,
+  invoices,
+  paymentProviderConfigs,
+  payments,
+  receipts,
+  schools,
+  studentGuardians,
+  students,
+  terms,
+  users,
+} from '../db/schema/index.js';
+import { loadSession } from '../middleware/session.js';
+import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { allProviders, getProvider } from '../payments/registry.js';
+import { resolveChild } from '../lib/portal.js';
+import type { AppEnv } from '../types.js';
+
+export const feesRoutes = new Hono<AppEnv>();
+
+feesRoutes.use('*', loadSession, tenantDb);
+
+const money = requireRole('school_admin', 'bursar');
+
+const structureInput = z.object({
+  classLevelId: z.string().uuid(),
+  termId: z.string().uuid(),
+  name: z.string().min(2).max(120),
+  items: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(120),
+        amountKobo: z.number().int().positive(),
+        isOptional: z.boolean().optional(),
+      }),
+    )
+    .min(1),
+});
+
+const generateInput = z.object({ classId: z.string().uuid(), termId: z.string().uuid() });
+
+const manualPaymentInput = z.object({
+  invoiceId: z.string().uuid(),
+  amountKobo: z.number().int().positive(),
+  method: z.enum(['cash', 'transfer', 'pos', 'other']),
+  reference: z.string().max(120).optional(),
+});
+
+feesRoutes.get('/structures', async (c) => {
+  const tx = c.get('db');
+  const structures = await tx
+    .select()
+    .from(feeStructures)
+    .orderBy(desc(feeStructures.createdAt));
+  const items = await tx.select().from(feeItems);
+  return c.json(
+    structures.map((structure) => ({
+      ...structure,
+      items: items.filter((item) => item.feeStructureId === structure.id),
+    })),
+  );
+});
+
+feesRoutes.post('/structures', money, async (c) => {
+  const parsed = structureInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid input', details: parsed.error.flatten() }, 400);
+  }
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const input = parsed.data;
+
+  try {
+    const result = await tx.transaction(async (nested) => {
+      const [structure] = await nested
+        .insert(feeStructures)
+        .values({
+          schoolId,
+          classLevelId: input.classLevelId,
+          termId: input.termId,
+          name: input.name,
+        })
+        .returning();
+
+      await nested.insert(feeItems).values(
+        input.items.map((item) => ({
+          schoolId,
+          feeStructureId: structure.id,
+          name: item.name,
+          amountKobo: item.amountKobo,
+          isOptional: item.isOptional ?? false,
+        })),
+      );
+
+      return structure;
+    });
+
+    return c.json(result, 201);
+  } catch {
+    return c.json({ error: 'A fee structure for this class and term exists' }, 409);
+  }
+});
+
+feesRoutes.delete('/structures/:id', money, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(feeStructures)
+    .where(eq(feeStructures.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+feesRoutes.post('/invoices/generate', money, async (c) => {
+  const parsed = generateInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const { classId, termId } = parsed.data;
+
+  const [klass] = await tx
+    .select()
+    .from(classes)
+    .where(eq(classes.id, classId))
+    .limit(1);
+  if (!klass) return c.json({ error: 'Class not found' }, 404);
+
+  const [structure] = await tx
+    .select()
+    .from(feeStructures)
+    .where(and(eq(feeStructures.classLevelId, klass.classLevelId), eq(feeStructures.termId, termId)))
+    .limit(1);
+  if (!structure) {
+    return c.json({ error: 'No fee structure for this class level and term' }, 400);
+  }
+
+  const items = await tx
+    .select()
+    .from(feeItems)
+    .where(eq(feeItems.feeStructureId, structure.id));
+  const total = items.reduce((sum, item) => sum + item.amountKobo, 0);
+
+  const roster = await tx
+    .select({ studentId: students.id })
+    .from(students)
+    .where(and(eq(students.classId, classId), isNull(students.deletedAt)));
+
+  const [existingRow] = await tx
+    .select({ value: count() })
+    .from(invoices)
+    .where(eq(invoices.schoolId, schoolId));
+  let sequence = existingRow.value + 1;
+  let created = 0;
+  let skipped = 0;
+
+  for (const student of roster) {
+    const [existing] = await tx
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(and(eq(invoices.studentId, student.studentId), eq(invoices.termId, termId)))
+      .limit(1);
+    if (existing) {
+      skipped += 1;
+      continue;
+    }
+
+    const [invoice] = await tx
+      .insert(invoices)
+      .values({
+        schoolId,
+        studentId: student.studentId,
+        termId,
+        invoiceNumber: `INV-${new Date().getFullYear()}-${String(sequence).padStart(4, '0')}`,
+        totalKobo: total,
+        paidKobo: 0,
+        balanceKobo: total,
+        status: total === 0 ? 'paid' : 'unpaid',
+      })
+      .returning();
+    sequence += 1;
+
+    await tx.insert(invoiceItems).values(
+      items.map((item) => ({
+        schoolId,
+        invoiceId: invoice.id,
+        description: item.name,
+        amountKobo: item.amountKobo,
+      })),
+    );
+    created += 1;
+  }
+
+  return c.json({ created, skipped, totalKobo: total });
+});
+
+feesRoutes.get('/invoices', async (c) => {
+  const tx = c.get('db');
+  const termId = c.req.query('termId');
+  const classId = c.req.query('classId');
+  const status = c.req.query('status');
+  const page = Math.max(1, Number(c.req.query('page') ?? 1));
+  const pageSize = Math.min(50, Math.max(5, Number(c.req.query('pageSize') ?? 10)));
+
+  const filters = [];
+  if (termId) filters.push(eq(invoices.termId, termId));
+  if (classId) filters.push(eq(students.classId, classId));
+  if (status === 'unpaid' || status === 'partial' || status === 'paid' || status === 'cancelled') {
+    filters.push(eq(invoices.status, status));
+  }
+  const where = filters.length > 0 ? and(...filters) : undefined;
+
+  const rows = await tx
+    .select({
+      id: invoices.id,
+      invoiceNumber: invoices.invoiceNumber,
+      studentName: users.name,
+      regNumber: users.regNumber,
+      totalKobo: invoices.totalKobo,
+      paidKobo: invoices.paidKobo,
+      balanceKobo: invoices.balanceKobo,
+      status: invoices.status,
+      dueDate: invoices.dueDate,
+      classId: students.classId,
+    })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(where)
+    .orderBy(asc(users.name))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  const [total] = await tx
+    .select({ value: count() })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .where(where);
+
+  return c.json({ rows, total: total.value, page, pageSize });
+});
+
+feesRoutes.get('/invoices/:id', async (c) => {
+  const tx = c.get('db');
+  const [invoice] = await tx
+    .select()
+    .from(invoices)
+    .where(eq(invoices.id, c.req.param('id')))
+    .limit(1);
+  if (!invoice) return c.json({ error: 'Not found' }, 404);
+
+  const items = await tx
+    .select()
+    .from(invoiceItems)
+    .where(eq(invoiceItems.invoiceId, invoice.id));
+  const paymentRows = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.invoiceId, invoice.id))
+    .orderBy(desc(payments.createdAt));
+  const receiptRows = await tx
+    .select()
+    .from(receipts)
+    .where(eq(receipts.schoolId, invoice.schoolId));
+
+  return c.json({
+    invoice,
+    items,
+    payments: paymentRows,
+    receipts: receiptRows.filter((receipt) =>
+      paymentRows.some((payment) => payment.id === receipt.paymentId),
+    ),
+  });
+});
+
+feesRoutes.post('/payments/manual', money, async (c) => {
+  const parsed = manualPaymentInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
+  const input = parsed.data;
+
+  const [invoice] = await tx
+    .select()
+    .from(invoices)
+    .where(eq(invoices.id, input.invoiceId))
+    .limit(1);
+  if (!invoice) return c.json({ error: 'Invoice not found' }, 404);
+  if (input.amountKobo > invoice.balanceKobo) {
+    return c.json({ error: 'Amount is more than the outstanding balance' }, 400);
+  }
+
+  const [receiptRow] = await tx
+    .select({ value: count() })
+    .from(receipts)
+    .where(eq(receipts.schoolId, schoolId));
+
+  const [payment] = await tx
+    .insert(payments)
+    .values({
+      schoolId,
+      invoiceId: invoice.id,
+      studentId: invoice.studentId,
+      amountKobo: input.amountKobo,
+      method: input.method,
+      provider: 'manual',
+      providerReference: input.reference,
+      internalReference: `PAY-${Date.now()}`,
+      status: 'success',
+      verifiedAt: new Date(),
+      paidAt: new Date(),
+      recordedBy: session.user.id,
+    })
+    .returning();
+
+  const paidKobo = invoice.paidKobo + input.amountKobo;
+  const balanceKobo = invoice.totalKobo - paidKobo;
+  const [updated] = await tx
+    .update(invoices)
+    .set({
+      paidKobo,
+      balanceKobo,
+      status: balanceKobo === 0 ? 'paid' : paidKobo > 0 ? 'partial' : 'unpaid',
+    })
+    .where(eq(invoices.id, invoice.id))
+    .returning();
+
+  const [receipt] = await tx
+    .insert(receipts)
+    .values({
+      schoolId,
+      paymentId: payment.id,
+      receiptNumber: `RCP-${new Date().getFullYear()}-${String(receiptRow.value + 1).padStart(4, '0')}`,
+    })
+    .returning();
+
+  return c.json({ payment, receipt, invoice: updated }, 201);
+});
+
+feesRoutes.get('/summary', async (c) => {
+  const termId = c.req.query('termId');
+  const where = termId ? eq(invoices.termId, termId) : undefined;
+
+  const [row] = await c
+    .get('db')
+    .select({
+      expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
+      collected: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
+      outstanding: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
+      invoices: count(),
+    })
+    .from(invoices)
+    .where(where);
+
+  return c.json(row);
+});
+
+feesRoutes.get('/reports/summary', money, async (c) => {
+  const termId = c.req.query('termId');
+  const where = termId ? eq(invoices.termId, termId) : undefined;
+  const tx = c.get('db');
+
+  const totalsSelect = {
+    expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
+    collected: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
+    outstanding: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
+    invoices: count(),
+  };
+
+  const [overall] = await tx.select(totalsSelect).from(invoices).where(where);
+
+  const byStatus = await tx
+    .select({ status: invoices.status, ...totalsSelect })
+    .from(invoices)
+    .where(where)
+    .groupBy(invoices.status);
+
+  const byClass = await tx
+    .select({
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      students: sql<number>`count(distinct ${invoices.studentId})::int`,
+      ...totalsSelect,
+    })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(where)
+    .groupBy(students.classId, classes.name, classLevels.name)
+    .orderBy(asc(classLevels.name), asc(classes.name));
+
+  return c.json({ termId: termId ?? null, overall, byStatus, byClass });
+});
+
+feesRoutes.get('/reports/debtors', money, async (c) => {
+  const termId = c.req.query('termId');
+  const classId = c.req.query('classId');
+
+  const filters = [gt(invoices.balanceKobo, 0)];
+  if (termId) filters.push(eq(invoices.termId, termId));
+  if (classId) filters.push(eq(students.classId, classId));
+
+  const rows = await c
+    .get('db')
+    .select({
+      studentId: students.id,
+      name: users.name,
+      regNumber: users.regNumber,
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      invoices: count(),
+      expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
+      paid: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
+      balance: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
+      oldestDue: sql<string | null>`min(${invoices.dueDate})`,
+    })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(and(...filters))
+    .groupBy(
+      students.id,
+      users.name,
+      users.regNumber,
+      students.classId,
+      classes.name,
+      classLevels.name,
+    )
+    .orderBy(desc(sql`coalesce(sum(${invoices.balanceKobo}), 0)`));
+
+  const totals = rows.reduce(
+    (sum, row) => ({
+      expected: sum.expected + row.expected,
+      paid: sum.paid + row.paid,
+      balance: sum.balance + row.balance,
+    }),
+    { expected: 0, paid: 0, balance: 0 },
+  );
+
+  return c.json({ rows, totals: { ...totals, students: rows.length } });
+});
+
+feesRoutes.get('/reports/debtors/:studentId/statement', money, async (c) => {
+  const tx = c.get('db');
+  const studentId = c.req.param('studentId');
+  const termId = c.req.query('termId');
+
+  const [student] = await tx
+    .select({
+      id: students.id,
+      name: users.name,
+      regNumber: users.regNumber,
+      email: users.email,
+      phone: users.phone,
+      status: students.status,
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      admissionDate: students.admissionDate,
+    })
+    .from(students)
+    .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(eq(students.id, studentId))
+    .limit(1);
+
+  if (!student) return c.json({ error: 'Not found' }, 404);
+
+  const filters = [eq(invoices.studentId, studentId)];
+  if (termId) filters.push(eq(invoices.termId, termId));
+  const invoiceRows = await tx
+    .select()
+    .from(invoices)
+    .where(and(...filters))
+    .orderBy(asc(invoices.createdAt));
+
+  const invoiceIds = invoiceRows.map((row) => row.id);
+  const itemRows =
+    invoiceIds.length > 0
+      ? await tx
+          .select()
+          .from(invoiceItems)
+          .where(inArray(invoiceItems.invoiceId, invoiceIds))
+      : [];
+  const paymentRows =
+    invoiceIds.length > 0
+      ? await tx
+          .select()
+          .from(payments)
+          .where(
+            and(inArray(payments.invoiceId, invoiceIds), eq(payments.status, 'success')),
+          )
+          .orderBy(asc(payments.paidAt))
+      : [];
+  const receiptRows =
+    paymentRows.length > 0
+      ? await tx
+          .select()
+          .from(receipts)
+          .where(inArray(receipts.paymentId, paymentRows.map((row) => row.id)))
+      : [];
+
+  const guardianRows = await tx
+    .select({
+      id: guardians.id,
+      firstName: guardians.firstName,
+      lastName: guardians.lastName,
+      phone: guardians.phone,
+      email: guardians.email,
+      relationship: guardians.relationship,
+      isPrimary: studentGuardians.isPrimary,
+    })
+    .from(studentGuardians)
+    .innerJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
+    .where(eq(studentGuardians.studentId, studentId));
+
+  const [school] = await tx
+    .select()
+    .from(schools)
+    .where(eq(schools.id, c.get('schoolId')!))
+    .limit(1);
+  const [term] = termId
+    ? await tx.select().from(terms).where(eq(terms.id, termId)).limit(1)
+    : [];
+
+  return c.json({
+    student,
+    school: {
+      name: school?.name,
+      logoUrl: school?.logoUrl,
+      motto: school?.motto,
+      address: school?.address,
+      phone: school?.phone,
+      email: school?.email,
+    },
+    term: term ?? null,
+    guardians: guardianRows,
+    invoices: invoiceRows.map((invoice) => ({
+      ...invoice,
+      items: itemRows.filter((item) => item.invoiceId === invoice.id),
+      payments: paymentRows
+        .filter((payment) => payment.invoiceId === invoice.id)
+        .map((payment) => ({
+          ...payment,
+          receipt: receiptRows.find((receipt) => receipt.paymentId === payment.id) ?? null,
+        })),
+    })),
+    summary: {
+      expected: invoiceRows.reduce((sum, row) => sum + row.totalKobo, 0),
+      paid: invoiceRows.reduce((sum, row) => sum + row.paidKobo, 0),
+      balance: invoiceRows.reduce((sum, row) => sum + row.balanceKobo, 0),
+    },
+  });
+});
+
+feesRoutes.get('/me', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+
+  const resolved = await resolveChild(tx, session.user, c.req.query('studentId'));
+  if ('error' in resolved) {
+    return c.json({ error: resolved.error }, 403);
+  }
+
+  const rows = await tx
+    .select({
+      id: invoices.id,
+      invoiceNumber: invoices.invoiceNumber,
+      totalKobo: invoices.totalKobo,
+      paidKobo: invoices.paidKobo,
+      balanceKobo: invoices.balanceKobo,
+      status: invoices.status,
+      termId: invoices.termId,
+      createdAt: invoices.createdAt,
+    })
+    .from(invoices)
+    .where(eq(invoices.studentId, resolved.child.studentId))
+    .orderBy(desc(invoices.createdAt));
+
+  return c.json({
+    child: resolved.child,
+    invoices: rows,
+    summary: {
+      expected: rows.reduce((sum, row) => sum + row.totalKobo, 0),
+      paid: rows.reduce((sum, row) => sum + row.paidKobo, 0),
+      balance: rows.reduce((sum, row) => sum + row.balanceKobo, 0),
+    },
+  });
+});
+
+feesRoutes.post('/invoices/:id/pay', async (c) => {
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+
+  const [invoice] = await tx
+    .select()
+    .from(invoices)
+    .where(eq(invoices.id, c.req.param('id')))
+    .limit(1);
+  if (!invoice) return c.json({ error: 'Not found' }, 404);
+  if (invoice.balanceKobo <= 0) return c.json({ error: 'This invoice is fully paid' }, 400);
+
+  const configs = await tx
+    .select()
+    .from(paymentProviderConfigs)
+    .where(eq(paymentProviderConfigs.schoolId, schoolId));
+  const enabled = configs.filter((row) => row.enabled);
+  const chosen = enabled.find((row) => row.isDefault) ?? enabled[0];
+  const provider = chosen ? getProvider(chosen.provider) : getProvider('paystack');
+  if (!provider) return c.json({ error: 'No payment provider is enabled' }, 400);
+
+  const [student] = await tx
+    .select({ name: users.name, email: users.email })
+    .from(students)
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(eq(students.id, invoice.studentId))
+    .limit(1);
+
+  const reference = `${invoice.invoiceNumber}-${Date.now().toString(36)}`;
+
+  try {
+    const checkout = await provider.initializePayment(
+      {
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber,
+        balanceKobo: invoice.balanceKobo,
+        studentName: student?.name ?? 'Student',
+        email: student?.email,
+        reference,
+      },
+      { email: student?.email ?? undefined, name: student?.name },
+    );
+
+    await tx.insert(payments).values({
+      schoolId,
+      invoiceId: invoice.id,
+      studentId: invoice.studentId,
+      amountKobo: invoice.balanceKobo,
+      method: 'online',
+      provider: provider.key,
+      providerReference: checkout.providerReference,
+      internalReference: reference,
+      status: 'pending',
+    });
+
+    return c.json({ checkoutUrl: checkout.checkoutUrl, provider: provider.key });
+  } catch (cause) {
+    return c.json(
+      { error: cause instanceof Error ? cause.message : 'Could not start payment' },
+      503,
+    );
+  }
+});
+
+feesRoutes.get('/providers', async (c) => {
+  const configs = await c
+    .get('db')
+    .select()
+    .from(paymentProviderConfigs)
+    .where(eq(paymentProviderConfigs.schoolId, c.get('schoolId')!));
+
+  return c.json(
+    allProviders.map((provider) => {
+      const config = configs.find((row) => row.provider === provider.key);
+      return {
+        key: provider.key,
+        displayName: provider.displayName,
+        supportedMethods: provider.supportedMethods,
+        enabled: config?.enabled ?? false,
+        isDefault: config?.isDefault ?? false,
+        mode: config?.mode ?? 'test',
+      };
+    }),
+  );
+});
+
+feesRoutes.patch('/providers/:key', requireRole('school_admin'), async (c) => {
+  const key = c.req.param('key');
+  if (!getProvider(key)) return c.json({ error: 'Unknown provider' }, 404);
+
+  const parsed = z
+    .object({
+      enabled: z.boolean().optional(),
+      isDefault: z.boolean().optional(),
+      mode: z.enum(['test', 'live']).optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+
+  if (parsed.data.isDefault) {
+    await tx
+      .update(paymentProviderConfigs)
+      .set({ isDefault: false })
+      .where(eq(paymentProviderConfigs.schoolId, schoolId));
+  }
+
+  const [existing] = await tx
+    .select()
+    .from(paymentProviderConfigs)
+    .where(
+      and(
+        eq(paymentProviderConfigs.schoolId, schoolId),
+        eq(paymentProviderConfigs.provider, key),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    const [row] = await tx
+      .update(paymentProviderConfigs)
+      .set(parsed.data)
+      .where(eq(paymentProviderConfigs.id, existing.id))
+      .returning();
+    return c.json(row);
+  }
+
+  const [row] = await tx
+    .insert(paymentProviderConfigs)
+    .values({
+      schoolId,
+      provider: key,
+      enabled: parsed.data.enabled ?? false,
+      isDefault: parsed.data.isDefault ?? false,
+      mode: parsed.data.mode ?? 'test',
+    })
+    .returning();
+
+  return c.json(row, 201);
+});

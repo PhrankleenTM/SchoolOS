@@ -1,0 +1,279 @@
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import {
+  assessmentTypes,
+  scores,
+  students,
+  teacherAssignments,
+  users,
+} from '../db/schema/index.js';
+import { loadSession } from '../middleware/session.js';
+import { requireRole, tenantDb } from '../middleware/tenant.js';
+import type { AppEnv } from '../types.js';
+import type { TenantDb } from '../lib/tenant.js';
+
+export const assessmentsRoutes = new Hono<AppEnv>();
+
+assessmentsRoutes.use('*', loadSession, tenantDb);
+
+const admin = requireRole('school_admin');
+
+const typeInput = z.object({
+  name: z.string().min(1).max(40),
+  maxScore: z.number().int().positive().max(100),
+  orderIndex: z.number().int().min(0).optional(),
+  isExam: z.boolean().optional(),
+});
+
+const scoreInput = z.object({
+  classId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  termId: z.string().uuid(),
+  entries: z
+    .array(
+      z.object({
+        studentId: z.string().uuid(),
+        assessmentTypeId: z.string().uuid(),
+        score: z.number().min(0).max(100),
+      }),
+    )
+    .min(1)
+    .max(2000),
+});
+
+const lockInput = z.object({
+  classId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  termId: z.string().uuid(),
+  locked: z.boolean(),
+});
+
+async function teacherAssigned(
+  tx: TenantDb,
+  userId: string,
+  classId: string,
+  subjectId: string,
+  termId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: teacherAssignments.id })
+    .from(teacherAssignments)
+    .where(
+      and(
+        eq(teacherAssignments.teacherId, userId),
+        eq(teacherAssignments.classId, classId),
+        eq(teacherAssignments.subjectId, subjectId),
+        eq(teacherAssignments.termId, termId),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+assessmentsRoutes.get('/types', async (c) => {
+  const rows = await c
+    .get('db')
+    .select()
+    .from(assessmentTypes)
+    .orderBy(asc(assessmentTypes.orderIndex));
+  return c.json(rows);
+});
+
+assessmentsRoutes.post('/types', admin, async (c) => {
+  const parsed = typeInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const existing = await tx
+    .select({ maxScore: assessmentTypes.maxScore })
+    .from(assessmentTypes)
+    .where(eq(assessmentTypes.schoolId, c.get('schoolId')!));
+  const total = existing.reduce((sum, row) => sum + row.maxScore, 0);
+
+  if (total + parsed.data.maxScore > 100) {
+    return c.json({ error: 'Assessment components cannot exceed 100 total' }, 400);
+  }
+
+  const [row] = await tx
+    .insert(assessmentTypes)
+    .values({ schoolId: c.get('schoolId')!, ...parsed.data })
+    .returning();
+  return c.json(row, 201);
+});
+
+assessmentsRoutes.delete('/types/:id', admin, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(assessmentTypes)
+    .where(eq(assessmentTypes.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+assessmentsRoutes.get('/scores', async (c) => {
+  const classId = c.req.query('classId');
+  const subjectId = c.req.query('subjectId');
+  const termId = c.req.query('termId');
+  if (!classId || !subjectId || !termId) {
+    return c.json({ error: 'classId, subjectId and termId are required' }, 400);
+  }
+
+  const tx = c.get('db');
+  const types = await tx
+    .select()
+    .from(assessmentTypes)
+    .orderBy(asc(assessmentTypes.orderIndex));
+
+  const roster = await tx
+    .select({ studentId: students.id, name: users.name, regNumber: users.regNumber })
+    .from(students)
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(and(eq(students.classId, classId), isNull(students.deletedAt)))
+    .orderBy(asc(users.name));
+
+  const scoreRows = await tx
+    .select()
+    .from(scores)
+    .where(
+      and(
+        eq(scores.classId, classId),
+        eq(scores.subjectId, subjectId),
+        eq(scores.termId, termId),
+      ),
+    );
+
+  const byStudent = new Map<
+    string,
+    Record<string, { score: string; locked: boolean; source: string }>
+  >();
+  for (const row of scoreRows) {
+    const entry = byStudent.get(row.studentId) ?? {};
+    entry[row.assessmentTypeId] = {
+      score: row.score,
+      locked: row.locked,
+      source: row.source,
+    };
+    byStudent.set(row.studentId, entry);
+  }
+
+  return c.json({
+    types,
+    rows: roster.map((student) => ({
+      ...student,
+      scores: byStudent.get(student.studentId) ?? {},
+    })),
+  });
+});
+
+assessmentsRoutes.post('/scores', async (c) => {
+  const parsed = scoreInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const schoolId = c.get('schoolId')!;
+  const { classId, subjectId, termId, entries } = parsed.data;
+  const role = session.user.role ?? '';
+
+  if (role === 'teacher') {
+    const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
+    if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
+  } else if (role !== 'school_admin' && role !== 'exam_officer') {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const types = await tx.select().from(assessmentTypes);
+  const maxByType = new Map(types.map((row) => [row.id, row.maxScore]));
+
+  const existing = await tx
+    .select()
+    .from(scores)
+    .where(
+      and(
+        eq(scores.classId, classId),
+        eq(scores.subjectId, subjectId),
+        eq(scores.termId, termId),
+      ),
+    );
+  const existingByKey = new Map(
+    existing.map((row) => [`${row.studentId}:${row.assessmentTypeId}`, row]),
+  );
+
+  const errors: string[] = [];
+  for (const entry of entries) {
+    const max = maxByType.get(entry.assessmentTypeId);
+    if (max === undefined) {
+      errors.push('Unknown assessment type');
+      continue;
+    }
+    if (entry.score > max) {
+      errors.push(`Score ${entry.score} exceeds the maximum of ${max}`);
+    }
+    const current = existingByKey.get(`${entry.studentId}:${entry.assessmentTypeId}`);
+    if (current?.locked) {
+      errors.push('One or more scores are locked');
+    }
+    if (current?.source === 'cbt') {
+      errors.push('One or more scores came from a CBT exam and cannot be edited by hand');
+    }
+  }
+  if (errors.length > 0) {
+    return c.json({ error: [...new Set(errors)].join('. ') }, 422);
+  }
+
+  for (const entry of entries) {
+    const current = existingByKey.get(`${entry.studentId}:${entry.assessmentTypeId}`);
+    if (current) {
+      await tx
+        .update(scores)
+        .set({ score: String(entry.score), enteredBy: session.user.id })
+        .where(eq(scores.id, current.id));
+    } else {
+      await tx.insert(scores).values({
+        schoolId,
+        studentId: entry.studentId,
+        subjectId,
+        classId,
+        termId,
+        assessmentTypeId: entry.assessmentTypeId,
+        score: String(entry.score),
+        enteredBy: session.user.id,
+      });
+    }
+  }
+
+  return c.json({ saved: entries.length });
+});
+
+assessmentsRoutes.post('/scores/lock', async (c) => {
+  const parsed = lockInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const role = session.user.role ?? '';
+  const { classId, subjectId, termId, locked } = parsed.data;
+
+  if (locked) {
+    if (role === 'teacher') {
+      const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
+      if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
+    } else if (role !== 'school_admin' && role !== 'exam_officer') {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  } else if (role !== 'school_admin' && role !== 'exam_officer') {
+    return c.json({ error: 'Only an admin or exam officer can unlock scores' }, 403);
+  }
+
+  const updated = await tx
+    .update(scores)
+    .set({ locked, lockedAt: locked ? new Date() : null })
+    .where(
+      and(eq(scores.classId, classId), eq(scores.subjectId, subjectId), eq(scores.termId, termId)),
+    )
+    .returning({ id: scores.id });
+
+  return c.json({ updated: updated.length, locked });
+});

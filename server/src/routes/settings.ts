@@ -1,0 +1,65 @@
+import { eq } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { schools } from '../db/schema/index.js';
+import { loadSession } from '../middleware/session.js';
+import { requireRole, tenantDb } from '../middleware/tenant.js';
+import type { AppEnv } from '../types.js';
+
+export const settingsRoutes = new Hono<AppEnv>();
+
+settingsRoutes.use('*', loadSession, tenantDb);
+
+const input = z.object({
+  name: z.string().min(2).max(160).optional(),
+  motto: z.string().max(200).optional(),
+  address: z.string().max(300).optional(),
+  phone: z.string().max(40).optional(),
+  email: z.string().email().optional(),
+  logoUrl: z.string().url().optional(),
+  settings: z
+    .object({
+      attendanceEditWindowDays: z.number().int().min(0).max(30).optional(),
+      withholdResultsForUnpaidFees: z.boolean().optional(),
+      lateFeeGraceDays: z.number().int().min(0).max(60).optional(),
+    })
+    .optional(),
+});
+
+settingsRoutes.get('/', async (c) => {
+  const [school] = await c
+    .get('db')
+    .select()
+    .from(schools)
+    .where(eq(schools.id, c.get('schoolId')!))
+    .limit(1);
+  return c.json(school);
+});
+
+settingsRoutes.patch('/', requireRole('school_admin'), async (c) => {
+  const parsed = input.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [current] = await c
+    .get('db')
+    .select()
+    .from(schools)
+    .where(eq(schools.id, c.get('schoolId')!))
+    .limit(1);
+
+  const { settings, ...profile } = parsed.data;
+
+  const [row] = await c
+    .get('db')
+    .update(schools)
+    .set({
+      ...profile,
+      ...(settings
+        ? { settings: { ...(current?.settings ?? {}), ...settings } }
+        : {}),
+    })
+    .where(eq(schools.id, c.get('schoolId')!))
+    .returning();
+
+  return c.json(row);
+});

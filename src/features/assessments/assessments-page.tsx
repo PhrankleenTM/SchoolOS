@@ -1,0 +1,328 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Lock, Save, Unlock } from 'lucide-react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import { ApiError, apiFetch } from '../../lib/api';
+import { cn } from '../../lib/cn';
+import { useSession } from '../../lib/session';
+
+type TypeRow = { id: string; name: string; maxScore: number; isExam: boolean };
+type GridRow = {
+  studentId: string;
+  name: string;
+  regNumber: string | null;
+  scores: Record<string, { score: string; locked: boolean; source: string }>;
+};
+type Grid = { types: TypeRow[]; rows: GridRow[] };
+type ClassRow = { id: string; name: string; levelName: string };
+type SubjectRow = { id: string; name: string; code: string };
+type TermRow = { id: string; name: string; isCurrent: boolean };
+
+export function AssessmentsPage() {
+  const { data: session } = useSession();
+  const queryClient = useQueryClient();
+
+  const [classId, setClassId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [edits, setEdits] = useState<Record<string, string>>({});
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<SubjectRow[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<TermRow[]>('/api/academics/terms'),
+  });
+
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+  const ready = Boolean(classId && subjectId && effectiveTermId);
+
+  const grid = useQuery({
+    queryKey: ['score-grid', classId, subjectId, effectiveTermId],
+    queryFn: () =>
+      apiFetch<Grid>(
+        `/api/assessments/scores?classId=${classId}&subjectId=${subjectId}&termId=${effectiveTermId}`,
+      ),
+    enabled: ready,
+  });
+
+  const serverScores = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const row of grid.data?.rows ?? []) {
+      for (const [typeId, entry] of Object.entries(row.scores)) {
+        map[`${row.studentId}:${typeId}`] = entry.score;
+      }
+    }
+    return map;
+  }, [grid.data]);
+
+  const valueFor = (studentId: string, typeId: string): string => {
+    const key = `${studentId}:${typeId}`;
+    return edits[key] !== undefined ? edits[key] : (serverScores[key] ?? '');
+  };
+
+  const isLocked = (grid.data?.rows ?? []).some((row) =>
+    Object.values(row.scores).some((entry) => entry.locked),
+  );
+  const canUnlock =
+    session?.user.role === 'school_admin' || session?.user.role === 'exam_officer';
+
+  const save = useMutation({
+    mutationFn: () => {
+      const entries = (grid.data?.rows ?? []).flatMap((row) =>
+        (grid.data?.types ?? [])
+          .filter((type) => row.scores[type.id]?.source !== 'cbt')
+          .map((type) => ({
+            studentId: row.studentId,
+            assessmentTypeId: type.id,
+            raw: valueFor(row.studentId, type.id),
+          }))
+          .filter((entry) => entry.raw !== '')
+          .map((entry) => ({
+            studentId: entry.studentId,
+            assessmentTypeId: entry.assessmentTypeId,
+            score: Number(entry.raw),
+          })),
+      );
+      return apiFetch<{ saved: number }>('/api/assessments/scores', {
+        method: 'POST',
+        body: JSON.stringify({ classId, subjectId, termId: effectiveTermId, entries }),
+      });
+    },
+    onSuccess: () => {
+      setEdits({});
+      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, subjectId, effectiveTermId] });
+    },
+  });
+
+  const lock = useMutation({
+    mutationFn: (locked: boolean) =>
+      apiFetch<{ updated: number }>('/api/assessments/scores/lock', {
+        method: 'POST',
+        body: JSON.stringify({ classId, subjectId, termId: effectiveTermId, locked }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, subjectId, effectiveTermId] });
+    },
+  });
+
+  const rows = grid.data?.rows ?? [];
+  const types = grid.data?.types ?? [];
+  const completeStudents = rows.filter((row) =>
+    types.every((type) => valueFor(row.studentId, type.id) !== ''),
+  ).length;
+
+  const moveFocus = (
+    event: KeyboardEvent<HTMLInputElement>,
+    rowIndex: number,
+    typeIndex: number,
+  ) => {
+    if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    const nextRow = event.key === 'ArrowUp' ? rowIndex - 1 : rowIndex + 1;
+    document
+      .querySelector<HTMLInputElement>(`input[data-cell="${nextRow}-${typeIndex}"]`)
+      ?.focus();
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-heading text-2xl font-semibold">Assessments</h1>
+        <p className="text-muted-foreground">Enter and lock continuous assessment scores.</p>
+      </div>
+
+      <Card>
+        <CardContent className="flex flex-wrap gap-3 pt-6">
+          <select
+            aria-label="Class"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={classId}
+            onChange={(event) => {
+              setClassId(event.target.value);
+              setEdits({});
+            }}
+          >
+            <option value="">Select class</option>
+            {(classes.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.levelName} {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Subject"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={subjectId}
+            onChange={(event) => {
+              setSubjectId(event.target.value);
+              setEdits({});
+            }}
+          >
+            <option value="">Select subject</option>
+            {(subjects.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Term"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={effectiveTermId}
+            onChange={(event) => {
+              setTermId(event.target.value);
+              setEdits({});
+            }}
+          >
+            <option value="">Select term</option>
+            {(terms.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name.charAt(0).toUpperCase() + row.name.slice(1)}
+                {row.isCurrent ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+        </CardContent>
+      </Card>
+
+      {!ready ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            Select a class, subject and term to open the score grid.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="flex flex-col gap-4 pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                {completeStudents} of {rows.length} students fully scored
+                {isLocked ? ' (scores locked)' : ''}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => save.mutate()} disabled={isLocked || save.isPending}>
+                  <Save className="size-4" aria-hidden="true" />
+                  {save.isPending ? 'Saving...' : 'Save scores'}
+                </Button>
+                {isLocked ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => lock.mutate(false)}
+                    disabled={!canUnlock || lock.isPending}
+                    title={canUnlock ? 'Unlock scores' : 'Only an admin or exam officer can unlock'}
+                  >
+                    <Unlock className="size-4" aria-hidden="true" />
+                    Unlock
+                  </Button>
+                ) : (
+                  <Button variant="secondary" onClick={() => lock.mutate(true)} disabled={lock.isPending}>
+                    <Lock className="size-4" aria-hidden="true" />
+                    Lock
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {save.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {save.error instanceof ApiError ? save.error.message : 'Could not save'}
+              </p>
+            ) : null}
+            {lock.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {lock.error instanceof ApiError ? lock.error.message : 'Could not update lock'}
+              </p>
+            ) : null}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-muted-foreground">
+                    <th className="p-2 font-medium">Student</th>
+                    {types.map((type) => (
+                      <th key={type.id} className="p-2 font-medium">
+                        {type.name}
+                        <span className="block text-xs">/{type.maxScore}</span>
+                      </th>
+                    ))}
+                    <th className="p-2 text-right font-medium">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={types.length + 2} className="p-6 text-center text-muted-foreground">
+                        No students in this class
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((row, rowIndex) => {
+                      const total = types.reduce(
+                        (sum, type) => sum + (Number(valueFor(row.studentId, type.id)) || 0),
+                        0,
+                      );
+                      return (
+                        <tr key={row.studentId} className="border-b border-border">
+                          <td className="p-2">
+                            <p className="font-medium">{row.name}</p>
+                            <p className="font-mono text-xs text-muted-foreground">
+                              {row.regNumber ?? 'No reg number'}
+                            </p>
+                          </td>
+                          {types.map((type, typeIndex) => {
+                            const value = valueFor(row.studentId, type.id);
+                            const entry = row.scores[type.id];
+                            const isCbt = entry?.source === 'cbt';
+                            const invalid = value !== '' && Number(value) > type.maxScore;
+                            return (
+                              <td key={type.id} className="p-2">
+                                <Input
+                                  aria-label={`${type.name} for ${row.name}`}
+                                  data-cell={`${rowIndex}-${typeIndex}`}
+                                  type="number"
+                                  min={0}
+                                  max={type.maxScore}
+                                  step="0.5"
+                                  disabled={isLocked || isCbt}
+                                  aria-invalid={invalid}
+                                  title={isCbt ? 'Entered by a CBT exam' : undefined}
+                                  className={cn('w-24', invalid && 'border-destructive')}
+                                  value={value}
+                                  onChange={(event) =>
+                                    setEdits((current) => ({
+                                      ...current,
+                                      [`${row.studentId}:${type.id}`]: event.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(event) => moveFocus(event, rowIndex, typeIndex)}
+                                />
+                                {isCbt ? (
+                                  <span className="mt-1 block text-xs text-muted-foreground">CBT</span>
+                                ) : null}
+                              </td>
+                            );
+                          })}
+                          <td className="p-2 text-right font-mono font-medium">{total}</td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

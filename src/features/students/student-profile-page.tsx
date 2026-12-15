@@ -1,0 +1,903 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CreditCard,
+  FileText,
+  GraduationCap,
+  MonitorCheck,
+  Users,
+} from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table';
+import { apiFetch } from '../../lib/api';
+import { cn } from '../../lib/cn';
+
+type Profile = {
+  id: string;
+  userId: string;
+  name: string;
+  regNumber: string | null;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  gender: string | null;
+  dateOfBirth: string | null;
+  admissionDate: string | null;
+  classId: string | null;
+  className: string | null;
+  levelName: string | null;
+};
+
+type Guardian = {
+  id: string;
+  userId: string | null;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  email: string | null;
+  relationship: string | null;
+  address: string | null;
+  isPrimary: boolean;
+};
+
+type Term = {
+  id: string;
+  name: string;
+  isCurrent: boolean;
+  startDate: string | null;
+  endDate: string | null;
+};
+
+type Invoice = {
+  id: string;
+  invoiceNumber: string;
+  totalKobo: number;
+  paidKobo: number;
+  balanceKobo: number;
+  status: string;
+  dueDate: string | null;
+  createdAt: string;
+};
+
+type Payment = {
+  id: string;
+  invoiceId: string;
+  amountKobo: number;
+  method: string | null;
+  provider: string | null;
+  status: string;
+  paidAt: string | null;
+  createdAt: string;
+};
+
+type ExamAttempt = {
+  id: string;
+  attemptNumber: number;
+  status: string;
+  score: string | null;
+  maxScore: string | null;
+  startedAt: string;
+  submittedAt: string | null;
+};
+
+type ExamEntry = {
+  examId: string;
+  title: string;
+  subjectName: string;
+  kind: string;
+  examStatus: string;
+  durationMinutes: number;
+  attempts: ExamAttempt[];
+  latestAttempt: ExamAttempt | null;
+  takenOnPlatform: boolean;
+};
+
+type Score = {
+  subjectId: string;
+  subjectName: string;
+  assessmentTypeId: string;
+  assessmentName: string;
+  maxScore: number;
+  score: string;
+  source: string;
+  locked: boolean;
+};
+
+type AssessmentType = {
+  id: string;
+  name: string;
+  maxScore: number;
+  isExam: boolean;
+  orderIndex: number;
+};
+
+type Breakdown = {
+  subjectId: string;
+  subjectName: string;
+  total: number;
+  grade: string;
+  remark: string;
+  position: number | null;
+  missing?: number;
+  cbtTotal?: number;
+  manualTotal?: number;
+  components?: {
+    assessmentTypeId: string;
+    name: string;
+    maxScore: number;
+    score: number | null;
+    source: string | null;
+    taken: boolean;
+  }[];
+};
+
+type Result = {
+  id: string;
+  total: string | null;
+  average: string | null;
+  position: number | null;
+  status: string;
+  withheld: boolean;
+  incomplete: boolean;
+  teacherRemark: string | null;
+  principalRemark: string | null;
+  subjectBreakdown: Breakdown[];
+};
+
+type Statement = {
+  profile: Profile;
+  guardians: Guardian[];
+  term: Term | null;
+  fees: {
+    invoices: Invoice[];
+    payments: Payment[];
+    summary: { expected: number; paid: number; balance: number };
+  };
+  attendance: {
+    counts: Record<string, number>;
+    total: number;
+    present: number;
+    rate: number | null;
+  };
+  exams: ExamEntry[];
+  scores: Score[];
+  assessmentTypes: AssessmentType[];
+  result: Result | null;
+};
+
+type TermRow = { id: string; name: string; isCurrent: boolean };
+
+const TABS = ['Overview', 'Fees', 'Attendance', 'Tests & Exams', 'Results'] as const;
+type Tab = (typeof TABS)[number];
+
+const money = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
+const termLabel = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+
+function StatCard({
+  icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-muted-foreground">
+        {icon}
+        <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
+      </div>
+      <p className="mt-2 font-heading text-xl font-semibold">{value}</p>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <span
+      className={cn(
+        'rounded-full px-2 py-1 text-xs font-medium capitalize',
+        status === 'published' || status === 'active' || status === 'paid'
+          ? 'bg-primary/10 text-primary'
+          : status === 'withheld' || status === 'unpaid' || status === 'incomplete'
+            ? 'bg-destructive/10 text-destructive'
+            : 'bg-muted text-muted-foreground',
+      )}
+    >
+      {status}
+    </span>
+  );
+}
+
+export function StudentProfilePage() {
+  const { id } = useParams();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<Tab>('Overview');
+  const [termId, setTermId] = useState('');
+  const [guardianEmails, setGuardianEmails] = useState<Record<string, string>>({});
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<TermRow[]>('/api/academics/terms'),
+  });
+
+  const statement = useQuery({
+    queryKey: ['statement', id, termId],
+    queryFn: () =>
+      apiFetch<Statement>(
+        `/api/students/${id}/statement${termId ? `?termId=${termId}` : ''}`,
+      ),
+    enabled: Boolean(id),
+  });
+
+  const createGuardianAccount = useMutation({
+    mutationFn: ({ guardianId, email }: { guardianId: string; email: string }) => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch<{ linked: boolean; userId: string; tempPassword: string | null }>(
+        `/api/students/${id}/guardians/${guardianId}/account`,
+        {
+          method: 'POST',
+          body: JSON.stringify(email ? { email } : {}),
+        },
+      );
+    },
+    onSuccess: (result) => {
+      setAccountNotice(
+        result.tempPassword
+          ? `Parent login created. Temporary password: ${result.tempPassword} (shown once)`
+          : 'Guardian linked to an existing parent account.',
+      );
+      queryClient.invalidateQueries({ queryKey: ['statement'] });
+    },
+  });
+
+  const resetGuardianPassword = useMutation({
+    mutationFn: (userId: string) =>
+      apiFetch<{ tempPassword: string }>(`/api/users/${userId}/reset-password`, {
+        method: 'POST',
+      }),
+    onSuccess: (result) =>
+      setAccountNotice(`New temporary password: ${result.tempPassword} (shown once)`),
+  });
+
+  if (statement.isLoading) {
+    return <p className="p-6 text-sm text-muted-foreground">Loading student...</p>;
+  }
+  if (statement.error || !statement.data) {
+    return (
+      <p className="p-6 text-sm text-muted-foreground">
+        This student could not be loaded. They may have been removed or belong to another
+        school.
+      </p>
+    );
+  }
+
+  const data = statement.data;
+  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, result } =
+    data;
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || data.term?.id || '';
+
+  const scoresBySubject = new Map<string, Score[]>();
+  for (const row of scores) {
+    const list = scoresBySubject.get(row.subjectId) ?? [];
+    list.push(row);
+    scoresBySubject.set(row.subjectId, list);
+  }
+  const subjectIds = [...scoresBySubject.keys()];
+
+  const examsTaken = exams.filter((exam) => exam.takenOnPlatform).length;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link
+            to="/admin/students"
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Back to students
+          </Link>
+          <h1 className="mt-1 font-heading text-2xl font-semibold">{profile.name}</h1>
+          <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <span className="font-mono text-sm">{profile.regNumber ?? 'No reg number'}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {profile.levelName && profile.className
+                ? `${profile.levelName} ${profile.className}`
+                : 'Unassigned'}
+            </span>
+            <StatusBadge status={profile.status} />
+          </p>
+        </div>
+
+        <select
+          aria-label="Term"
+          className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+          value={effectiveTermId}
+          onChange={(event) => setTermId(event.target.value)}
+        >
+          <option value="">Current term</option>
+          {(terms.data ?? []).map((term) => (
+            <option key={term.id} value={term.id}>
+              {termLabel(term.name)}
+              {term.isCurrent ? ' (current)' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Student sections"
+        className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1"
+      >
+        {TABS.map((item) => (
+          <button
+            key={item}
+            role="tab"
+            type="button"
+            aria-selected={tab === item}
+            onClick={() => setTab(item)}
+            className={cn(
+              'rounded-md px-3 py-2 text-sm font-medium transition-colors',
+              tab === item
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'Overview' ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              icon={<CreditCard className="size-4" aria-hidden="true" />}
+              label="Fees"
+              value={money(fees.summary.balance)}
+              hint={`Outstanding of ${money(fees.summary.expected)}`}
+            />
+            <StatCard
+              icon={<CalendarCheck className="size-4" aria-hidden="true" />}
+              label="Attendance"
+              value={attendance.rate === null ? 'No records' : `${attendance.rate}%`}
+              hint={`${attendance.present} present of ${attendance.total} days`}
+            />
+            <StatCard
+              icon={<MonitorCheck className="size-4" aria-hidden="true" />}
+              label="Exams online"
+              value={`${examsTaken} / ${exams.length}`}
+              hint="Taken on the platform this term"
+            />
+            <StatCard
+              icon={<GraduationCap className="size-4" aria-hidden="true" />}
+              label="Result"
+              value={result ? (result.position ? `Position ${result.position}` : result.status) : 'Not computed'}
+              hint={result ? `Average ${result.average ?? '-'}` : 'Compute from the Results page'}
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
+                <p>
+                  <span className="text-muted-foreground">Gender: </span>
+                  {profile.gender ?? '-'}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Date of birth: </span>
+                  {profile.dateOfBirth ?? '-'}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Admission date: </span>
+                  {profile.admissionDate ?? '-'}
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Phone: </span>
+                  {profile.phone ?? '-'}
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="text-muted-foreground">Email: </span>
+                  {profile.email ?? '-'}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="size-4" aria-hidden="true" />
+                  Guardians
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                {accountNotice ? (
+                  <p role="status" className="rounded-md bg-muted px-3 py-2">
+                    {accountNotice}
+                  </p>
+                ) : null}
+                {guardians.length === 0 ? (
+                  <p className="text-muted-foreground">No guardian is linked yet.</p>
+                ) : (
+                  guardians.map((guardian) => {
+                    const showError =
+                      createGuardianAccount.isError &&
+                      createGuardianAccount.variables?.guardianId === guardian.id;
+                    return (
+                      <div key={guardian.id} className="rounded-md border border-border p-3">
+                        <p className="font-medium">
+                          {guardian.firstName} {guardian.lastName}
+                          {guardian.isPrimary ? (
+                            <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                              primary
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {[guardian.relationship, guardian.phone, guardian.email]
+                            .filter(Boolean)
+                            .join(' · ') || 'No contact details'}
+                        </p>
+
+                        {guardian.userId ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                              Parent login linked
+                            </span>
+                            <Button
+                              variant="ghost"
+                              onClick={() => resetGuardianPassword.mutate(guardian.userId!)}
+                              disabled={resetGuardianPassword.isPending}
+                            >
+                              Reset password
+                            </Button>
+                          </div>
+                        ) : (
+                          <form
+                            className="mt-2 flex flex-wrap items-start gap-2"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              setAccountNotice(null);
+                              createGuardianAccount.mutate({
+                                guardianId: guardian.id,
+                                email:
+                                  guardianEmails[guardian.id] ?? guardian.email ?? '',
+                              });
+                            }}
+                          >
+                            <div className="flex min-w-48 flex-1 flex-col gap-1">
+                              <label
+                                className="text-xs font-medium"
+                                htmlFor={`guardian-email-${guardian.id}`}
+                              >
+                                Parent login email
+                              </label>
+                              <Input
+                                id={`guardian-email-${guardian.id}`}
+                                type="email"
+                                required
+                                value={guardianEmails[guardian.id] ?? guardian.email ?? ''}
+                                onChange={(event) =>
+                                  setGuardianEmails((current) => ({
+                                    ...current,
+                                    [guardian.id]: event.target.value,
+                                  }))
+                                }
+                                aria-describedby={`guardian-help-${guardian.id}${
+                                  showError ? ` guardian-error-${guardian.id}` : ''
+                                }`}
+                                aria-invalid={showError}
+                              />
+                              <p
+                                id={`guardian-help-${guardian.id}`}
+                                className="text-xs text-muted-foreground"
+                              >
+                                Creates a parent account and shows a temporary password once.
+                              </p>
+                              {showError ? (
+                                <p
+                                  id={`guardian-error-${guardian.id}`}
+                                  role="alert"
+                                  className="text-xs text-destructive"
+                                >
+                                  {createGuardianAccount.error instanceof Error
+                                    ? createGuardianAccount.error.message
+                                    : 'Could not create the login'}
+                                </p>
+                              ) : null}
+                            </div>
+                            <Button
+                              type="submit"
+                              variant="secondary"
+                              disabled={createGuardianAccount.isPending}
+                            >
+                              {createGuardianAccount.isPending ? 'Creating...' : 'Create login'}
+                            </Button>
+                          </form>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      ) : null}
+
+      {tab === 'Fees' ? (
+        <div className="flex flex-col gap-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatCard
+              icon={<CreditCard className="size-4" aria-hidden="true" />}
+              label="Expected"
+              value={money(fees.summary.expected)}
+            />
+            <StatCard
+              icon={<CreditCard className="size-4" aria-hidden="true" />}
+              label="Paid"
+              value={money(fees.summary.paid)}
+            />
+            <StatCard
+              icon={<CreditCard className="size-4" aria-hidden="true" />}
+              label="Balance"
+              value={money(fees.summary.balance)}
+            />
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Invoices</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Invoice</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead>Paid</TableHead>
+                    <TableHead>Balance</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fees.invoices.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        No invoice for this term.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    fees.invoices.map((invoice) => (
+                      <TableRow key={invoice.id}>
+                        <TableCell className="font-mono text-xs">
+                          {invoice.invoiceNumber}
+                        </TableCell>
+                        <TableCell>{money(invoice.totalKobo)}</TableCell>
+                        <TableCell>{money(invoice.paidKobo)}</TableCell>
+                        <TableCell>{money(invoice.balanceKobo)}</TableCell>
+                        <TableCell>
+                          <StatusBadge status={invoice.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payments</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fees.payments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center text-muted-foreground">
+                        No payments recorded.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    fees.payments.map((payment) => (
+                      <TableRow key={payment.id}>
+                        <TableCell>
+                          {new Date(payment.paidAt ?? payment.createdAt).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell>{money(payment.amountKobo)}</TableCell>
+                        <TableCell className="capitalize">
+                          {payment.method ?? payment.provider ?? '-'}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={payment.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'Attendance' ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Attendance this term</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <p className="font-heading text-3xl font-semibold">
+              {attendance.rate === null ? 'No records' : `${attendance.rate}%`}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {attendance.present} present (including late) of {attendance.total} recorded days.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(attendance.counts).map(([status, value]) => (
+                <span
+                  key={status}
+                  className="rounded-full border border-border px-3 py-1 text-sm capitalize"
+                >
+                  {status}: <strong>{value}</strong>
+                </span>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === 'Tests & Exams' ? (
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Exams assigned to this class</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Exam</TableHead>
+                    <TableHead>Subject</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Latest attempt</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {exams.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        No CBT exam is assigned to this class this term.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    exams.map((exam) => (
+                      <TableRow key={exam.examId}>
+                        <TableCell className="font-medium">{exam.title}</TableCell>
+                        <TableCell>{exam.subjectName}</TableCell>
+                        <TableCell className="capitalize">{exam.kind}</TableCell>
+                        <TableCell className="capitalize">{exam.examStatus}</TableCell>
+                        <TableCell>
+                          {exam.latestAttempt
+                            ? `${exam.latestAttempt.score ?? '-'} / ${exam.latestAttempt.maxScore ?? '-'} (${exam.latestAttempt.status})`
+                            : 'Not taken on the platform'}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+              <p className="mt-3 text-xs text-muted-foreground">
+                A test not taken online can be recorded as a paper score on the Assessments
+                page. CBT scores are marked and locked automatically.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Score sheet</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {subjectIds.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No scores recorded this term yet.
+                </p>
+              ) : (
+                subjectIds.map((subjectId) => {
+                  const rows = scoresBySubject.get(subjectId) ?? [];
+                  const recorded = rows.length;
+                  return (
+                    <div key={subjectId} className="rounded-md border border-border">
+                      <div className="flex items-center justify-between border-b border-border px-3 py-2">
+                        <p className="font-medium">{rows[0]?.subjectName}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {recorded} of {assessmentTypes.length} components recorded
+                        </p>
+                      </div>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Component</TableHead>
+                            <TableHead>Max</TableHead>
+                            <TableHead>Score</TableHead>
+                            <TableHead>Source</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {assessmentTypes.map((type) => {
+                            const entry = rows.find(
+                              (row) => row.assessmentTypeId === type.id,
+                            );
+                            return (
+                              <TableRow key={type.id}>
+                                <TableCell>{type.name}</TableCell>
+                                <TableCell>{type.maxScore}</TableCell>
+                                <TableCell className="font-mono">
+                                  {entry ? entry.score : 'Not recorded'}
+                                </TableCell>
+                                <TableCell>
+                                  {entry ? (
+                                    <span
+                                      className={cn(
+                                        'rounded-full px-2 py-0.5 text-xs font-medium',
+                                        entry.source === 'cbt'
+                                          ? 'bg-primary/10 text-primary'
+                                          : 'bg-muted text-muted-foreground',
+                                      )}
+                                    >
+                                      {entry.source === 'cbt' ? 'CBT' : 'Paper / manual'}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">-</span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'Results' ? (
+        result ? (
+          <div className="flex flex-col gap-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                icon={<GraduationCap className="size-4" aria-hidden="true" />}
+                label="Total"
+                value={result.total ?? '-'}
+              />
+              <StatCard
+                icon={<GraduationCap className="size-4" aria-hidden="true" />}
+                label="Average"
+                value={result.average ?? '-'}
+              />
+              <StatCard
+                icon={<GraduationCap className="size-4" aria-hidden="true" />}
+                label="Position"
+                value={result.position ? String(result.position) : '-'}
+              />
+              <StatCard
+                icon={<FileText className="size-4" aria-hidden="true" />}
+                label="Status"
+                value={result.withheld ? 'withheld' : result.status}
+                hint={result.incomplete ? 'Some components are missing' : undefined}
+              />
+            </div>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Subject breakdown</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Total</TableHead>
+                      <TableHead>Grade</TableHead>
+                      <TableHead>Pos</TableHead>
+                      <TableHead>CBT</TableHead>
+                      <TableHead>Paper</TableHead>
+                      <TableHead>Missing</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {result.subjectBreakdown.map((subject) => (
+                      <TableRow key={subject.subjectId}>
+                        <TableCell>{subject.subjectName}</TableCell>
+                        <TableCell className="font-mono">{subject.total}</TableCell>
+                        <TableCell>{subject.grade}</TableCell>
+                        <TableCell>{subject.position ?? '-'}</TableCell>
+                        <TableCell>{subject.cbtTotal ?? 0}</TableCell>
+                        <TableCell>{subject.manualTotal ?? 0}</TableCell>
+                        <TableCell
+                          className={subject.missing ? 'text-destructive' : undefined}
+                        >
+                          {subject.missing ?? 0}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+
+                {result.incomplete ? (
+                  <p className="text-sm text-destructive">
+                    This result is incomplete: some assessment components have no score.
+                    Enter the missing paper scores or run the CBT exams, then compute again.
+                  </p>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2">
+                  <Link to={`/results/${result.id}/report`}>
+                    <Button variant="secondary">
+                      <FileText className="size-4" aria-hidden="true" />
+                      Open report card
+                    </Button>
+                  </Link>
+                  <Link to="/admin/results">
+                    <Button variant="ghost">Go to Results</Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+              <p className="text-sm text-muted-foreground">
+                No result has been computed for this student this term yet.
+              </p>
+              <Link to="/admin/results">
+                <Button variant="secondary">Compute results</Button>
+              </Link>
+            </CardContent>
+          </Card>
+        )
+      ) : null}
+    </div>
+  );
+}

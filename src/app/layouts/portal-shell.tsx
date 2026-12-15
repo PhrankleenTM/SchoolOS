@@ -1,0 +1,132 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarCheck, FileText, Home, LogOut, Receipt } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Button } from '../../components/ui/button';
+import { apiFetch } from '../../lib/api';
+import { cn } from '../../lib/cn';
+import { childClass, type PortalChild, type PortalContext } from '../../lib/portal';
+import { useConfig, useSession } from '../../lib/session';
+
+const navItems = [
+  { to: '/portal', label: 'Home', icon: Home, end: true },
+  { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
+  { to: '/portal/results', label: 'Results', icon: FileText },
+  { to: '/portal/fees', label: 'Fees', icon: Receipt },
+];
+
+export function PortalShell() {
+  const { data: config } = useConfig();
+  const { data: session } = useSession();
+  const [selectedId, setSelectedId] = useState('');
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const childrenQuery = useQuery({
+    queryKey: ['portal-children'],
+    queryFn: () => apiFetch<{ children: PortalChild[] }>('/api/me/children'),
+    retry: false,
+  });
+  const children = childrenQuery.data?.children ?? [];
+  const studentId = selectedId || children[0]?.studentId || '';
+  const activeChild = children.find((child) => child.studentId === studentId);
+  const isParent = session?.user.role === 'parent';
+
+  const context: PortalContext = {
+    studentId,
+    children,
+    setStudentId: setSelectedId,
+    activeChild,
+  };
+
+  async function signOut() {
+    await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
+    await queryClient.invalidateQueries({ queryKey: ['session'] });
+    navigate('/login', { replace: true });
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-20 text-foreground md:pb-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
+      >
+        Skip to content
+      </a>
+      <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground">
+              {config?.school?.name ?? 'School'}
+            </p>
+            <p className="font-heading text-lg font-semibold">
+              {isParent ? 'Parent portal' : 'Student portal'}
+            </p>
+          </div>
+          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={signOut}>
+            <LogOut className="size-5" />
+          </Button>
+        </div>
+
+        {children.length > 1 ? (
+          <div className="mx-auto mt-2 max-w-2xl">
+            <label className="sr-only" htmlFor="portal-child">
+              Select child
+            </label>
+            <select
+              id="portal-child"
+              className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
+              value={studentId}
+              onChange={(event) => setSelectedId(event.target.value)}
+            >
+              {children.map((child) => (
+                <option key={child.studentId} value={child.studentId}>
+                  {child.name} · {childClass(child)}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : activeChild ? (
+          <p className="mx-auto mt-1 max-w-2xl truncate text-xs text-muted-foreground">
+            {activeChild.name} · {childClass(activeChild)}
+          </p>
+        ) : null}
+      </header>
+
+      <main id="main-content" className="mx-auto max-w-2xl p-4">
+        {childrenQuery.isSuccess && children.length === 0 ? (
+          <p className="mb-4 rounded-md border border-border bg-muted px-4 py-3 text-sm">
+            No student is linked to this account yet. Ask the school office to link your
+            guardian record to your child.
+          </p>
+        ) : null}
+        <Outlet context={context} />
+      </main>
+
+      <nav
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card md:hidden"
+        aria-label="Portal navigation"
+      >
+        <ul className="grid grid-cols-4">
+          {navItems.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium',
+                    isActive ? 'text-primary' : 'text-muted-foreground',
+                  )
+                }
+              >
+                <item.icon className="size-5" aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+}

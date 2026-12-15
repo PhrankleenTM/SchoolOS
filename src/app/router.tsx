@@ -1,0 +1,200 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { LoginPage } from '../features/auth/login';
+import { useSetupStatus } from '../features/setup/use-setup';
+import { homeForRole, STAFF_ROLES, useSession } from '../lib/session';
+import { LoadingScreen, RequireAuth } from './guards';
+import { ExamShell } from './layouts/exam-shell';
+import { PortalShell } from './layouts/portal-shell';
+import { StaffShell } from './layouts/staff-shell';
+
+const SetupWizard = lazy(() =>
+  import('../features/setup/setup-wizard').then((m) => ({ default: m.SetupWizard })),
+);
+const AdminDashboard = lazy(() =>
+  import('../features/dashboard/admin-dashboard').then((m) => ({ default: m.AdminDashboard })),
+);
+const AcademicsPage = lazy(() =>
+  import('../features/academics/academics-page').then((m) => ({ default: m.AcademicsPage })),
+);
+const AnnouncementsPage = lazy(() =>
+  import('../features/announcements/announcements-page').then((m) => ({
+    default: m.AnnouncementsPage,
+  })),
+);
+const StudentsPage = lazy(() =>
+  import('../features/students/students-page').then((m) => ({ default: m.StudentsPage })),
+);
+const StudentSlipsPage = lazy(() =>
+  import('../features/students/slips-page').then((m) => ({ default: m.StudentSlipsPage })),
+);
+const StudentProfilePage = lazy(() =>
+  import('../features/students/student-profile-page').then((m) => ({
+    default: m.StudentProfilePage,
+  })),
+);
+const StaffPage = lazy(() =>
+  import('../features/staff/staff-page').then((m) => ({ default: m.StaffPage })),
+);
+const AttendancePage = lazy(() =>
+  import('../features/attendance/attendance-page').then((m) => ({ default: m.AttendancePage })),
+);
+const AssessmentsPage = lazy(() =>
+  import('../features/assessments/assessments-page').then((m) => ({
+    default: m.AssessmentsPage,
+  })),
+);
+const ResultsPage = lazy(() =>
+  import('../features/results/results-page').then((m) => ({ default: m.ResultsPage })),
+);
+const ReportCardPage = lazy(() =>
+  import('../features/results/report-card-page').then((m) => ({ default: m.ReportCardPage })),
+);
+const FeesPage = lazy(() =>
+  import('../features/fees/fees-page').then((m) => ({ default: m.FeesPage })),
+);
+const DebtorStatementPage = lazy(() =>
+  import('../features/fees/debtor-statement-page').then((m) => ({
+    default: m.DebtorStatementPage,
+  })),
+);
+const CbtPage = lazy(() =>
+  import('../features/cbt/cbt-page').then((m) => ({ default: m.CbtPage })),
+);
+const ExamRoom = lazy(() =>
+  import('../features/cbt/exam-room').then((m) => ({ default: m.ExamRoom })),
+);
+const SettingsPage = lazy(() =>
+  import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
+);
+const PlatformPage = lazy(() =>
+  import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })),
+);
+const PortalHome = lazy(() =>
+  import('../features/portal/portal-home').then((m) => ({ default: m.PortalHome })),
+);
+const PortalAttendancePage = lazy(() =>
+  import('../features/portal/attendance-page').then((m) => ({
+    default: m.PortalAttendancePage,
+  })),
+);
+const PortalResultsPage = lazy(() =>
+  import('../features/portal/results-page').then((m) => ({ default: m.PortalResultsPage })),
+);
+const PortalFeesPage = lazy(() =>
+  import('../features/portal/fees-page').then((m) => ({ default: m.PortalFeesPage })),
+);
+
+function RootRedirect() {
+  const { data: session, isLoading } = useSession();
+  const { data: setup, isLoading: setupLoading } = useSetupStatus();
+
+  if (isLoading || setupLoading) {
+    return <LoadingScreen />;
+  }
+
+  if (session?.user) {
+    return <Navigate to={homeForRole(session.user.role)} replace />;
+  }
+
+  if (setup?.needsSetup) {
+    return <Navigate to="/setup" replace />;
+  }
+
+  return <Navigate to="/login" replace />;
+}
+
+function NotFound() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-background px-6 text-center">
+      <div>
+        <h1 className="font-heading text-2xl font-semibold">Page not found</h1>
+        <Link className="mt-4 inline-block text-primary underline" to="/">
+          Go home
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<LoadingScreen />}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/setup" element={<SetupWizard />} />
+
+          <Route
+            path="/admin"
+            element={
+              <RequireAuth roles={STAFF_ROLES}>
+                <StaffShell />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="academics" element={<AcademicsPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="students" element={<StudentsPage />} />
+            <Route path="students/slips" element={<StudentSlipsPage />} />
+            <Route path="students/:id" element={<StudentProfilePage />} />
+            <Route path="staff" element={<StaffPage />} />
+            <Route path="attendance" element={<AttendancePage />} />
+            <Route path="assessments" element={<AssessmentsPage />} />
+            <Route path="results" element={<ResultsPage />} />
+            <Route path="fees" element={<FeesPage />} />
+            <Route path="fees/debtors/:studentId/statement" element={<DebtorStatementPage />} />
+            <Route path="cbt" element={<CbtPage />} />
+            <Route
+              path="platform"
+              element={
+                <RequireAuth roles={['super_admin']}>
+                  <PlatformPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="settings" element={<SettingsPage />} />
+          </Route>
+
+          <Route
+            path="/portal"
+            element={
+              <RequireAuth roles={['student', 'parent']}>
+                <PortalShell />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<PortalHome />} />
+            <Route path="attendance" element={<PortalAttendancePage />} />
+            <Route path="results" element={<PortalResultsPage />} />
+            <Route path="fees" element={<PortalFeesPage />} />
+          </Route>
+
+          <Route
+            path="/exam/:id"
+            element={
+              <RequireAuth>
+                <ExamShell />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<ExamRoom />} />
+          </Route>
+
+          <Route
+            path="/results/:id/report"
+            element={
+              <RequireAuth>
+                <ReportCardPage />
+              </RequireAuth>
+            }
+          />
+
+          <Route path="/" element={<RootRedirect />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}

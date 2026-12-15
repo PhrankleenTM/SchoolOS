@@ -642,7 +642,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
               type="file"
               accept=".csv,text/csv"
               aria-label="Question CSV file"
-              className="text-sm"
+              className="text-sm file:mr-3 file:inline-flex file:h-11 file:cursor-pointer file:items-center file:rounded-md file:border file:border-border file:bg-card file:px-4 file:text-sm file:font-medium file:text-card-foreground hover:file:bg-muted"
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (file) setCsvText(await file.text());

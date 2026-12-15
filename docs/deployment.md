@@ -42,6 +42,38 @@ npm run dev      # web on 5173, API on 3001
 
 ## Production
 
+### Vercel (web + API in one project)
+
+The repo is set up for a single Vercel project:
+
+- `vercel.json` builds the Vite app into `dist/` and the API into `server/dist/`.
+- `api/index.ts` exposes the Hono app as a Node function. `/api/*` and `/webhooks/*`
+  are rewritten to it, and every other path falls back to the SPA.
+- Import the GitHub repo in Vercel. The framework preset is Vite and the build command
+  lives in `vercel.json`.
+
+Set these environment variables for Production (and Preview if you use it):
+
+| Name | Value |
+|---|---|
+| `DEPLOYMENT_MODE` | `saas` or `single` |
+| `DATABASE_URL` | pooled Neon connection (`schoolos_app`) |
+| `DIRECT_DATABASE_URL` | direct Neon connection (auth + migrations) |
+| `BETTER_AUTH_SECRET` | 32+ random characters |
+| `APP_URL` | the deployed origin, e.g. `https://your-app.vercel.app` |
+| `WEB_URL` | the same origin (trusted cookies/origins) |
+| `PAYSTACK_SECRET_KEY` | when online payments go live |
+
+Before the first deploy, run migrations from a machine with the direct URL:
+
+```
+npm --workspace server run db:migrate
+```
+
+Point payment webhooks at `https://<your-domain>/webhooks/payments/<provider>`.
+
+### Long-running Node host
+
 ```
 npm run build    # static web assets in dist/
 npm --workspace server run start

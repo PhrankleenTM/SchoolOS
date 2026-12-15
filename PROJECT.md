@@ -11,9 +11,9 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 
 ## 2. Current Status
 - Stage: Testing
-- Last updated: 2026-12-15
-- Last completed step: CBT offline cache and shuffle, guardian logins, and portal e2e flows
-- Currently working on: nothing, waiting for the next item
+- Last updated: 2026-12-16
+- Last completed step: Vercel deployment configuration (web + API function)
+- Currently working on: nothing, waiting for the first Vercel deploy
 
 ## 3. Next Steps
 The planned pipeline and the recent backlog are done. What is left is recorded under
@@ -92,6 +92,8 @@ SMS/
     index.css                 (design tokens, Tailwind theme)
   index.html
   vite.config.ts              (React, Tailwind, /api proxy)
+  api/index.ts                (Hono app exposed as a Vercel Node function)
+  vercel.json                 (Vercel build, rewrites and function config)
   tsconfig.json               (strict, web)
   tsconfig.node.json          (vite config types)
   eslint.config.js
@@ -237,6 +239,7 @@ npm run typecheck
 npm test
 npm run test:e2e
 npm run build
+npm --workspace server run build   # compiled API for the Vercel function
 npm --workspace server run db:generate   # create a migration from schema changes
 npm --workspace server run db:migrate    # apply migrations (owner role)
 npm --workspace server run db:seed       # seed the demo school
@@ -309,6 +312,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-16 Vercel deployment setup
+- What changed: Added a server build (`server/tsconfig.build.json` and
+  `npm --workspace server run build`), a Vercel Node function at `api/index.ts` that
+  serves the Hono app, and `vercel.json` with the Vite static build, `/api` and
+  `/webhooks` rewrites, SPA fallback and function duration. Documented the Vercel
+  project, environment variables, migrations and webhook URLs in `docs/deployment.md`.
+  Also ignored generated test output and pushed the first commit to
+  github.com/PhrankleenTM/SchoolOS.
+- Verified: the server build emits `server/dist`, imports cleanly and the compiled
+  server answers `/api/health` with `{ ok: true, mode: single }`. Typecheck, lint and the
+  unit tests pass.
+- Files touched: server/tsconfig.build.json, server/package.json, api/index.ts,
+  vercel.json, docs/deployment.md, .gitignore, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-15 CBT offline cache and shuffle
 - What changed: Question and option order now honors the exam shuffle flags with a
   deterministic seeded shuffle per attempt, so a refresh keeps the same order. The

@@ -12,8 +12,9 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: Vercel deployment configuration (web + API function)
-- Currently working on: nothing, waiting for the first Vercel deploy
+- Last completed step: Vercel production deployment
+- Currently working on: nothing
+- Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
 The planned pipeline and the recent backlog are done. What is left is recorded under
@@ -248,6 +249,9 @@ npm --workspace server run db:studio     # Drizzle Studio
 Health check: `GET http://localhost:3001/api/health`.
 
 ## 11. Decisions
+- 2026-12-16: Hosted on Vercel as one project, `school-os` on the
+  `phrankleentms-projects` team. The Vite app is static and the Hono API runs as a Node
+  function (`api/index.ts`). Production URL is https://school-os-steel-one.vercel.app.
 - 2026-12-15: Paystack is left as is until launch, when a Paystack account and keys are
   set up. The adapter and webhook code stay in place, untested live.
 - 2026-12-15: Student login uses the Better Auth username plugin with the registration
@@ -312,6 +316,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-16 Vercel production deployment
+- What changed: Created the Vercel project `school-os` (Vite preset) from the GitHub
+  repo, set the production and preview environment variables (deployment mode, pooled and
+  direct database URLs, auth secret, app/web URLs), and deployed `main`. Production URL:
+  https://school-os-steel-one.vercel.app.
+- Verified live: `/api/health` returns `{ ok: true, mode: "single" }`, `/api/config` shows
+  Greenfield Academy, setup status is complete, the school admin can sign in, `/api/me`
+  returns the school and 20 students through RLS, and a deep link like
+  `/admin/students` serves the SPA.
+- Files touched: PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-16 Vercel deployment setup
 - What changed: Added a server build (`server/tsconfig.build.json` and
   `npm --workspace server run build`), a Vercel Node function at `api/index.ts` that

@@ -248,42 +248,32 @@ cbtRoutes.get('/questions/import/template', author, (c) => {
 
 const QUESTION_TYPES = ['mcq_single', 'mcq_multi', 'true_false', 'short_answer'] as const;
 
-cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
-  const body = (await c.req.json().catch(() => null)) as { csv?: string } | null;
-  if (!body?.csv?.trim()) {
-    return c.json({ error: 'CSV content is required' }, 400);
-  }
+type ParsedQuestion = {
+  text: string;
+  type: (typeof QUESTION_TYPES)[number];
+  marks: number;
+  options: { label: string; text: string; isCorrect: boolean }[];
+};
 
-  const tx = c.get('db');
-  const schoolId = c.get('schoolId')!;
-  const session = c.get('session')!;
+type CsvResult =
+  | { ok: true; rows: ParsedQuestion[] }
+  | { ok: false; error?: string; errors?: { row: number; message: string }[] };
 
-  const [exam] = await tx
-    .select()
-    .from(exams)
-    .where(eq(exams.id, c.req.param('id')))
-    .limit(1);
-  if (!exam) return c.json({ error: 'Exam not found' }, 404);
-
+function parseQuestionCsv(csv: string): CsvResult {
   let records: Record<string, string>[];
   try {
-    records = parse(body.csv, { columns: true, skip_empty_lines: true, trim: true }) as Record<
+    records = parse(csv, { columns: true, skip_empty_lines: true, trim: true }) as Record<
       string,
       string
     >[];
   } catch {
-    return c.json({ error: 'Could not parse CSV' }, 400);
+    return { ok: false, error: 'Could not parse CSV' };
   }
-  if (records.length === 0) return c.json({ error: 'CSV has no data rows' }, 400);
-  if (records.length > 500) return c.json({ error: 'Import at most 500 questions' }, 400);
+  if (records.length === 0) return { ok: false, error: 'CSV has no data rows' };
+  if (records.length > 500) return { ok: false, error: 'Import at most 500 questions' };
 
   const errors: { row: number; message: string }[] = [];
-  const valid: {
-    text: string;
-    type: (typeof QUESTION_TYPES)[number];
-    marks: number;
-    options: { label: string; text: string; isCorrect: boolean }[];
-  }[] = [];
+  const rows: ParsedQuestion[] = [];
 
   records.forEach((record, index) => {
     const row = index + 2;
@@ -366,7 +356,7 @@ cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
       }
     }
 
-    valid.push({
+    rows.push({
       text,
       type: questionType,
       marks,
@@ -380,9 +370,34 @@ cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
     });
   });
 
-  if (errors.length > 0) {
-    return c.json({ imported: 0, errors }, 422);
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, rows };
+}
+
+cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { csv?: string } | null;
+  if (!body?.csv?.trim()) {
+    return c.json({ error: 'CSV content is required' }, 400);
   }
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
+
+  const [exam] = await tx
+    .select()
+    .from(exams)
+    .where(eq(exams.id, c.req.param('id')))
+    .limit(1);
+  if (!exam) return c.json({ error: 'Exam not found' }, 404);
+
+  const parsedCsv = parseQuestionCsv(body.csv);
+  if (!parsedCsv.ok) {
+    return parsedCsv.error
+      ? c.json({ error: parsedCsv.error }, 400)
+      : c.json({ imported: 0, errors: parsedCsv.errors }, 422);
+  }
+  const valid = parsedCsv.rows;
 
   const bank = await tx.transaction(async (nested) => {
     let [bankRow] = await nested
@@ -455,7 +470,64 @@ cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
   return c.json({ imported: valid.length, bankId: bank.id }, 201);
 });
 
-cbtRoutes.get('/exams', async (c) => {  const tx = c.get('db');
+cbtRoutes.post('/banks/:id/questions/import', author, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { csv?: string } | null;
+  if (!body?.csv?.trim()) {
+    return c.json({ error: 'CSV content is required' }, 400);
+  }
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
+
+  const [bank] = await tx
+    .select()
+    .from(questionBanks)
+    .where(eq(questionBanks.id, c.req.param('id')))
+    .limit(1);
+  if (!bank) return c.json({ error: 'Question bank not found' }, 404);
+
+  const parsedCsv = parseQuestionCsv(body.csv);
+  if (!parsedCsv.ok) {
+    return parsedCsv.error
+      ? c.json({ error: parsedCsv.error }, 400)
+      : c.json({ imported: 0, errors: parsedCsv.errors }, 422);
+  }
+
+  await tx.transaction(async (nested) => {
+    for (const entry of parsedCsv.rows) {
+      const [question] = await nested
+        .insert(questions)
+        .values({
+          schoolId,
+          bankId: bank.id,
+          type: entry.type,
+          text: entry.text,
+          marks: entry.marks,
+          createdBy: session.user.id,
+        })
+        .returning();
+
+      if (entry.options.length > 0) {
+        await nested.insert(options).values(
+          entry.options.map((option, index) => ({
+            schoolId,
+            questionId: question.id,
+            label: option.label,
+            text: option.text,
+            isCorrect: option.isCorrect,
+            orderIndex: index,
+          })),
+        );
+      }
+    }
+  });
+
+  return c.json({ imported: parsedCsv.rows.length }, 201);
+});
+
+cbtRoutes.get('/exams', async (c) => {
+  const tx = c.get('db');
   const rows = await tx
     .select({
       id: exams.id,

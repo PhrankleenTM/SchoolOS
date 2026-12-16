@@ -44,6 +44,8 @@ export function CbtPage() {
     { label: 'A', text: '', isCorrect: true },
     { label: 'B', text: '', isCorrect: false },
   ]);
+  const [bankCsv, setBankCsv] = useState('');
+  const [bankNotice, setBankNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const subjects = useQuery({
@@ -112,6 +114,19 @@ export function CbtPage() {
     mutationFn: (id: string) => apiFetch(`/api/cbt/questions/${id}`, { method: 'DELETE' }),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['cbt-questions', selectedBankId] }),
+  });
+
+  const importQuestions = useMutation({
+    mutationFn: () =>
+      apiFetch<{ imported: number }>(
+        `/api/cbt/banks/${selectedBankId}/questions/import`,
+        { method: 'POST', body: JSON.stringify({ csv: bankCsv }) },
+      ),
+    onSuccess: (data) => {
+      setBankNotice(`${data.imported} question(s) imported.`);
+      setBankCsv('');
+      queryClient.invalidateQueries({ queryKey: ['cbt-questions', selectedBankId] });
+    },
   });
 
   const selectedBank = banks.data?.find((bank) => bank.id === selectedBankId);
@@ -215,6 +230,79 @@ export function CbtPage() {
               <p className="text-sm text-muted-foreground">Select or create a bank first.</p>
             ) : (
               <>
+                <div className="flex flex-col gap-2 rounded-md border border-border p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium">Import questions (CSV)</p>
+                    <a
+                      className="text-sm text-primary underline"
+                      href="/api/cbt/questions/import/template"
+                      download
+                    >
+                      Download template
+                    </a>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Columns: question, type, marks, optionA to optionE, correct.
+                  </p>
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    aria-label="Question CSV file for the library"
+                    className="text-sm file:mr-3 file:inline-flex file:h-11 file:cursor-pointer file:items-center file:rounded-md file:border file:border-border file:bg-card file:px-4 file:text-sm file:font-medium file:text-card-foreground hover:file:bg-muted"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (file) setBankCsv(await file.text());
+                    }}
+                  />
+                  <textarea
+                    aria-label="Questions CSV for the library"
+                    className="min-h-24 w-full rounded-md border border-border bg-card p-3 font-mono text-xs"
+                    placeholder="question,type,marks,optionA,optionB,optionC,optionD,optionE,correct"
+                    value={bankCsv}
+                    onChange={(event) => setBankCsv(event.target.value)}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setBankNotice(null);
+                        importQuestions.mutate();
+                      }}
+                      disabled={!bankCsv.trim() || importQuestions.isPending}
+                    >
+                      {importQuestions.isPending ? 'Importing...' : 'Import questions'}
+                    </Button>
+                    {bankNotice ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {bankNotice}
+                      </p>
+                    ) : null}
+                  </div>
+                  <ErrorText error={importQuestions.error} />
+                  {importQuestions.error instanceof ApiError &&
+                  Array.isArray(
+                    (
+                      importQuestions.error.details as {
+                        errors?: { row: number; message: string }[];
+                      }
+                    )?.errors,
+                  ) ? (
+                    <ul className="list-disc pl-5 text-sm text-destructive">
+                      {(
+                        importQuestions.error.details as {
+                          errors: { row: number; message: string }[];
+                        }
+                      ).errors.map((item, index) => (
+                        <li key={index}>
+                          Row {item.row}: {item.message}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+
+                <p className="text-sm font-medium">Or add one question at a time</p>
+
                 <form
                   className="flex flex-col gap-3 rounded-md border border-border p-4"
                   onSubmit={(event) => {

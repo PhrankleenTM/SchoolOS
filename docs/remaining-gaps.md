@@ -73,8 +73,8 @@ child persistence, class-subject mapping, server-side fee exports and automatic 
 fines.
 
 - **Recalculate discounts on an existing invoice.** Plan: an admin "reapply discounts"  action for unpaid invoices only, recomputing total/balance from items.
-- **Operations in the portal.** Plan: read-only `/me` endpoints for a child's library
-  loans, transport route, hostel bed, then portal cards.
+- **Operations in the portal.**
+
 - **Support in the portal.** Sensitive; plan: parents see a summary (behaviour points,
   open plan accommodations), not raw counselling notes.
 - **Public application form.**

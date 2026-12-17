@@ -127,6 +127,11 @@ const PortalTimetablePage = lazy(() =>
     default: m.PortalTimetablePage,
   })),
 );
+const PortalServicesPage = lazy(() =>
+  import('../features/portal/services-page').then((m) => ({
+    default: m.PortalServicesPage,
+  })),
+);
 
 function RootRedirect() {
   const { data: session, isLoading } = useSession();
@@ -221,6 +226,7 @@ export function AppRouter() {
             <Route path="fees" element={<PortalFeesPage />} />
             <Route path="assignments" element={<PortalAssignmentsPage />} />
             <Route path="timetable" element={<PortalTimetablePage />} />
+            <Route path="services" element={<PortalServicesPage />} />
           </Route>
 
           <Route

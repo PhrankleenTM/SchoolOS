@@ -19,6 +19,7 @@ import {
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { resolveChild } from '../lib/portal.js';
 import { schoolDate } from '../lib/date.js';
 import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
@@ -473,6 +474,60 @@ operationsRoutes.delete('/hostel/allocations/:id', admin, async (c) => {
     .returning();
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
+});
+
+operationsRoutes.get('/me', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+
+  const resolved = await resolveChild(tx, session.user, c.req.query('studentId'));
+  if ('error' in resolved) return c.json({ error: resolved.error }, 403);
+  const studentId = resolved.child.studentId;
+
+  const [transport] = await tx
+    .select({
+      routeName: transportRoutes.name,
+      driverName: transportRoutes.driverName,
+      driverPhone: transportRoutes.driverPhone,
+      fareKobo: transportRoutes.fareKobo,
+      stopName: transportStops.name,
+    })
+    .from(transportAssignments)
+    .innerJoin(transportRoutes, eq(transportAssignments.routeId, transportRoutes.id))
+    .leftJoin(transportStops, eq(transportAssignments.stopId, transportStops.id))
+    .where(eq(transportAssignments.studentId, studentId))
+    .limit(1);
+
+  const [hostel] = await tx
+    .select({
+      hostelName: hostels.name,
+      roomName: hostelRooms.name,
+      bedNumber: hostelAllocations.bedNumber,
+    })
+    .from(hostelAllocations)
+    .innerJoin(hostelRooms, eq(hostelAllocations.roomId, hostelRooms.id))
+    .innerJoin(hostels, eq(hostelRooms.hostelId, hostels.id))
+    .where(eq(hostelAllocations.studentId, studentId))
+    .limit(1);
+
+  const loans = await tx
+    .select({
+      id: libraryLoans.id,
+      bookTitle: libraryBooks.title,
+      borrowedAt: libraryLoans.borrowedAt,
+      dueAt: libraryLoans.dueAt,
+    })
+    .from(libraryLoans)
+    .innerJoin(libraryBooks, eq(libraryLoans.bookId, libraryBooks.id))
+    .where(and(eq(libraryLoans.studentId, studentId), isNull(libraryLoans.returnedAt)))
+    .orderBy(desc(libraryLoans.borrowedAt));
+
+  return c.json({
+    child: resolved.child,
+    transport: transport ?? null,
+    hostel: hostel ?? null,
+    loans,
+  });
 });
 
 /* ------------------------------ Inventory ------------------------------ */

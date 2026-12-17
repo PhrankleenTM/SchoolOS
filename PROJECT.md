@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Public online application form
+- Last completed step: Operations (transport, hostel, library) in the portal
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -357,8 +357,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - Student documents store a URL; uploading files needs the storage provider.
 - Applications are reviewed by staff; the public form creates them with source
   `online` but there is no email confirmation to the applicant yet.
-- Operations has no student or parent-facing views yet (library, transport and hostel
-  are staff-only); cafeteria and room booking are not built.
+- Operations in the portal show a child's transport, hostel bed and library loans;
+  cafeteria and room booking are not built.
 - Support records are staff-only; there is no student or parent view of behaviour,
   health, counselling or support plans.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
@@ -371,6 +371,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Operations in the portal
+- What changed: Added `GET /api/operations/me` (child-aware) and a portal Services page
+  showing the child's transport route, stop, driver and fare, hostel room and bed, and
+  active library loans, with a quick link on the portal home.
+- Verified live: created a route, stop, transport assignment, hostel, room, allocation
+  and library loan for a student; the student's `/me` returned all of them; every test
+  record was deleted afterwards. 13 e2e tests and the build pass.
+- Files touched: server/src/routes/operations.ts, server/src/middleware/tenant.ts,
+  src/features/portal/services-page.tsx, src/features/portal/portal-home.tsx,
+  src/app/router.tsx, e2e/pages.spec.ts, docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Public application form
 - What changed: Added unauthenticated public endpoints for the school's class levels and
   an application submission (auto application number, honeypot spam field), plus an

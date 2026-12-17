@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { useConfig, useSession } from '../../lib/session';
 
 type ClassRow = { id: string; name: string; levelName: string };
 type TermRow = { id: string; name: string; isCurrent: boolean };
@@ -31,6 +31,7 @@ type ResultRow = {
 
 export function ResultsPage() {
   const { data: session } = useSession();
+  const { data: config } = useConfig();
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
   const [termId, setTermId] = useState('');
@@ -239,13 +240,17 @@ export function ResultsPage() {
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Link
-                          to={`/results/${row.id}/report`}
-                          className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-primary hover:bg-muted"
-                        >
-                          <FileText className="size-4" aria-hidden="true" />
-                          View
-                        </Link>
+                        {config?.features?.report_cards === false ? (
+                          <span className="text-xs text-muted-foreground">Off</span>
+                        ) : (
+                          <Link
+                            to={`/results/${row.id}/report`}
+                            className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-primary hover:bg-muted"
+                          >
+                            <FileText className="size-4" aria-hidden="true" />
+                            View
+                          </Link>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))

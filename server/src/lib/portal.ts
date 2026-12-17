@@ -8,6 +8,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import type { TenantDb } from './tenant.js';
+import { hasFeature } from './features.js';
 
 export type PortalChild = {
   studentId: string;
@@ -73,6 +74,10 @@ export async function resolveChild(
   user: { id: string; role?: string | null },
   requestedId?: string,
 ): Promise<{ child: PortalChild } | { error: string }> {
+  if (user.role === 'parent' && !(await hasFeature(tx, 'parent_portal'))) {
+    return { error: 'The parent portal is disabled for this school' };
+  }
+
   const children = await listChildren(tx, user);
   if (children.length === 0) {
     return { error: 'No student is linked to this account' };

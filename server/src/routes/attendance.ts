@@ -5,6 +5,7 @@ import {
   attendanceRecords,
   classes,
   classLevels,
+  schools,
   students,
   terms,
   users,
@@ -90,6 +91,25 @@ attendanceRoutes.post('/', async (c) => {
 
   if (date > today()) {
     return c.json({ error: 'Attendance cannot be marked for a future date' }, 400);
+  }
+
+  const [school] = await tx
+    .select({ settings: schools.settings })
+    .from(schools)
+    .where(eq(schools.id, schoolId))
+    .limit(1);
+  const windowDays =
+    (school?.settings as { attendanceEditWindowDays?: number } | undefined)
+      ?.attendanceEditWindowDays ?? 0;
+  if (windowDays > 0) {
+    const limit = new Date(`${today()}T00:00:00Z`);
+    limit.setUTCDate(limit.getUTCDate() - windowDays);
+    if (date < limit.toISOString().slice(0, 10)) {
+      return c.json(
+        { error: `Attendance can only be edited within ${windowDays} days` },
+        400,
+      );
+    }
   }
 
   const roster = await tx

@@ -14,6 +14,7 @@ import {
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
 import { ROLE_LABELS, STAFF_ROLE_OPTIONS } from '../../lib/roles';
+import { useConfig } from '../../lib/session';
 
 type Template = {
   id: string;
@@ -57,6 +58,7 @@ const ROLE_OPTIONS = [...STAFF_ROLE_OPTIONS, 'student', 'parent'] as const;
 
 export function CommunicationsPage() {
   const queryClient = useQueryClient();
+  const { data: config } = useConfig();
   const [channel, setChannel] = useState<'in_app' | 'sms' | 'email'>('in_app');
   const [audience, setAudience] = useState<'class' | 'role' | 'all'>('class');
   const [classId, setClassId] = useState('');
@@ -151,7 +153,11 @@ export function CommunicationsPage() {
                   setChannel(event.target.value as 'in_app' | 'sms' | 'email')
                 }
               >
-                {CHANNELS.map((item) => (
+                {CHANNELS.filter(
+                  (item) =>
+                    item.value !== 'sms' ||
+                    config?.features?.sms_notifications !== false,
+                ).map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>

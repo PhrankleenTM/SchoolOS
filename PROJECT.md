@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Class-subject mapping management
+- Last completed step: Full feature-flag enforcement and attendance edit window
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -327,9 +327,8 @@ Health check: `GET http://localhost:3001/api/health`.
 
 ## 13. Known Issues
 - Paystack checkout is coded but not tested with live keys.
-- Feature flags are enforced for CBT, assignments, communications and operations; the
-  other flags (fees, parent_portal, report_cards, sms_notifications, custom_branding)
-  are stored but not enforced.
+- Feature flags are stored per school and enforced across the app; a missing row means
+  the feature is on.
 - SSO for Google and Microsoft is wired through Better Auth, but it is inactive until
   the provider credentials are set and has not been tested against a live provider.
 - SMS and email providers are implemented but need `TERMII_API_KEY` /
@@ -350,8 +349,8 @@ Health check: `GET http://localhost:3001/api/health`.
   after a discount is added or removed.
 - The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
-- Attendance can't be marked for a future date, but there is no configurable edit window
-  for past registers.
+- Attendance can't be marked for a future date and respects the school's edit window,
+  but there is no per-role exemption from the window.
 - Student photo upload is not built yet.
 - Printed slips show the registration number only; passwords are shown once at creation.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
@@ -377,6 +376,25 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Full feature-flag enforcement and attendance edit window
+- What changed: Enforced the remaining flags (fees, report cards, SMS sending, custom
+  branding and the parent portal) on the API, and hid disabled modules in the staff and
+  portal menus, the report card link and the SMS channel option. Attendance saves now
+  honor the school's `attendanceEditWindowDays` setting from Settings, on top of
+  rejecting future dates.
+- Verified live: with four flags disabled, `/api/config` reported false, the fees API
+  and report card returned 403, and SMS send and a logo change returned 400; the flags
+  were restored. With a 1-day window, an 11-day-old register returned 400 while today's
+  register saved and cleared; the window was restored to 2. 16 e2e tests and 15 unit
+  tests pass.
+- Files touched: server/src/lib/features.ts, server/src/routes/fees.ts, results.ts,
+  communications.ts, settings.ts, attendance.ts, server/src/lib/portal.ts,
+  src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/results/results-page.tsx,
+  src/features/communications/communications-page.tsx, docs/remaining-gaps.md,
+  PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Sweep: persistence, CBT override, all-route e2e, gap plan
 - What changed: The portal remembers the selected child in localStorage. Admin roles
   can override CBT-sourced assessment scores (the score becomes manual). Attendance

@@ -10,10 +10,10 @@ import { useConfig, useSession } from '../../lib/session';
 
 const navItems = [
   { to: '/portal', label: 'Home', icon: Home, end: true },
-  { to: '/portal/assignments', label: 'Work', icon: ClipboardList },
+  { to: '/portal/assignments', label: 'Work', icon: ClipboardList, feature: 'assignments' },
   { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/portal/results', label: 'Results', icon: FileText },
-  { to: '/portal/fees', label: 'Fees', icon: Receipt },
+  { to: '/portal/fees', label: 'Fees', icon: Receipt, feature: 'fees' },
 ];
 
 export function PortalShell() {
@@ -127,7 +127,9 @@ export function PortalShell() {
         aria-label="Portal navigation"
       >
         <ul className="grid grid-cols-5">
-          {navItems.map((item) => (
+          {navItems
+            .filter((item) => !item.feature || config?.features?.[item.feature] !== false)
+            .map((item) => (
             <li key={item.to}>
               <NavLink
                 to={item.to}

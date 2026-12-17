@@ -13,7 +13,7 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { sendEmail, sendSms } from '../lib/messaging.js';
-import { requireFeature } from '../lib/features.js';
+import { hasFeature, requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -133,6 +133,10 @@ communicationsRoutes.post('/send', requireRole(...TEACHING_ROLES), async (c) => 
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
   const session = c.get('session')!;
+
+  if (input.channel === 'sms' && !(await hasFeature(tx, 'sms_notifications'))) {
+    return c.json({ error: 'SMS is disabled for this school' }, 400);
+  }
 
   const recipients = new Map<string, Recipient>();
   const add = (recipient: Recipient) => {

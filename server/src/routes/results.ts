@@ -24,6 +24,7 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
+import { requireFeature } from '../lib/features.js';
 import { ACADEMIC_ROLES, ADMIN_ROLES, STAFF_ROLES as ALL_STAFF_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -466,7 +467,7 @@ resultsRoutes.get('/export', requireRole(...TEACHING_ROLES), async (c) => {
   return c.body(csv);
 });
 
-resultsRoutes.get('/:id/report', async (c) => {
+resultsRoutes.get('/:id/report', requireFeature('report_cards'), async (c) => {
   const session = c.get('session')!;
   const tx = c.get('db');
   const role = session.user.role ?? '';

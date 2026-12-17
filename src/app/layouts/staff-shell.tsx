@@ -126,6 +126,7 @@ const menuGroups: NavGroup[] = [
         label: 'Fees',
         icon: Receipt,
         roles: ROLE_GROUPS.finance,
+        feature: 'fees',
       },
     ],
   },

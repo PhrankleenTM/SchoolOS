@@ -4,7 +4,17 @@ import { schoolFeatures } from '../db/schema/index.js';
 import type { TenantDb } from './tenant.js';
 import type { AppEnv } from '../types.js';
 
-export const FEATURES = ['cbt', 'assignments', 'communications', 'operations'] as const;
+export const FEATURES = [
+  'cbt',
+  'assignments',
+  'communications',
+  'operations',
+  'fees',
+  'parent_portal',
+  'report_cards',
+  'sms_notifications',
+  'custom_branding',
+] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** A missing row means the feature is on, so existing schools keep working. */

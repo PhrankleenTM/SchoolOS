@@ -25,12 +25,14 @@ import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { allProviders, getProvider } from '../payments/registry.js';
 import { resolveChild } from '../lib/portal.js';
 import { ensureTermInvoice } from '../lib/billing.js';
+import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES, FINANCE_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const feesRoutes = new Hono<AppEnv>();
 
 feesRoutes.use('*', loadSession, tenantDb);
+feesRoutes.use('*', requireFeature('fees'));
 
 const money = requireRole(...FINANCE_ROLES);
 

@@ -5,6 +5,7 @@ import { schools } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
+import { hasFeature } from '../lib/features.js';
 import type { AppEnv } from '../types.js';
 
 export const settingsRoutes = new Hono<AppEnv>();
@@ -49,6 +50,10 @@ settingsRoutes.patch('/', requireRole(...ADMIN_ROLES), async (c) => {
     .limit(1);
 
   const { settings, ...profile } = parsed.data;
+
+  if (profile.logoUrl !== undefined && !(await hasFeature(c.get('db'), 'custom_branding'))) {
+    return c.json({ error: 'Custom branding is disabled for this school' }, 400);
+  }
 
   const [row] = await c
     .get('db')

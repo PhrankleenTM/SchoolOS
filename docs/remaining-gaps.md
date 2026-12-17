@@ -67,9 +67,10 @@ product decision · **Open** can be built now · **Fixed** done in this round ·
 
 ## Open: can be built now
 
-- **Enforce the remaining feature flags** (`fees`, `parent_portal`, `report_cards`,
-  `sms_notifications`, `custom_branding`). Plan: `requireFeature` on the fees, results
-  report, portal and communication routes, plus matching menu filtering.
+Closed since this document was written: feature-flag enforcement for every flag,
+attendance edit window (with a future-date guard), CBT score override for admins, portal
+child persistence and class-subject mapping.
+
 - **Server-side fee CSV exports.** The browser export works; plan is an `/export`
   endpoint for the collection and debtor reports (the attendance export is the pattern).
 - **Recalculate discounts on an existing invoice.** Plan: an admin "reapply discounts"
@@ -82,8 +83,6 @@ product decision · **Open** can be built now · **Fixed** done in this round ·
   open plan accommodations), not raw counselling notes.
 - **Make-up entry from the student profile.** Plan: link the incomplete result to the
   Assessments page with class, subject and term prefilled from search params.
-- **Attendance edit window.** Plan: a school setting (for example 7 days) enforced on
-  save; the future-date guard is already in.
 - **Automatic library fines.** Plan: a daily rate setting, computed on return (and shown
   as overdue while out).
 - **Public application form.** Plan: an unauthenticated form endpoint that creates an

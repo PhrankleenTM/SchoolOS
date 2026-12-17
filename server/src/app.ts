@@ -9,6 +9,7 @@ import { accountRoutes } from './routes/account.js';
 import { academicsRoutes } from './routes/academics.js';
 import { announcementsRoutes } from './routes/announcements.js';
 import { assessmentsRoutes } from './routes/assessments.js';
+import { assignmentsRoutes } from './routes/assignments.js';
 import { attendanceRoutes } from './routes/attendance.js';
 import { authRoutes } from './routes/auth.js';
 import { configRoutes } from './routes/config.js';
@@ -105,6 +106,7 @@ export function createApp() {
   app.route('/api/account', accountRoutes);
   app.route('/api/academics', academicsRoutes);
   app.route('/api/assessments', assessmentsRoutes);
+  app.route('/api/assignments', assignmentsRoutes);
   app.route('/api/attendance', attendanceRoutes);
   app.route('/api/cbt', cbtRoutes);
   app.route('/api/dashboard', dashboardRoutes);

@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarCheck,
   ClipboardList,
+  FileText,
   GraduationCap,
   LayoutDashboard,
   Layers,
@@ -74,6 +75,12 @@ const menuGroups: NavGroup[] = [
         to: '/admin/assessments',
         label: 'Assessments',
         icon: ClipboardList,
+        roles: ROLE_GROUPS.teaching,
+      },
+      {
+        to: '/admin/assignments',
+        label: 'Assignments',
+        icon: FileText,
         roles: ROLE_GROUPS.teaching,
       },
       {

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, FileText, Home, LogOut, Receipt } from 'lucide-react';
+import { CalendarCheck, ClipboardList, FileText, Home, LogOut, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
@@ -10,6 +10,7 @@ import { useConfig, useSession } from '../../lib/session';
 
 const navItems = [
   { to: '/portal', label: 'Home', icon: Home, end: true },
+  { to: '/portal/assignments', label: 'Work', icon: ClipboardList },
   { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/portal/results', label: 'Results', icon: FileText },
   { to: '/portal/fees', label: 'Fees', icon: Receipt },
@@ -107,7 +108,7 @@ export function PortalShell() {
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card md:hidden"
         aria-label="Portal navigation"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {navItems.map((item) => (
             <li key={item.to}>
               <NavLink

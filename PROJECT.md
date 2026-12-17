@@ -12,20 +12,18 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Role-based menus, 15 school roles and staff profile pages
+- Last completed step: Timetable and assignments/LMS
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
-The role foundation is in. Following the gap analysis in
-`docs/competitor-gap-analysis.md`, the next slices are:
-1. Timetable and assignments/LMS.
-2. SMS, email and push communication.
-3. Admissions funnel and student documents/photos.
-4. Finance depth (discounts, exports, expenses).
-5. Operations (library, transport, hostel, inventory).
-6. Student support (behaviour, health, counselling, special needs).
-7. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+Following the gap analysis in `docs/competitor-gap-analysis.md`:
+1. SMS, email and push communication.
+2. Admissions funnel and student documents/photos.
+3. Finance depth (discounts, exports, expenses).
+4. Operations (library, transport, hostel, inventory).
+5. Student support (behaviour, health, counselling, special needs).
+6. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -67,7 +65,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (45 tables in domain files)
+    src/db/schema/            (47 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -78,12 +76,13 @@ SMS/
     features/auth/            (login page)
     features/dashboard/       (school, teacher and bursar dashboards)
     features/portal/          (student and parent home, child switcher, attendance,
-                               results, fees)
+                               results, fees, assignments)
     features/cbt/             (question bank authoring, exam room)
     features/setup/           (setup wizard, status hook)
     features/academics/       (sessions, terms, classes, subjects)
     features/students/        (student CRUD, search, filters, import, slips, profile
                                statement with tabs)
+    features/assignments/     (assignment authoring, submissions, grading)
     features/staff/           (staff CRUD, search, filters, pagination, profile)
     features/attendance/      (class register, status marking, export)
     features/assessments/     (score entry grid, lock)
@@ -132,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-45 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+47 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -163,7 +162,12 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   be imported from CSV (`/subjects/import`, template at `/subjects/import/template`).
   Also `GET /promotion/preview` (active students with a suggested promote, repeat or
   graduate outcome and target class) and `POST /promotion` (apply in one transaction,
-  optionally set the next current term and create its invoices).
+  optionally set the next current term and create its invoices). Timetable:
+  `GET/POST /timetable` and `DELETE /timetable/:id`, with class and teacher overlap
+  checks.
+- `/api/assignments/*`: staff create, list and delete assignments, read the class roster
+  with submissions, and grade a submission. The portal lists a child's assignments and a
+  student can submit or update their answer until it is graded.
 - `/api/students/*`: list with search, class and status filters plus pagination; enroll
   (one transaction: user, student, account, guardian links and this term's invoice from
   the class fee structure) with auto reg number and temp password; update, soft delete;
@@ -306,6 +310,8 @@ Health check: `GET http://localhost:3001/api/health`.
   admin override yet.
 - The student profile lives in the staff app; the student and parent portal still uses
   separate pages rather than the shared statement view.
+- Assignment submissions are text only; file uploads need the storage provider.
+- The timetable is staff-only; there is no student or parent timetable view yet.
 - Incomplete results are flagged, but there is no make-up entry from the profile page;
   missing paper scores are entered on the Assessments page.
 - CBT result release controls are basic.
@@ -335,6 +341,27 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Timetable and assignments/LMS
+- What changed: Added timetable CRUD on the existing `timetable_slots` table with class
+  and teacher overlap checks, plus a Timetable tab in Academics (class/term filter,
+  weekly grid, add and delete periods). Added the assignments module: `assignments` and
+  `assignment_submissions` with RLS (migration 0009), staff APIs to create/list/delete,
+  view the roster with submissions and grade, and portal APIs to list a child's
+  assignments and let a student submit. Added a staff Assignments page and a portal
+  "Work" page with a 5-item bottom nav.
+- Verified live: timetable create, class clash 409, teacher clash 409, end-before-start
+  400, list and delete. Assignment lifecycle: created, roster of 10, student saw and
+  submitted, staff saw the content, graded 8 with feedback, student saw the grade,
+  resubmit after grading 400, deleted. 15 unit tests, build and 7 e2e flows pass.
+- Files touched: server/src/db/schema/academics.ts, server/db/migrations/0009_*,
+  server/src/routes/academics.ts, server/src/routes/assignments.ts, server/src/app.ts,
+  server/src/middleware/tenant.ts, src/features/academics/academics-page.tsx,
+  src/features/assignments/assignments-page.tsx,
+  src/features/portal/assignments-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Role-based menus and school roles
 - What changed: Expanded `user_role` to 15 roles (principal, vice principal, dean of
   studies, registrar, accountant, librarian, counselor and nurse, plus the existing

@@ -49,6 +49,11 @@ const AssessmentsPage = lazy(() =>
     default: m.AssessmentsPage,
   })),
 );
+const AssignmentsPage = lazy(() =>
+  import('../features/assignments/assignments-page').then((m) => ({
+    default: m.AssignmentsPage,
+  })),
+);
 const ResultsPage = lazy(() =>
   import('../features/results/results-page').then((m) => ({ default: m.ResultsPage })),
 );
@@ -88,6 +93,11 @@ const PortalResultsPage = lazy(() =>
 );
 const PortalFeesPage = lazy(() =>
   import('../features/portal/fees-page').then((m) => ({ default: m.PortalFeesPage })),
+);
+const PortalAssignmentsPage = lazy(() =>
+  import('../features/portal/assignments-page').then((m) => ({
+    default: m.PortalAssignmentsPage,
+  })),
 );
 
 function RootRedirect() {
@@ -148,6 +158,7 @@ export function AppRouter() {
             <Route path="staff/:id" element={<StaffProfilePage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="assessments" element={<AssessmentsPage />} />
+            <Route path="assignments" element={<AssignmentsPage />} />
             <Route path="results" element={<ResultsPage />} />
             <Route path="fees" element={<FeesPage />} />
             <Route path="fees/debtors/:studentId/statement" element={<DebtorStatementPage />} />
@@ -175,6 +186,7 @@ export function AppRouter() {
             <Route path="attendance" element={<PortalAttendancePage />} />
             <Route path="results" element={<PortalResultsPage />} />
             <Route path="fees" element={<PortalFeesPage />} />
+            <Route path="assignments" element={<PortalAssignmentsPage />} />
           </Route>
 
           <Route

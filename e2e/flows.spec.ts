@@ -76,6 +76,17 @@ test('staff can open the student edit form', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('staff can open the timetable and assignments', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Academics' }).click();
+  await page.getByRole('tab', { name: 'Timetable' }).click();
+  await expect(page.getByRole('heading', { name: 'Timetable' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Assignments' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Assignments' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New assignment' })).toBeVisible();
+});
+
 test('student portal shows attendance, results and fees', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');
@@ -91,4 +102,7 @@ test('student portal shows attendance, results and fees', async ({ page }) => {
 
   await page.goto('/portal/fees');
   await expect(page.getByRole('heading', { level: 1, name: /fees/i })).toBeVisible();
+
+  await page.goto('/portal/assignments');
+  await expect(page.getByRole('heading', { level: 1, name: /assignments/i })).toBeVisible();
 });

@@ -26,6 +26,7 @@ const tabs = [
   { id: 'sessions', label: 'Sessions and terms' },
   { id: 'classes', label: 'Classes' },
   { id: 'subjects', label: 'Subjects' },
+  { id: 'timetable', label: 'Timetable' },
   { id: 'promotion', label: 'Promotion' },
 ] as const;
 
@@ -45,7 +46,284 @@ function ErrorText({ error }: { error: unknown }) {
   );
 }
 
-function EmptyRow({ colSpan, label }: { colSpan: number; label: string }) {
+type Slot = {
+  id: string;
+  classId: string;
+  className: string;
+  levelName: string;
+  subjectId: string;
+  subjectName: string;
+  teacherId: string | null;
+  teacherName: string | null;
+  termId: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+};
+
+type StaffOption = { id: string; userId: string; name: string; role: string };
+
+const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
+
+function TimetableTab() {
+  const canManage = useCanManage();
+  const queryClient = useQueryClient();
+  const [classId, setClassId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [day, setDay] = useState<string>('monday');
+  const [start, setStart] = useState('08:00');
+  const [end, setEnd] = useState('08:45');
+  const [subjectId, setSubjectId] = useState('');
+  const [teacherId, setTeacherId] = useState('');
+
+  const classRows = useQuery({
+    queryKey: ['classes'],
+    queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const staff = useQuery({
+    queryKey: ['staff-options'],
+    queryFn: () => apiFetch<{ rows: StaffOption[] }>('/api/staff?pageSize=50'),
+  });
+
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const slots = useQuery({
+    queryKey: ['timetable', classId, effectiveTermId],
+    queryFn: () =>
+      apiFetch<Slot[]>(
+        `/api/academics/timetable?classId=${classId}&termId=${effectiveTermId}`,
+      ),
+    enabled: Boolean(classId && effectiveTermId),
+  });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/academics/timetable', {
+        method: 'POST',
+        body: JSON.stringify({
+          classId,
+          subjectId,
+          termId: effectiveTermId,
+          dayOfWeek: day,
+          startTime: start,
+          endTime: end,
+          ...(teacherId ? { teacherId } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setSubjectId('');
+      queryClient.invalidateQueries({ queryKey: ['timetable', classId, effectiveTermId] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/academics/timetable/${id}`, { method: 'DELETE' }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['timetable', classId, effectiveTermId] }),
+  });
+
+  const rows = slots.data ?? [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Timetable</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Timetable class"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={classId}
+              onChange={(event) => setClassId(event.target.value)}
+            >
+              <option value="">Select class</option>
+              {(classRows.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.levelName} {row.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Timetable term"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={effectiveTermId}
+              onChange={(event) => setTermId(event.target.value)}
+            >
+              {(terms.data ?? []).map((term) => (
+                <option key={term.id} value={term.id}>
+                  {term.name.charAt(0).toUpperCase() + term.name.slice(1)}
+                  {term.isCurrent ? ' (current)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {!classId ? (
+            <p className="text-sm text-muted-foreground">Select a class to see its week.</p>
+          ) : (
+            <>
+              {canManage ? (
+                <form
+                  className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    create.mutate();
+                  }}
+                >
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="slot-day">
+                      Day
+                    </label>
+                    <select
+                      id="slot-day"
+                      className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                      value={day}
+                      onChange={(event) => setDay(event.target.value)}
+                    >
+                      {DAYS.map((value) => (
+                        <option key={value} value={value} className="capitalize">
+                          {value.charAt(0).toUpperCase() + value.slice(1)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="slot-start">
+                      Start
+                    </label>
+                    <Input
+                      id="slot-start"
+                      type="time"
+                      className="w-28"
+                      value={start}
+                      onChange={(event) => setStart(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="slot-end">
+                      End
+                    </label>
+                    <Input
+                      id="slot-end"
+                      type="time"
+                      className="w-28"
+                      value={end}
+                      onChange={(event) => setEnd(event.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="slot-subject">
+                      Subject
+                    </label>
+                    <select
+                      id="slot-subject"
+                      className="h-11 min-w-36 rounded-md border border-border bg-card px-3 text-sm"
+                      value={subjectId}
+                      onChange={(event) => setSubjectId(event.target.value)}
+                      required
+                    >
+                      <option value="">Subject</option>
+                      {(subjects.data ?? []).map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="slot-teacher">
+                      Teacher
+                    </label>
+                    <select
+                      id="slot-teacher"
+                      className="h-11 min-w-36 rounded-md border border-border bg-card px-3 text-sm"
+                      value={teacherId}
+                      onChange={(event) => setTeacherId(event.target.value)}
+                    >
+                      <option value="">Unassigned</option>
+                      {(staff.data?.rows ?? []).map((row) => (
+                        <option key={row.id} value={row.userId}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button type="submit" disabled={!subjectId || create.isPending}>
+                    <Plus className="size-4" aria-hidden="true" />
+                    Add period
+                  </Button>
+                  <ErrorText error={create.error} />
+                </form>
+              ) : null}
+
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {DAYS.map((value) => {
+                  const daySlots = rows
+                    .filter((slot) => slot.dayOfWeek === value)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                  return (
+                    <div key={value} className="rounded-md border border-border">
+                      <p className="border-b border-border px-3 py-2 text-sm font-medium capitalize">
+                        {value}
+                      </p>
+                      <ul className="flex flex-col divide-y divide-border text-sm">
+                        {daySlots.length === 0 ? (
+                          <li className="px-3 py-2 text-muted-foreground">No periods</li>
+                        ) : (
+                          daySlots.map((slot) => (
+                            <li
+                              key={slot.id}
+                              className="flex items-start justify-between gap-2 px-3 py-2"
+                            >
+                              <span>
+                                <span className="block font-mono text-xs text-muted-foreground">
+                                  {slot.startTime}–{slot.endTime}
+                                </span>
+                                <span className="font-medium">{slot.subjectName}</span>
+                                {slot.teacherName ? (
+                                  <span className="block text-xs text-muted-foreground">
+                                    {slot.teacherName}
+                                  </span>
+                                ) : null}
+                              </span>
+                              {canManage ? (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${slot.subjectName} on ${value}`}
+                                  onClick={() => remove.mutate(slot.id)}
+                                >
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </Button>
+                              ) : null}
+                            </li>
+                          ))
+                        )}
+                      </ul>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}function EmptyRow({ colSpan, label }: { colSpan: number; label: string }) {
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className="text-center text-muted-foreground">
@@ -87,6 +365,7 @@ export function AcademicsPage() {
       {tab === 'sessions' ? <SessionsTermsTab /> : null}
       {tab === 'classes' ? <ClassesTab /> : null}
       {tab === 'subjects' ? <SubjectsTab /> : null}
+      {tab === 'timetable' ? <TimetableTab /> : null}
       {tab === 'promotion' ? <PromotionTab /> : null}
     </div>
   );

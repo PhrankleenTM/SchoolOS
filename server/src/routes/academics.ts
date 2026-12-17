@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import { parse } from 'csv-parse/sync';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import {
   students,
   subjects,
   terms,
+  timetableSlots,
   users,
 } from '../db/schema/index.js';
 import { ensureTermInvoice } from '../lib/billing.js';
@@ -610,4 +611,125 @@ academicsRoutes.post('/promotion', admin, async (c) => {
     invoicesCreated,
     currentTermId: termRow?.id ?? null,
   });
+});
+
+const DAYS = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const timetableInput = z.object({
+  classId: z.string().uuid(),
+  subjectId: z.string().uuid(),
+  teacherId: z.string().uuid().optional(),
+  termId: z.string().uuid(),
+  dayOfWeek: z.enum(DAYS),
+  startTime: z.string().regex(timePattern),
+  endTime: z.string().regex(timePattern),
+});
+
+academicsRoutes.get('/timetable', async (c) => {
+  const classId = c.req.query('classId');
+  const termId = c.req.query('termId');
+  const teacherId = c.req.query('teacherId');
+
+  const filters = [];
+  if (classId) filters.push(eq(timetableSlots.classId, classId));
+  if (termId) filters.push(eq(timetableSlots.termId, termId));
+  if (teacherId) filters.push(eq(timetableSlots.teacherId, teacherId));
+
+  const rows = await c
+    .get('db')
+    .select({
+      id: timetableSlots.id,
+      classId: timetableSlots.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      subjectId: timetableSlots.subjectId,
+      subjectName: subjects.name,
+      teacherId: timetableSlots.teacherId,
+      teacherName: users.name,
+      termId: timetableSlots.termId,
+      dayOfWeek: timetableSlots.dayOfWeek,
+      startTime: timetableSlots.startTime,
+      endTime: timetableSlots.endTime,
+    })
+    .from(timetableSlots)
+    .innerJoin(classes, eq(timetableSlots.classId, classes.id))
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .innerJoin(subjects, eq(timetableSlots.subjectId, subjects.id))
+    .leftJoin(users, eq(timetableSlots.teacherId, users.id))
+    .where(filters.length > 0 ? and(...filters) : undefined)
+    .orderBy(asc(timetableSlots.startTime), asc(timetableSlots.dayOfWeek));
+
+  return c.json(rows);
+});
+
+academicsRoutes.post('/timetable', admin, async (c) => {
+  const parsed = timetableInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const input = parsed.data;
+  if (input.startTime >= input.endTime) {
+    return c.json({ error: 'End time must be after start time' }, 400);
+  }
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+
+  const [klass] = await tx
+    .select({ id: classes.id })
+    .from(classes)
+    .where(eq(classes.id, input.classId))
+    .limit(1);
+  if (!klass) return c.json({ error: 'Class not found' }, 404);
+
+  const overlap = and(
+    eq(timetableSlots.termId, input.termId),
+    eq(timetableSlots.dayOfWeek, input.dayOfWeek),
+    lt(timetableSlots.startTime, input.endTime),
+    gt(timetableSlots.endTime, input.startTime),
+  );
+
+  const [classClash] = await tx
+    .select({ id: timetableSlots.id })
+    .from(timetableSlots)
+    .where(and(overlap, eq(timetableSlots.classId, input.classId)))
+    .limit(1);
+  if (classClash) {
+    return c.json({ error: 'This class already has a period at that time' }, 409);
+  }
+
+  if (input.teacherId) {
+    const [teacherClash] = await tx
+      .select({ id: timetableSlots.id })
+      .from(timetableSlots)
+      .where(and(overlap, eq(timetableSlots.teacherId, input.teacherId)))
+      .limit(1);
+    if (teacherClash) {
+      return c.json({ error: 'This teacher already has a period at that time' }, 409);
+    }
+  }
+
+  const [row] = await tx
+    .insert(timetableSlots)
+    .values({ schoolId, ...input })
+    .returning();
+  return c.json(row, 201);
+});
+
+academicsRoutes.delete('/timetable/:id', admin, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(timetableSlots)
+    .where(eq(timetableSlots.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
 });

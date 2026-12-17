@@ -119,6 +119,58 @@ export const scoreLocks = pgTable(
   (t) => [uniqueIndex('score_locks_pair_idx').on(t.classId, t.subjectId, t.termId)],
 );
 
+export const assignments = pgTable(
+  'assignments',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    instructions: text('instructions'),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    maxScore: integer('max_score'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('assignments_school_term_idx').on(t.schoolId, t.termId),
+    index('assignments_class_idx').on(t.classId),
+  ],
+);
+
+export const assignmentSubmissions = pgTable(
+  'assignment_submissions',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    assignmentId: uuid('assignment_id')
+      .notNull()
+      .references(() => assignments.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    content: text('content'),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+    score: numeric('score', { precision: 6, scale: 2 }),
+    feedback: text('feedback'),
+    gradedBy: uuid('graded_by').references(() => users.id, { onDelete: 'set null' }),
+    gradedAt: timestamp('graded_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('assignment_submissions_pair_idx').on(t.assignmentId, t.studentId),
+    index('assignment_submissions_student_idx').on(t.studentId),
+  ],
+);
+
 export const results = pgTable(  'results',
   {
     id: idColumn(),

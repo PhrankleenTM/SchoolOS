@@ -14,6 +14,10 @@ const schema = z.object({
   APP_URL: z.string().url().default('http://localhost:3001'),
   WEB_URL: z.string().url().default('http://localhost:5173'),
   PAYSTACK_SECRET_KEY: z.string().optional(),
+  TERMII_API_KEY: z.string().optional(),
+  TERMII_SENDER_ID: z.string().optional(),
+  SENDGRID_API_KEY: z.string().optional(),
+  MAIL_FROM: z.string().email().optional(),
 });
 
 export const env = schema.parse(process.env);

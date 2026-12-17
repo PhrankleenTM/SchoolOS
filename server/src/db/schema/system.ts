@@ -4,6 +4,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
@@ -60,8 +61,42 @@ export const auditLogs = pgTable(
   (t) => [index('audit_logs_school_idx').on(t.schoolId)],
 );
 
-export const timetableSlots = pgTable(
-  'timetable_slots',
+export const messageTemplates = pgTable(
+  'message_templates',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    name: text('name').notNull(),
+    channel: text('channel').notNull().default('sms'),
+    subject: text('subject'),
+    body: text('body').notNull(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('message_templates_school_name_idx').on(t.schoolId, t.name)],
+);
+
+export const messageLog = pgTable(
+  'message_log',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    channel: text('channel').notNull(),
+    recipient: text('recipient').notNull(),
+    recipientName: text('recipient_name'),
+    subject: text('subject'),
+    body: text('body').notNull(),
+    status: text('status').notNull().default('queued'),
+    provider: text('provider'),
+    providerReference: text('provider_reference'),
+    error: text('error'),
+    sentBy: uuid('sent_by').references(() => users.id, { onDelete: 'set null' }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('message_log_school_idx').on(t.schoolId, t.createdAt)],
+);
+
+export const timetableSlots = pgTable(  'timetable_slots',
   {
     id: idColumn(),
     schoolId: schoolIdColumn(),

@@ -11,6 +11,7 @@ import {
   LogOut,
   Megaphone,
   Menu,
+  MessageSquare,
   Receipt,
   Settings,
   Users,
@@ -116,6 +117,12 @@ const menuGroups: NavGroup[] = [
         label: 'Announcements',
         icon: Megaphone,
         roles: ROLE_GROUPS.all,
+      },
+      {
+        to: '/admin/communications',
+        label: 'Communications',
+        icon: MessageSquare,
+        roles: ROLE_GROUPS.teaching,
       },
       {
         to: '/admin/settings',

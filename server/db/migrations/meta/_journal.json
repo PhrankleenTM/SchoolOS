@@ -71,6 +71,13 @@
       "when": 1797469179145,
       "tag": "0009_flowery_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797469747772,
+      "tag": "0010_fast_rick_jones",
+      "breakpoints": true
     }
   ]
 }

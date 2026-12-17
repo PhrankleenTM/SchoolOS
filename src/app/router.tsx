@@ -77,6 +77,11 @@ const ExamRoom = lazy(() =>
 const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
+const CommunicationsPage = lazy(() =>
+  import('../features/communications/communications-page').then((m) => ({
+    default: m.CommunicationsPage,
+  })),
+);
 const PlatformPage = lazy(() =>
   import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })),
 );
@@ -151,6 +156,7 @@ export function AppRouter() {
             <Route index element={<AdminDashboard />} />
             <Route path="academics" element={<AcademicsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="communications" element={<CommunicationsPage />} />
             <Route path="students" element={<StudentsPage />} />
             <Route path="students/slips" element={<StudentSlipsPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />

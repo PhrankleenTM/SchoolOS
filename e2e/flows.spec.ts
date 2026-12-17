@@ -85,6 +85,10 @@ test('staff can open the timetable and assignments', async ({ page }) => {
   await page.getByRole('link', { name: 'Assignments' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Assignments' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'New assignment' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Communications' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Communications' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Compose' })).toBeVisible();
 });
 
 test('student portal shows attendance, results and fees', async ({ page }) => {

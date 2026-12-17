@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
-import { apiFetch } from '../../lib/api';
+import { ApiError, apiFetch } from '../../lib/api';
 import { usePortalContext } from '../../lib/portal';
 
 type MyFees = {
@@ -20,11 +22,26 @@ const naira = (kobo: number) =>
 
 export function PortalFeesPage() {
   const { studentId, activeChild } = usePortalContext();
+  const [payError, setPayError] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['my-fees', studentId],
     queryFn: () =>
       apiFetch<MyFees>(`/api/fees/me${studentId ? `?studentId=${studentId}` : ''}`),
     enabled: Boolean(studentId),
+  });
+
+  const pay = useMutation({
+    mutationFn: (invoiceId: string) =>
+      apiFetch<{ checkoutUrl: string; provider: string }>(
+        `/api/fees/invoices/${invoiceId}/pay`,
+        { method: 'POST' },
+      ),
+    onMutate: () => setPayError(null),
+    onSuccess: (result) => {
+      window.location.href = result.checkoutUrl;
+    },
+    onError: (cause) =>
+      setPayError(cause instanceof ApiError ? cause.message : 'Could not start the payment'),
   });
 
   if (isLoading) {
@@ -56,6 +73,12 @@ export function PortalFeesPage() {
         ))}
       </div>
 
+      {payError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {payError}
+        </p>
+      ) : null}
+
       {(data?.invoices ?? []).length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">
@@ -74,9 +97,18 @@ export function PortalFeesPage() {
                       {naira(invoice.paidKobo)} paid of {naira(invoice.totalKobo)}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="flex flex-col items-end gap-1">
                     <p className="font-medium">{naira(invoice.balanceKobo)}</p>
                     <p className="text-xs capitalize text-muted-foreground">{invoice.status}</p>
+                    {invoice.balanceKobo > 0 ? (
+                      <Button
+                        variant="secondary"
+                        onClick={() => pay.mutate(invoice.id)}
+                        disabled={pay.isPending}
+                      >
+                        {pay.isPending ? 'Starting...' : 'Pay online'}
+                      </Button>
+                    ) : null}
                   </div>
                 </CardContent>
               </Card>

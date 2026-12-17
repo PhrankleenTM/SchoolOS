@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: CBT analytics charts
+- Last completed step: Student online payment entry point
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -371,6 +371,17 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Student online payment entry point
+- What changed: The portal fees page now has a Pay online action on each unpaid
+  invoice that starts checkout and redirects to the provider. The portal role gate now
+  allows the checkout endpoint, which previously returned 403 to students.
+- Verified live: before the gate fix the student got 403; after it the request reaches
+  Paystack and returns 503 because no key is configured. A full payment cannot be tested
+  without live/test keys.
+- Files touched: src/features/portal/fees-page.tsx, server/src/middleware/tenant.ts,
+  PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT analytics charts
 - What changed: The per-exam analytics panel now renders charts instead of a text line: a
   donut for attempt outcomes (submitted, in progress, not taken) and a bar chart for

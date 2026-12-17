@@ -17,6 +17,7 @@ const PORTAL_ALLOWED = [
   /^\/api\/results\/me$/,
   /^\/api\/results\/[^/]+\/report$/,
   /^\/api\/fees\/me$/,
+  /^\/api\/fees\/invoices\/[^/]+\/pay$/,
   /^\/api\/assignments\/me$/,
   /^\/api\/assignments\/[^/]+\/submit$/,
   /^\/api\/timetable\/me$/,

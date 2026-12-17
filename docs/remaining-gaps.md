@@ -79,8 +79,8 @@ fines.
   open plan accommodations), not raw counselling notes.
 - **Public application form.**
 
-- **CBT result release controls.** Plan: per-exam release toggles and a student results
-  view that respects them.
+- **CBT result release controls.**
+
 - **Printed slips.** Add the note that passwords are shown only at creation.
 - **Demo seed.** Add JSS2/JSS3 classes, a principal, a bursar and a parent login so every
   role and the parent portal can be demoed and tested.

@@ -37,7 +37,14 @@ type AttemptData = {
 };
 
 type AnswerState = { selectedOptionIds: string[]; answerText: string; isFlagged: boolean };
-type SubmitResult = { score: string; maxScore: string; correct: number; total: number };
+type SubmitResult = {
+  released?: boolean;
+  score?: string;
+  maxScore?: string;
+  correct?: number;
+  total?: number;
+  expired?: boolean;
+};
 
 const emptyAnswer: AnswerState = { selectedOptionIds: [], answerText: '', isFlagged: false };
 
@@ -242,10 +249,16 @@ export function ExamRoom() {
         <Card>
           <CardContent className="flex flex-col items-start gap-3 pt-6">
             <h1 className="font-heading text-xl font-semibold">Exam submitted</h1>
-            <p className="text-sm text-muted-foreground">
-              Score: <strong>{submit.data.score ?? '0'}</strong> of {submit.data.maxScore} ·{' '}
-              {submit.data.correct} of {submit.data.total} objective questions correct.
-            </p>
+            {submit.data.released === false ? (
+              <p className="text-sm text-muted-foreground">
+                Your answers were submitted. Your teacher will release the score.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Score: <strong>{submit.data.score ?? '0'}</strong> of {submit.data.maxScore}{' '}
+                · {submit.data.correct} of {submit.data.total} objective questions correct.
+              </p>
+            )}
             <Link
               to="/portal"
               className="inline-flex h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-on-primary"

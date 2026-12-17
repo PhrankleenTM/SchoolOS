@@ -1,0 +1,1 @@
+ALTER TABLE "exams" ADD COLUMN "results_released" boolean DEFAULT false NOT NULL;

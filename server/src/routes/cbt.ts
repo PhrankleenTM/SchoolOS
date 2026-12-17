@@ -649,6 +649,7 @@ cbtRoutes.get('/exams', async (c) => {
       kind: exams.kind,
       durationMinutes: exams.durationMinutes,
       status: exams.status,
+      resultsReleased: exams.resultsReleased,
       startAt: exams.startAt,
       endAt: exams.endAt,
       subjectName: subjects.name,
@@ -672,14 +673,25 @@ cbtRoutes.get('/exams', async (c) => {
 
 cbtRoutes.patch('/exams/:id', author, async (c) => {
   const parsed = z
-    .object({ status: z.enum(['draft', 'scheduled', 'live', 'closed']) })
+    .object({
+      status: z.enum(['draft', 'scheduled', 'live', 'closed']).optional(),
+      resultsReleased: z.boolean().optional(),
+    })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+  if (parsed.data.status === undefined && parsed.data.resultsReleased === undefined) {
+    return c.json({ error: 'Nothing to update' }, 400);
+  }
 
   const [row] = await c
     .get('db')
     .update(exams)
-    .set({ status: parsed.data.status })
+    .set({
+      ...(parsed.data.status ? { status: parsed.data.status } : {}),
+      ...(parsed.data.resultsReleased !== undefined
+        ? { resultsReleased: parsed.data.resultsReleased }
+        : {}),
+    })
     .where(eq(exams.id, c.req.param('id')))
     .returning();
   if (!row) return c.json({ error: 'Not found' }, 404);
@@ -911,6 +923,7 @@ cbtRoutes.get('/attempts/:id', async (c) => {
   const orderedQuestions = exam?.shuffleQuestions
     ? seededShuffle(questionRows, `${attempt.id}:questions`)
     : questionRows;
+  const released = exam?.resultsReleased ?? false;
 
   return c.json({
     attempt: {
@@ -918,9 +931,10 @@ cbtRoutes.get('/attempts/:id', async (c) => {
       examId: attempt.examId,
       status: attempt.status,
       expiresAt: attempt.expiresAt,
-      score: attempt.score,
-      maxScore: attempt.maxScore,
+      score: released ? attempt.score : null,
+      maxScore: released ? attempt.maxScore : null,
     },
+    resultsReleased: released,
     exam: { title: exam?.title ?? 'Exam', durationMinutes: exam?.durationMinutes ?? 0 },
     questions: orderedQuestions.map((row) => {
       const questionOptions = optionRows.filter(
@@ -1145,7 +1159,12 @@ cbtRoutes.post('/attempts/:id/submit', async (c) => {
     }
   }
 
+  if (!exam.resultsReleased) {
+    return c.json({ submitted: true, released: false, expired });
+  }
+
   return c.json({
+    released: true,
     score: updated.score,
     maxScore: updated.maxScore,
     correct,

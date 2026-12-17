@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Operations (transport, hostel, library) in the portal
+- Last completed step: CBT result release controls
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -340,7 +340,7 @@ Health check: `GET http://localhost:3001/api/health`.
 - The student profile lives in the staff app; the student and parent portal still uses
   separate pages rather than the shared statement view.
 - Assignment submissions are text only; file uploads need the storage provider.
-- CBT result release controls are basic.
+- CBT scores are hidden from students until a staff member releases the exam results.
 - Discounts apply when an invoice is created; an existing invoice is not recalculated
   after a discount is added or removed.- The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
@@ -371,6 +371,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT result release controls
+- What changed: Exams have a `resultsReleased` flag (migration 0015). Until it is set, a
+  student's submit response and attempt view hide the score, max score and correct count.
+  Staff toggle release per exam from the CBT list, and the exam room tells the student the
+  score will be released by the teacher.
+- Verified live: a student submitted an exam and got no score, the attempt view showed no
+  score, and after release it showed 0.00 of 1.00. The test exam and question were removed.
+  17 e2e tests and the build pass.
+- Files touched: server/src/db/schema/cbt.ts, server/db/migrations/0015_cloudy_gravity.sql,
+  server/src/routes/cbt.ts, src/features/cbt/cbt-page.tsx,
+  src/features/cbt/exam-room.tsx, docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Operations in the portal
 - What changed: Added `GET /api/operations/me` (child-aware) and a portal Services page
   showing the child's transport route, stop, driver and fare, hostel room and bed, and

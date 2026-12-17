@@ -483,6 +483,7 @@ type ExamRow = {
   kind: string;
   durationMinutes: number;
   status: string;
+  resultsReleased: boolean;
   subjectName: string;
   questionCount: number;
 };
@@ -642,6 +643,15 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const setStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       apiFetch(`/api/cbt/exams/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cbt-exams'] }),
+  });
+
+  const setRelease = useMutation({
+    mutationFn: ({ id, resultsReleased }: { id: string; resultsReleased: boolean }) =>
+      apiFetch(`/api/cbt/exams/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ resultsReleased }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cbt-exams'] }),
   });
 
@@ -1050,6 +1060,17 @@ function ExamsCard({ bankId }: { bankId: string }) {
                         Close
                       </Button>
                     )}
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        setRelease.mutate({
+                          id: exam.id,
+                          resultsReleased: !exam.resultsReleased,
+                        })
+                      }
+                    >
+                      {exam.resultsReleased ? 'Hide results' : 'Release results'}
+                    </Button>
                     <Button
                       variant="ghost"
                       onClick={() => setOpenExamId(openExamId === exam.id ? null : exam.id)}

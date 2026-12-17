@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Receipt,
   Settings,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -47,6 +48,12 @@ const menuGroups: NavGroup[] = [
         to: '/admin/students',
         label: 'Students',
         icon: Users,
+        roles: ROLE_GROUPS.people,
+      },
+      {
+        to: '/admin/admissions',
+        label: 'Admissions',
+        icon: UserPlus,
         roles: ROLE_GROUPS.people,
       },
       {

@@ -24,6 +24,9 @@ test('staff can open a student profile and move through its tabs', async ({ page
 
   await page.getByRole('tab', { name: 'Tests & Exams' }).click();
   await expect(page.getByRole('heading', { name: 'Score sheet' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Documents' }).click();
+  await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible();
 });
 
 test('staff can preview class promotion', async ({ page }) => {  await staffLogin(page);
@@ -74,6 +77,13 @@ test('staff can open the student edit form', async ({ page }) => {
   await expect(page.getByLabel('Full name')).toBeVisible();
   await expect(page.getByLabel('Status')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('staff can open admissions', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Admissions' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Admissions' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New application' })).toBeVisible();
 });
 
 test('staff can open the timetable and assignments', async ({ page }) => {

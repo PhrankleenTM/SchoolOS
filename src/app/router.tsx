@@ -17,6 +17,11 @@ const AdminDashboard = lazy(() =>
 const AcademicsPage = lazy(() =>
   import('../features/academics/academics-page').then((m) => ({ default: m.AcademicsPage })),
 );
+const AdmissionsPage = lazy(() =>
+  import('../features/admissions/admissions-page').then((m) => ({
+    default: m.AdmissionsPage,
+  })),
+);
 const AnnouncementsPage = lazy(() =>
   import('../features/announcements/announcements-page').then((m) => ({
     default: m.AnnouncementsPage,
@@ -155,6 +160,7 @@ export function AppRouter() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="academics" element={<AcademicsPage />} />
+            <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="communications" element={<CommunicationsPage />} />
             <Route path="students" element={<StudentsPage />} />

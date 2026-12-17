@@ -4,13 +4,14 @@ import {
   index,
   pgTable,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
 import { idColumn, softDelete, timestamps } from './columns.js';
 import { gender, userStatus } from './enums.js';
-import { classes, schoolIdColumn, subjects, terms } from './school.js';
+import { classes, classLevels, schoolIdColumn, subjects, terms } from './school.js';
 
 export const students = pgTable(
   'students',
@@ -121,4 +122,55 @@ export const teacherAssignments = pgTable(
     ),
     index('teacher_assignments_school_idx').on(t.schoolId),
   ],
+);
+
+export const applications = pgTable(
+  'applications',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    applicationNumber: text('application_number').notNull(),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull(),
+    gender: gender('gender'),
+    dateOfBirth: date('date_of_birth'),
+    guardianFirstName: text('guardian_first_name'),
+    guardianLastName: text('guardian_last_name'),
+    guardianPhone: text('guardian_phone'),
+    guardianEmail: text('guardian_email'),
+    guardianRelationship: text('guardian_relationship'),
+    classLevelId: uuid('class_level_id').references(() => classLevels.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('new'),
+    source: text('source'),
+    notes: text('notes'),
+    studentId: uuid('student_id').references(() => students.id, { onDelete: 'set null' }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    ...timestamps(),
+    ...softDelete(),
+  },
+  (t) => [
+    uniqueIndex('applications_school_number_idx').on(t.schoolId, t.applicationNumber),
+    index('applications_school_status_idx').on(t.schoolId, t.status),
+  ],
+);
+
+export const studentDocuments = pgTable(
+  'student_documents',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    kind: text('kind').notNull().default('other'),
+    url: text('url').notNull(),
+    notes: text('notes'),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('student_documents_student_idx').on(t.studentId)],
 );

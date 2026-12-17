@@ -17,20 +17,19 @@ import {
   invoices,
   payments,
   results,
-  schools,
   scores,
   studentGuardians,
   students,
+  studentDocuments,
   subjects,
   terms,
   users,
 } from '../db/schema/index.js';
-import { ensureTermInvoice } from '../lib/billing.js';
+import { enrollStudent, nextRegNumber } from '../lib/enrollment.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
-import type { TenantDb } from '../lib/tenant.js';
 
 export const studentsRoutes = new Hono<AppEnv>();
 
@@ -67,6 +66,7 @@ const enrollInput = studentInput.extend({
 
 const studentUpdateInput = studentInput.partial().extend({
   status: z.enum(['active', 'suspended', 'graduated', 'withdrawn']).optional(),
+  photoUrl: z.string().max(2048).optional(),
 });
 
 const importRow = z.object({
@@ -83,40 +83,6 @@ const importRow = z.object({
 const TEMPLATE = `name,regNumber,class,gender,dateOfBirth,admissionDate,phone,email
 Amina Bello,,JSS1 A,female,2013-04-12,2026-09-01,,
 `;
-
-async function nextRegNumber(
-  tx: TenantDb,
-  schoolId: string,
-  reserved: Set<string> = new Set(),
-): Promise<string> {
-  const [school] = await tx
-    .select({ slug: schools.slug })
-    .from(schools)
-    .where(eq(schools.id, schoolId))
-    .limit(1);
-  const prefix = (school?.slug ?? 'SCH').slice(0, 3).toUpperCase();
-  const year = new Date().getFullYear();
-  const [row] = await tx
-    .select({ value: count() })
-    .from(students)
-    .where(eq(students.schoolId, schoolId));
-  let sequence = (row?.value ?? 0) + 1;
-
-  for (;;) {
-    const candidate = `${prefix}/${year}/${String(sequence).padStart(4, '0')}`;
-    if (reserved.has(candidate.toUpperCase())) {
-      sequence += 1;
-      continue;
-    }
-    const [clash] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.schoolId, schoolId), eq(users.regNumber, candidate)))
-      .limit(1);
-    if (!clash) return candidate;
-    sequence += 1;
-  }
-}
 
 studentsRoutes.get('/', async (c) => {
   const tx = c.get('db');
@@ -330,152 +296,33 @@ studentsRoutes.post('/import', admin, async (c) => {
   return c.json({ imported: credentials.length, errors: [], credentials }, 201);
 });
 
-async function linkGuardian(
-  tx: TenantDb,
-  schoolId: string,
-  studentId: string,
-  input: z.infer<typeof guardianInput>,
-) {
-  const matches = [
-    ...(input.phone ? [eq(guardians.phone, input.phone)] : []),
-    ...(input.email ? [eq(guardians.email, input.email)] : []),
-  ];
-
-  let guardian;
-  if (matches.length > 0) {
-    [guardian] = await tx
-      .select()
-      .from(guardians)
-      .where(and(eq(guardians.schoolId, schoolId), or(...matches)))
-      .limit(1);
-  }
-
-  if (!guardian) {
-    [guardian] = await tx
-      .insert(guardians)
-      .values({
-        schoolId,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        phone: input.phone,
-        email: input.email,
-        relationship: input.relationship,
-        address: input.address,
-      })
-      .returning();
-  }
-
-  await tx
-    .insert(studentGuardians)
-    .values({
-      schoolId,
-      studentId,
-      guardianId: guardian.id,
-      isPrimary: input.isPrimary ?? false,
-    })
-    .onConflictDoNothing();
-
-  return guardian;
-}
-
 studentsRoutes.post('/', admin, async (c) => {
   const parsed = enrollInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) {
     return c.json({ error: 'Invalid input', details: parsed.error.flatten() }, 400);
   }
 
-  const tx = c.get('db');
-  const schoolId = c.get('schoolId')!;
-  const input = parsed.data;
-  const regNumber = input.regNumber ?? (await nextRegNumber(tx, schoolId));
-  const tempPassword = `Temp-${randomBytes(5).toString('base64url')}`;
-  const hash = await argon2.hash(tempPassword, { type: argon2.argon2id });
-
-  let termId = input.termId;
-  if (input.createInvoice && !termId) {
-    const [currentTerm] = await tx
-      .select({ id: terms.id })
-      .from(terms)
-      .where(eq(terms.isCurrent, true))
-      .limit(1);
-    if (!currentTerm) {
-      return c.json({ error: 'There is no current term to invoice' }, 400);
-    }
-    termId = currentTerm.id;
-  }
-
   try {
-    const result = await tx.transaction(async (nested) => {
-      const [user] = await nested
-        .insert(users)
-        .values({
-          schoolId,
-          name: input.name,
-          regNumber,
-          username: regNumber.toUpperCase(),
-          displayUsername: regNumber,
-          email: input.email,
-          phone: input.phone,
-          role: 'student',
-          mustChangePassword: true,
-        })
-        .returning();
-
-      const [student] = await nested
-        .insert(students)
-        .values({
-          schoolId,
-          userId: user.id,
-          classId: input.classId,
-          gender: input.gender,
-          dateOfBirth: input.dateOfBirth,
-          admissionDate: input.admissionDate,
-        })
-        .returning();
-
-      await nested.insert(accounts).values({
-        schoolId,
-        userId: user.id,
-        accountId: user.id,
-        providerId: 'credential',
-        password: hash,
-      });
-
-      const linkedGuardians = [];
-      for (const guardian of input.guardians ?? []) {
-        linkedGuardians.push(await linkGuardian(nested, schoolId, student.id, guardian));
-      }
-
-      const invoiceResult =
-        input.createInvoice && termId
-          ? await ensureTermInvoice(nested, {
-              schoolId,
-              studentId: student.id,
-              classId: input.classId,
-              termId,
-            })
-          : null;
-
-      return { student, user, linkedGuardians, invoiceResult };
-    });
+    const result = await enrollStudent(c.get('db'), c.get('schoolId')!, parsed.data);
+    if ('error' in result) return c.json({ error: result.error }, 400);
 
     return c.json(
       {
         student: result.student,
         user: { id: result.user.id, name: result.user.name, regNumber: result.user.regNumber },
-        guardians: result.linkedGuardians.map((guardian) => ({
+        guardians: result.guardians.map((guardian) => ({
           id: guardian.id,
           name: `${guardian.firstName} ${guardian.lastName}`,
         })),
-        invoice: result.invoiceResult
+        invoice: result.invoice
           ? {
-              id: result.invoiceResult.invoice.id,
-              invoiceNumber: result.invoiceResult.invoice.invoiceNumber,
-              totalKobo: result.invoiceResult.invoice.totalKobo,
-              created: result.invoiceResult.created,
+              id: result.invoice.invoice.id,
+              invoiceNumber: result.invoice.invoice.invoiceNumber,
+              totalKobo: result.invoice.invoice.totalKobo,
+              created: result.invoice.created,
             }
           : null,
-        tempPassword,
+        tempPassword: result.tempPassword,
       },
       201,
     );
@@ -519,6 +366,7 @@ studentsRoutes.patch('/:id', admin, async (c) => {
     ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth } : {}),
     ...(input.admissionDate !== undefined ? { admissionDate: input.admissionDate } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.photoUrl !== undefined ? { photoUrl: input.photoUrl } : {}),
   };
 
   const [updated] =
@@ -557,6 +405,57 @@ studentsRoutes.delete('/:id', admin, async (c) => {
 const STAFF_ROLES: string[] = [...ALL_STAFF_ROLES];
 
 const guardianAccountInput = z.object({ email: z.string().email().optional() });
+
+const documentInput = z.object({
+  title: z.string().min(1).max(120),
+  kind: z
+    .enum(['photo', 'birth_certificate', 'transcript', 'medical', 'id_card', 'other'])
+    .optional(),
+  url: z.string().min(1).max(2048),
+  notes: z.string().max(500).optional(),
+});
+
+studentsRoutes.post('/:id/documents', admin, async (c) => {
+  const parsed = documentInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const [student] = await tx
+    .select({ id: students.id })
+    .from(students)
+    .where(eq(students.id, c.req.param('id')))
+    .limit(1);
+  if (!student) return c.json({ error: 'Not found' }, 404);
+
+  const [row] = await tx
+    .insert(studentDocuments)
+    .values({
+      schoolId: c.get('schoolId')!,
+      studentId: student.id,
+      ...parsed.data,
+      uploadedBy: c.get('session')!.user.id,
+    })
+    .returning();
+
+  if (parsed.data.kind === 'photo') {
+    await tx
+      .update(students)
+      .set({ photoUrl: parsed.data.url })
+      .where(eq(students.id, student.id));
+  }
+
+  return c.json(row, 201);
+});
+
+studentsRoutes.delete('/documents/:id', admin, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(studentDocuments)
+    .where(eq(studentDocuments.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
 
 studentsRoutes.post('/:id/guardians/:guardianId/account', admin, async (c) => {
   const parsed = guardianAccountInput.safeParse(await c.req.json().catch(() => ({})));
@@ -647,6 +546,7 @@ studentsRoutes.get('/:id/statement', async (c) => {
       gender: students.gender,
       dateOfBirth: students.dateOfBirth,
       admissionDate: students.admissionDate,
+      photoUrl: students.photoUrl,
       classId: students.classId,
       className: classes.name,
       levelName: classLevels.name,
@@ -816,6 +716,12 @@ studentsRoutes.get('/:id/statement', async (c) => {
         .limit(1)
     : [];
 
+  const documentRows = await tx
+    .select()
+    .from(studentDocuments)
+    .where(eq(studentDocuments.studentId, id))
+    .orderBy(desc(studentDocuments.createdAt));
+
   const typeRows = await tx
     .select()
     .from(assessmentTypes)
@@ -851,6 +757,7 @@ studentsRoutes.get('/:id/statement', async (c) => {
     exams: examList,
     scores: scoreRows,
     assessmentTypes: typeRows,
+    documents: documentRows,
     result: result ?? null,
   });
 });

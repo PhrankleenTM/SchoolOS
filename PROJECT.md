@@ -12,17 +12,16 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Communications (in-app, SMS and email)
+- Last completed step: Admissions funnel, student documents and photo
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
 Following the gap analysis in `docs/competitor-gap-analysis.md`:
-1. Admissions funnel and student documents/photos.
-2. Finance depth (discounts, exports, expenses).
-3. Operations (library, transport, hostel, inventory).
-4. Student support (behaviour, health, counselling, special needs).
-5. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+1. Finance depth (discounts, exports, expenses).
+2. Operations (library, transport, hostel, inventory).
+3. Student support (behaviour, health, counselling, special needs).
+4. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -64,7 +63,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (49 tables in domain files)
+    src/db/schema/            (51 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -82,6 +81,7 @@ SMS/
     features/students/        (student CRUD, search, filters, import, slips, profile
                                statement with tabs)
     features/assignments/     (assignment authoring, submissions, grading)
+    features/admissions/      (applicant funnel, status, enrollment)
     features/communications/  (compose, templates, message log)
     features/staff/           (staff CRUD, search, filters, pagination, profile)
     features/attendance/      (class register, status marking, export)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-49 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+51 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -174,9 +174,14 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   `GET /:id/statement` returns one student's profile, guardians, term, fees and payments,
   attendance, assigned CBT exams with attempts, score sheet and result (staff, the
   student or a linked parent). `POST /:id/guardians/:guardianId/account` creates or links
-  a parent login for a guardian and returns a one-time temporary password. Writes for
-  `school_admin`. `GET /import/template` returns a CSV template and `POST /import`
-  validates rows and returns row-level errors or the one-time credentials.
+  a parent login for a guardian and returns a one-time temporary password. Documents:
+  `POST /:id/documents` and `DELETE /documents/:id` (a photo document also sets the
+  student photo). Writes for `school_admin` or `registrar`. `GET /import/template`
+  returns a CSV template and `POST /import` validates rows and returns row-level errors
+  or the one-time credentials.
+- `/api/applications/*`: applicant list with status and search filters, create (auto
+  application number), status/notes update, and `POST /:id/enroll` which reuses the
+  enrollment transaction and marks the application accepted.
 - `/api/staff/*`: list with search and role filters plus pagination; create (temp
   password), update, soft delete. Writes for `school_admin`.
 - `/api/attendance/*`: class roster for a date, bulk save (upsert per student), class
@@ -338,6 +343,8 @@ Health check: `GET http://localhost:3001/api/health`.
   bursar/accountant have dedicated dashboards; principal, vice principal, dean,
   registrar and the support roles share the school dashboard.
 - The demo seed has no principal or bursar account, only an admin and teachers.
+- Student documents store a URL; uploading files needs the storage provider.
+- Applications are entered by staff; there is no public online application form yet.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
 - The setup wizard does not collect fee items yet (fees module comes later).
 - Super admin login has no school context yet; needs a design.
@@ -349,6 +356,27 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Admissions funnel and student documents
+- What changed: Added `applications` and `student_documents` with RLS (migration 0011).
+  Extracted the enrollment transaction into `server/src/lib/enrollment.ts` so both the
+  Students API and the new `POST /api/applications/:id/enroll` use it. Added the
+  applications API (list/search/filter, create with an auto number, status update,
+  enroll), an Admissions page with the applicant form, status controls and inline
+  enrollment, student document add/delete, a Documents tab, photo display and a photo
+  URL field on the student edit form.
+- Verified live: APP-2026-0001 created, set to offered, enrolled into JSS1 A
+  (GRE/2026/0021 with a temp password) and marked accepted with a student id; a photo
+  document set the statement photo and was removed and reverted. Test data was cleaned
+  up. 15 unit tests, build and 8 e2e flows pass.
+- Files touched: server/src/db/schema/people.ts,
+  server/db/migrations/0011_aromatic_carmella_unuscione.sql,
+  server/src/lib/enrollment.ts, server/src/routes/students.ts,
+  server/src/routes/applications.ts, server/src/app.ts,
+  src/features/admissions/admissions-page.tsx,
+  src/features/students/student-profile-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Communications (in-app, SMS, email)
 - What changed: Added `message_templates` and `message_log` with RLS (migration 0010),
   a messaging provider (Termii SMS, SendGrid email, in-app notifications) and

@@ -6,6 +6,7 @@ import {
   FileText,
   GraduationCap,
   MonitorCheck,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -35,6 +36,7 @@ type Profile = {
   gender: string | null;
   dateOfBirth: string | null;
   admissionDate: string | null;
+  photoUrl: string | null;
   classId: string | null;
   className: string | null;
   levelName: string | null;
@@ -165,6 +167,7 @@ type EditForm = {
   phone: string;
   email: string;
   status: string;
+  photoUrl: string;
 };
 
 type Statement = {
@@ -185,12 +188,20 @@ type Statement = {
   exams: ExamEntry[];
   scores: Score[];
   assessmentTypes: AssessmentType[];
+  documents: {
+    id: string;
+    title: string;
+    kind: string;
+    url: string;
+    notes: string | null;
+    createdAt: string;
+  }[];
   result: Result | null;
 };
 
 type TermRow = { id: string; name: string; isCurrent: boolean };
 
-const TABS = ['Overview', 'Fees', 'Attendance', 'Tests & Exams', 'Results'] as const;
+const TABS = ['Overview', 'Fees', 'Attendance', 'Tests & Exams', 'Results', 'Documents'] as const;
 type Tab = (typeof TABS)[number];
 
 const money = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
@@ -244,6 +255,12 @@ export function StudentProfilePage() {
   const [guardianEmails, setGuardianEmails] = useState<Record<string, string>>({});
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<EditForm | null>(null);
+  const [documentForm, setDocumentForm] = useState({
+    title: '',
+    kind: 'other',
+    url: '',
+    notes: '',
+  });
 
   const terms = useQuery({
     queryKey: ['terms'],
@@ -280,6 +297,7 @@ export function StudentProfilePage() {
           phone: values.phone,
           ...(values.email ? { email: values.email } : {}),
           status: values.status,
+          photoUrl: values.photoUrl,
         }),
       });
     },
@@ -320,6 +338,31 @@ export function StudentProfilePage() {
       setAccountNotice(`New temporary password: ${result.tempPassword} (shown once)`),
   });
 
+  const addDocument = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}/documents`, {
+        method: 'POST',
+        body: JSON.stringify({
+          title: documentForm.title,
+          kind: documentForm.kind,
+          url: documentForm.url,
+          ...(documentForm.notes ? { notes: documentForm.notes } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setDocumentForm({ title: '', kind: 'other', url: '', notes: '' });
+      queryClient.invalidateQueries({ queryKey: ['statement'] });
+    },
+  });
+
+  const removeDocument = useMutation({
+    mutationFn: (documentId: string) =>
+      apiFetch(`/api/students/documents/${documentId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
+  });
+
   if (statement.isLoading) {
     return <p className="p-6 text-sm text-muted-foreground">Loading student...</p>;
   }
@@ -333,7 +376,7 @@ export function StudentProfilePage() {
   }
 
   const data = statement.data;
-  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, result } =
+  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, documents, result } =
     data;
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || data.term?.id || '';
@@ -360,6 +403,13 @@ export function StudentProfilePage() {
             Back to students
           </Link>
           <h1 className="mt-1 font-heading text-2xl font-semibold">{profile.name}</h1>
+          {profile.photoUrl ? (
+            <img
+              src={profile.photoUrl}
+              alt=""
+              className="mt-2 size-16 rounded-full border border-border object-cover"
+            />
+          ) : null}
           <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
             <span className="font-mono text-sm">{profile.regNumber ?? 'No reg number'}</span>
             <span aria-hidden="true">·</span>
@@ -458,6 +508,7 @@ export function StudentProfilePage() {
                         phone: profile.phone ?? '',
                         email: profile.email ?? '',
                         status: profile.status,
+                        photoUrl: profile.photoUrl ?? '',
                       })
                     }
                   >
@@ -598,6 +649,19 @@ export function StudentProfilePage() {
                         value={editForm.email}
                         onChange={(event) =>
                           setEditForm({ ...editForm, email: event.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                      <label className="text-sm font-medium" htmlFor="edit-student-photo">
+                        Photo URL
+                      </label>
+                      <Input
+                        id="edit-student-photo"
+                        value={editForm.photoUrl}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, photoUrl: event.target.value })
                         }
                       />
                     </div>
@@ -1116,6 +1180,111 @@ export function StudentProfilePage() {
             </CardContent>
           </Card>
         )
+      ) : null}
+
+      {tab === 'Documents' ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Documents</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {documents.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No documents yet.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border text-sm">
+                {documents.map((document) => (
+                  <li key={document.id} className="flex items-start justify-between gap-2 py-2">
+                    <div>
+                      <a
+                        href={document.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-medium text-primary underline"
+                      >
+                        {document.title}
+                      </a>
+                      <p className="text-xs capitalize text-muted-foreground">
+                        {document.kind.replaceAll('_', ' ')}
+                        {document.notes ? ` · ${document.notes}` : ''}
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete ${document.title}`}
+                      onClick={() => removeDocument.mutate(document.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <form
+              className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addDocument.mutate();
+              }}
+            >
+              <Input
+                aria-label="Document title"
+                placeholder="Title"
+                value={documentForm.title}
+                onChange={(event) =>
+                  setDocumentForm({ ...documentForm, title: event.target.value })
+                }
+                required
+              />
+              <select
+                aria-label="Document kind"
+                className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                value={documentForm.kind}
+                onChange={(event) =>
+                  setDocumentForm({ ...documentForm, kind: event.target.value })
+                }
+              >
+                <option value="other">Other</option>
+                <option value="photo">Photo</option>
+                <option value="birth_certificate">Birth certificate</option>
+                <option value="transcript">Transcript</option>
+                <option value="medical">Medical</option>
+                <option value="id_card">ID card</option>
+              </select>
+              <Input
+                aria-label="Document URL"
+                placeholder="https://..."
+                className="sm:col-span-2"
+                value={documentForm.url}
+                onChange={(event) =>
+                  setDocumentForm({ ...documentForm, url: event.target.value })
+                }
+                required
+              />
+              <Input
+                aria-label="Document notes"
+                placeholder="Notes (optional)"
+                value={documentForm.notes}
+                onChange={(event) =>
+                  setDocumentForm({ ...documentForm, notes: event.target.value })
+                }
+              />
+              <div className="flex items-center gap-2">
+                <Button type="submit" disabled={addDocument.isPending}>
+                  {addDocument.isPending ? 'Saving...' : 'Add document'}
+                </Button>
+                {addDocument.error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {addDocument.error instanceof Error
+                      ? addDocument.error.message
+                      : 'Could not save'}
+                  </p>
+                ) : null}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       ) : null}
     </div>
   );

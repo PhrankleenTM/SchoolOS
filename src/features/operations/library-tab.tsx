@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table';
-import { apiFetch, day, errorMessage, useStudentOptions } from './shared';
+import { apiFetch, day, errorMessage, naira, useStudentOptions } from './shared';
 
 type Book = {
   id: string;
@@ -31,6 +31,8 @@ type Loan = {
   dueAt: string;
   returnedAt: string | null;
   fineKobo: number;
+  overdueDays: number;
+  estimatedFineKobo: number;
 };
 
 export function LibraryTab() {
@@ -261,13 +263,14 @@ export function LibraryTab() {
                 <TableHead>Borrowed</TableHead>
                 <TableHead>Due</TableHead>
                 <TableHead>Returned</TableHead>
+                <TableHead>Fine</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(loans.data ?? []).length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     No loans yet
                   </TableCell>
                 </TableRow>
@@ -286,6 +289,13 @@ export function LibraryTab() {
                     <TableCell>{day(loan.borrowedAt)}</TableCell>
                     <TableCell>{day(loan.dueAt)}</TableCell>
                     <TableCell>{loan.returnedAt ? day(loan.returnedAt) : 'Out'}</TableCell>
+                    <TableCell>
+                      {loan.returnedAt
+                        ? naira(loan.fineKobo)
+                        : loan.overdueDays > 0
+                          ? `${naira(loan.estimatedFineKobo)} (${loan.overdueDays}d)`
+                          : '-'}
+                    </TableCell>
                     <TableCell className="text-right">
                       {!loan.returnedAt ? (
                         <Button

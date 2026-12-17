@@ -24,6 +24,7 @@ const input = z.object({
       attendanceEditWindowDays: z.number().int().min(0).max(30).optional(),
       withholdResultsForUnpaidFees: z.boolean().optional(),
       lateFeeGraceDays: z.number().int().min(0).max(60).optional(),
+      libraryFinePerDayKobo: z.number().int().min(0).max(100000).optional(),
     })
     .optional(),
 });

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Full feature-flag enforcement and attendance edit window
+- Last completed step: Server-side fee exports and automatic library fines
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -344,10 +344,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - Incomplete results are flagged, but there is no make-up entry from the profile page;
   missing paper scores are entered on the Assessments page.
 - CBT result release controls are basic.
-- Fee CSV exports are generated in the browser; there is no server export endpoint.
 - Discounts apply when an invoice is created; an existing invoice is not recalculated
-  after a discount is added or removed.
-- The result approval flow is simplified (compute, then publish); there is no separate
+  after a discount is added or removed.- The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
 - Attendance can't be marked for a future date and respects the school's edit window,
   but there is no per-role exemption from the window.
@@ -363,7 +361,6 @@ Health check: `GET http://localhost:3001/api/health`.
 - Applications are entered by staff; there is no public online application form yet.
 - Operations has no student or parent-facing views yet (library, transport and hostel
   are staff-only); cafeteria and room booking are not built.
-- Library fines are recorded on return but there is no automatic overdue calculation.
 - Support records are staff-only; there is no student or parent view of behaviour,
   health, counselling or support plans.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
@@ -376,6 +373,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Server fee exports and automatic library fines
+- What changed: Added server-side CSV exports for the fee collection and debtor reports
+  (the Fees buttons now download from the API), with the report queries shared through
+  helpers. Library loans now show overdue days and the estimated fine, and returning a
+  book records the fine from the school's `libraryFinePerDayKobo` setting (added to
+  Settings) unless one is given.
+- Verified live: the debtor export returned a header plus 10 rows and the collection
+  export a class row; a loan due 7 days ago with a ₦100/day rate showed 7 overdue days and
+  ₦700, and the return recorded ₦700. The test book was removed and the setting reset.
+  16 e2e tests and 15 unit tests pass.
+- Files touched: server/src/routes/fees.ts, server/src/routes/operations.ts,
+  server/src/routes/settings.ts, src/features/fees/fees-page.tsx,
+  src/features/operations/library-tab.tsx, src/features/settings/settings-page.tsx,
+  docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Full feature-flag enforcement and attendance edit window
 - What changed: Enforced the remaining flags (fees, report cards, SMS sending, custom
   branding and the parent portal) on the API, and hid disabled modules in the staff and

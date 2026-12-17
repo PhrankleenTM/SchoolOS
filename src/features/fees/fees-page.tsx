@@ -33,19 +33,6 @@ type InvoiceRow = {
 const naira = (kobo: number) =>
   `₦${(kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
 
-function downloadCsv(filename: string, rows: (string | number)[][]) {
-  const csv = rows
-    .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function FeesPage() {
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
@@ -596,21 +583,11 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
           <CardTitle>Collection report</CardTitle>
           <Button
             variant="secondary"
-            onClick={() =>
-              downloadCsv('fee-collection.csv', [
-                ['Class', 'Students', 'Invoices', 'Expected', 'Collected', 'Outstanding'],
-                ...(summary.data?.byClass ?? []).map((row) => [
-                  row.levelName && row.className
-                    ? `${row.levelName} ${row.className}`
-                    : 'Unassigned',
-                  row.students,
-                  row.invoices,
-                  row.expected / 100,
-                  row.collected / 100,
-                  row.outstanding / 100,
-                ]),
-              ])
-            }
+            onClick={() => {
+              window.location.href = `/api/fees/reports/summary/export${
+                termId ? `?termId=${termId}` : ''
+              }`;
+            }}
             disabled={(summary.data?.byClass ?? []).length === 0}
           >
             Export CSV
@@ -676,22 +653,12 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
             </p>
             <Button
               variant="secondary"
-              onClick={() =>
-                downloadCsv('fee-debtors.csv', [
-                  ['Student', 'Reg number', 'Class', 'Invoices', 'Expected', 'Paid', 'Balance'],
-                  ...(debtors.data?.rows ?? []).map((row) => [
-                    row.name,
-                    row.regNumber ?? '',
-                    row.levelName && row.className
-                      ? `${row.levelName} ${row.className}`
-                      : 'Unassigned',
-                    row.invoices,
-                    row.expected / 100,
-                    row.paid / 100,
-                    row.balance / 100,
-                  ]),
-                ])
-              }
+              onClick={() => {
+                const params = new URLSearchParams();
+                if (termId) params.set('termId', termId);
+                if (classId) params.set('classId', classId);
+                window.location.href = `/api/fees/reports/debtors/export?${params.toString()}`;
+              }}
               disabled={(debtors.data?.rows ?? []).length === 0}
             >
               Export CSV

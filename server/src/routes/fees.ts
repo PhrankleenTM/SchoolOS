@@ -28,6 +28,7 @@ import { ensureTermInvoice } from '../lib/billing.js';
 import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES, FINANCE_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
+import type { TenantDb } from '../lib/tenant.js';
 
 export const feesRoutes = new Hono<AppEnv>();
 
@@ -341,6 +342,72 @@ feesRoutes.get('/summary', async (c) => {
   return c.json(row);
 });
 
+function toCsv(rows: (string | number | null | undefined)[][]): string {
+  return rows
+    .map((row) =>
+      row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(','),
+    )
+    .join('\n');
+}
+
+async function collectionByClass(tx: TenantDb, termId?: string) {
+  const where = termId ? eq(invoices.termId, termId) : undefined;
+  return tx
+    .select({
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      students: sql<number>`count(distinct ${invoices.studentId})::int`,
+      expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
+      collected: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
+      outstanding: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
+      invoices: count(),
+    })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(where)
+    .groupBy(students.classId, classes.name, classLevels.name)
+    .orderBy(asc(classLevels.name), asc(classes.name));
+}
+
+async function debtorReportRows(tx: TenantDb, termId?: string, classId?: string) {
+  const filters = [gt(invoices.balanceKobo, 0)];
+  if (termId) filters.push(eq(invoices.termId, termId));
+  if (classId) filters.push(eq(students.classId, classId));
+
+  return tx
+    .select({
+      studentId: students.id,
+      name: users.name,
+      regNumber: users.regNumber,
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      invoices: count(),
+      expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
+      paid: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
+      balance: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
+      oldestDue: sql<string | null>`min(${invoices.dueDate})`,
+    })
+    .from(invoices)
+    .innerJoin(students, eq(invoices.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(and(...filters))
+    .groupBy(
+      students.id,
+      users.name,
+      users.regNumber,
+      students.classId,
+      classes.name,
+      classLevels.name,
+    )
+    .orderBy(desc(sql`coalesce(sum(${invoices.balanceKobo}), 0)`));
+}
+
 feesRoutes.get('/reports/summary', money, async (c) => {
   const termId = c.req.query('termId');
   const where = termId ? eq(invoices.termId, termId) : undefined;
@@ -361,21 +428,7 @@ feesRoutes.get('/reports/summary', money, async (c) => {
     .where(where)
     .groupBy(invoices.status);
 
-  const byClass = await tx
-    .select({
-      classId: students.classId,
-      className: classes.name,
-      levelName: classLevels.name,
-      students: sql<number>`count(distinct ${invoices.studentId})::int`,
-      ...totalsSelect,
-    })
-    .from(invoices)
-    .innerJoin(students, eq(invoices.studentId, students.id))
-    .leftJoin(classes, eq(students.classId, classes.id))
-    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
-    .where(where)
-    .groupBy(students.classId, classes.name, classLevels.name)
-    .orderBy(asc(classLevels.name), asc(classes.name));
+  const byClass = await collectionByClass(tx, termId);
 
   const [term] = termId
     ? await tx
@@ -411,40 +464,7 @@ feesRoutes.get('/reports/debtors', money, async (c) => {
   const termId = c.req.query('termId');
   const classId = c.req.query('classId');
 
-  const filters = [gt(invoices.balanceKobo, 0)];
-  if (termId) filters.push(eq(invoices.termId, termId));
-  if (classId) filters.push(eq(students.classId, classId));
-
-  const rows = await c
-    .get('db')
-    .select({
-      studentId: students.id,
-      name: users.name,
-      regNumber: users.regNumber,
-      classId: students.classId,
-      className: classes.name,
-      levelName: classLevels.name,
-      invoices: count(),
-      expected: sql<number>`coalesce(sum(${invoices.totalKobo}), 0)::int`,
-      paid: sql<number>`coalesce(sum(${invoices.paidKobo}), 0)::int`,
-      balance: sql<number>`coalesce(sum(${invoices.balanceKobo}), 0)::int`,
-      oldestDue: sql<string | null>`min(${invoices.dueDate})`,
-    })
-    .from(invoices)
-    .innerJoin(students, eq(invoices.studentId, students.id))
-    .innerJoin(users, eq(students.userId, users.id))
-    .leftJoin(classes, eq(students.classId, classes.id))
-    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
-    .where(and(...filters))
-    .groupBy(
-      students.id,
-      users.name,
-      users.regNumber,
-      students.classId,
-      classes.name,
-      classLevels.name,
-    )
-    .orderBy(desc(sql`coalesce(sum(${invoices.balanceKobo}), 0)`));
+  const rows = await debtorReportRows(c.get('db'), termId, classId);
 
   const totals = rows.reduce(
     (sum, row) => ({
@@ -456,6 +476,57 @@ feesRoutes.get('/reports/debtors', money, async (c) => {
   );
 
   return c.json({ rows, totals: { ...totals, students: rows.length } });
+});
+
+feesRoutes.get('/reports/debtors/export', money, async (c) => {
+  const rows = await debtorReportRows(
+    c.get('db'),
+    c.req.query('termId'),
+    c.req.query('classId'),
+  );
+  const csv = toCsv([
+    [
+      'Student',
+      'Reg number',
+      'Class',
+      'Invoices',
+      'Expected (NGN)',
+      'Paid (NGN)',
+      'Balance (NGN)',
+      'Oldest due',
+    ],
+    ...rows.map((row) => [
+      row.name,
+      row.regNumber,
+      row.levelName && row.className ? `${row.levelName} ${row.className}` : 'Unassigned',
+      row.invoices,
+      row.expected / 100,
+      row.paid / 100,
+      row.balance / 100,
+      row.oldestDue,
+    ]),
+  ]);
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="fee-debtors.csv"');
+  return c.body(csv);
+});
+
+feesRoutes.get('/reports/summary/export', money, async (c) => {
+  const rows = await collectionByClass(c.get('db'), c.req.query('termId'));
+  const csv = toCsv([
+    ['Class', 'Students', 'Invoices', 'Expected (NGN)', 'Collected (NGN)', 'Outstanding (NGN)'],
+    ...rows.map((row) => [
+      row.levelName && row.className ? `${row.levelName} ${row.className}` : 'Unassigned',
+      row.students,
+      row.invoices,
+      row.expected / 100,
+      row.collected / 100,
+      row.outstanding / 100,
+    ]),
+  ]);
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="fee-collection.csv"');
+  return c.body(csv);
 });
 
 feesRoutes.get('/reports/debtors/:studentId/statement', money, async (c) => {

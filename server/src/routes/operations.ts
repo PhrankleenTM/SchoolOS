@@ -9,6 +9,7 @@ import {
   inventoryMovements,
   libraryBooks,
   libraryLoans,
+  schools,
   students,
   terms,
   transportAssignments,
@@ -41,6 +42,18 @@ async function currentTermId(tx: TenantDb): Promise<string | undefined> {
     .where(eq(terms.isCurrent, true))
     .limit(1);
   return term?.id;
+}
+
+async function fineRate(tx: TenantDb): Promise<number> {
+  const [school] = await tx.select({ settings: schools.settings }).from(schools).limit(1);
+  return (
+    (school?.settings as { libraryFinePerDayKobo?: number } | undefined)
+      ?.libraryFinePerDayKobo ?? 0
+  );
+}
+
+function overdueDays(dueAt: string): number {
+  return Math.max(0, Math.floor((Date.parse(schoolDate()) - Date.parse(dueAt)) / 86_400_000));
 }
 
 /* ------------------------------- Library ------------------------------- */
@@ -96,8 +109,8 @@ const loanInput = z.object({
 });
 
 operationsRoutes.get('/library/loans', async (c) => {
-  const rows = await c
-    .get('db')
+  const tx = c.get('db');
+  const rows = await tx
     .select({
       id: libraryLoans.id,
       bookId: libraryLoans.bookId,
@@ -115,7 +128,14 @@ operationsRoutes.get('/library/loans', async (c) => {
     .innerJoin(students, eq(libraryLoans.studentId, students.id))
     .innerJoin(users, eq(students.userId, users.id))
     .orderBy(desc(libraryLoans.createdAt));
-  return c.json(rows);
+
+  const rate = await fineRate(tx);
+  return c.json(
+    rows.map((row) => {
+      const days = row.returnedAt ? 0 : overdueDays(row.dueAt);
+      return { ...row, overdueDays: days, estimatedFineKobo: days * rate };
+    }),
+  );
 });
 
 operationsRoutes.post('/library/loans', libraryManager, async (c) => {
@@ -154,16 +174,22 @@ operationsRoutes.post('/library/loans', libraryManager, async (c) => {
 
 operationsRoutes.patch('/library/loans/:id/return', libraryManager, async (c) => {
   const body = (await c.req.json().catch(() => null)) as { fineKobo?: number } | null;
-  const [row] = await c
-    .get('db')
-    .update(libraryLoans)
-    .set({
-      returnedAt: new Date(),
-      ...(body?.fineKobo !== undefined ? { fineKobo: body.fineKobo } : {}),
-    })
+  const tx = c.get('db');
+  const [loan] = await tx
+    .select()
+    .from(libraryLoans)
     .where(and(eq(libraryLoans.id, c.req.param('id')), isNull(libraryLoans.returnedAt)))
+    .limit(1);
+  if (!loan) return c.json({ error: 'Loan not found or already returned' }, 404);
+
+  const rate = await fineRate(tx);
+  const fineKobo = body?.fineKobo ?? overdueDays(loan.dueAt) * rate;
+
+  const [row] = await tx
+    .update(libraryLoans)
+    .set({ returnedAt: new Date(), fineKobo })
+    .where(eq(libraryLoans.id, loan.id))
     .returning();
-  if (!row) return c.json({ error: 'Loan not found or already returned' }, 404);
   return c.json(row);
 });
 

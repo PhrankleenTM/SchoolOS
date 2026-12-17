@@ -9,6 +9,7 @@ type SchoolSettings = {
   attendanceEditWindowDays?: number;
   withholdResultsForUnpaidFees?: boolean;
   lateFeeGraceDays?: number;
+  libraryFinePerDayKobo?: number;
 };
 
 type School = {
@@ -140,6 +141,22 @@ export function SettingsPage() {
                   value={policyValue('lateFeeGraceDays') ?? 0}
                   onChange={(event) =>
                     setPolicies({ ...policies, lateFeeGraceDays: Number(event.target.value) })
+                  }
+                />
+              </label>
+
+              <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                Library fine per day (Naira)
+                <Input
+                  type="number"
+                  min={0}
+                  className="w-24"
+                  value={Number(policyValue('libraryFinePerDayKobo') ?? 0) / 100}
+                  onChange={(event) =>
+                    setPolicies({
+                      ...policies,
+                      libraryFinePerDayKobo: Math.round(Number(event.target.value) * 100),
+                    })
                   }
                 />
               </label>

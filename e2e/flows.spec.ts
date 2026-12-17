@@ -152,4 +152,7 @@ test('student portal shows attendance, results and fees', async ({ page }) => {
 
   await page.goto('/portal/assignments');
   await expect(page.getByRole('heading', { level: 1, name: /assignments/i })).toBeVisible();
+
+  await page.goto('/portal/timetable');
+  await expect(page.getByRole('heading', { level: 1, name: /timetable/i })).toBeVisible();
 });

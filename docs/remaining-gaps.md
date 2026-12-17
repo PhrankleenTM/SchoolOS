@@ -72,16 +72,11 @@ attendance edit window (with a future-date guard), CBT score override for admins
 child persistence, class-subject mapping, server-side fee exports and automatic library
 fines.
 
-- **Recalculate discounts on an existing invoice.** Plan: an admin "reapply discounts"
-  action for unpaid invoices only, recomputing total/balance from items.
-- **Timetable in the portal.** Plan: `GET /api/timetable/me` (child-aware) plus a portal
-  page, reusing the staff timetable grid read-only.
+- **Recalculate discounts on an existing invoice.** Plan: an admin "reapply discounts"  action for unpaid invoices only, recomputing total/balance from items.
 - **Operations in the portal.** Plan: read-only `/me` endpoints for a child's library
   loans, transport route, hostel bed, then portal cards.
 - **Support in the portal.** Sensitive; plan: parents see a summary (behaviour points,
   open plan accommodations), not raw counselling notes.
-- **Make-up entry from the student profile.** Plan: link the incomplete result to the
-  Assessments page with class, subject and term prefilled from search params.
 - **Public application form.** Plan: an unauthenticated form endpoint that creates an
   application, plus a review queue on the Admissions page.
 - **CBT result release controls.** Plan: per-exam release toggles and a student results

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, Save, Unlock } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -23,10 +24,11 @@ type TermRow = { id: string; name: string; isCurrent: boolean };
 export function AssessmentsPage() {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
 
-  const [classId, setClassId] = useState('');
-  const [subjectId, setSubjectId] = useState('');
-  const [termId, setTermId] = useState('');
+  const [classId, setClassId] = useState(() => params.get('classId') ?? '');
+  const [subjectId, setSubjectId] = useState(() => params.get('subjectId') ?? '');
+  const [termId, setTermId] = useState(() => params.get('termId') ?? '');
   const [edits, setEdits] = useState<Record<string, string>>({});
 
   const classes = useQuery({

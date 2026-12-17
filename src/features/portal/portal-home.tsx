@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { CalendarCheck, FileText, Receipt } from 'lucide-react';
+import { CalendarCheck, Clock, FileText, Receipt } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -20,6 +20,7 @@ type AvailableExam = {
 
 const quickLinks = [
   { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
+  { to: '/portal/timetable', label: 'Timetable', icon: Clock },
   { to: '/portal/results', label: 'Results', icon: FileText },
   { to: '/portal/fees', label: 'Fees and receipts', icon: Receipt },
 ];
@@ -65,7 +66,7 @@ export function PortalHome() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {quickLinks.map((link) => (
           <Link
             key={link.to}

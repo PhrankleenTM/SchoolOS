@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Server-side fee exports and automatic library fines
+- Last completed step: Portal timetable and make-up score entry from the profile
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -340,9 +340,6 @@ Health check: `GET http://localhost:3001/api/health`.
 - The student profile lives in the staff app; the student and parent portal still uses
   separate pages rather than the shared statement view.
 - Assignment submissions are text only; file uploads need the storage provider.
-- The timetable is staff-only; there is no student or parent timetable view yet.
-- Incomplete results are flagged, but there is no make-up entry from the profile page;
-  missing paper scores are entered on the Assessments page.
 - CBT result release controls are basic.
 - Discounts apply when an invoice is created; an existing invoice is not recalculated
   after a discount is added or removed.- The result approval flow is simplified (compute, then publish); there is no separate
@@ -373,6 +370,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Portal timetable and make-up entry
+- What changed: Added `GET /api/timetable/me` (child-aware) and a portal timetable page
+  with a quick link on the portal home. Incomplete results on the student profile now
+  link each missing subject straight to the Assessments page with class, subject and
+  term prefilled (the page reads search params).
+- Verified live: a JSS1 A timetable period appeared in the student's `/me` response and
+  was removed afterwards. 16 e2e tests and the build pass.
+- Files touched: server/src/routes/timetable.ts, server/src/app.ts,
+  server/src/middleware/tenant.ts, src/features/portal/timetable-page.tsx,
+  src/features/portal/portal-home.tsx, src/app/router.tsx,
+  src/features/assessments/assessments-page.tsx,
+  src/features/students/student-profile-page.tsx, e2e/pages.spec.ts,
+  e2e/flows.spec.ts, docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Server fee exports and automatic library fines
 - What changed: Added server-side CSV exports for the fee collection and debtor reports
   (the Fees buttons now download from the API), with the report queries shared through

@@ -1379,6 +1379,14 @@ export function StudentProfilePage() {
                           className={subject.missing ? 'text-destructive' : undefined}
                         >
                           {subject.missing ?? 0}
+                          {subject.missing && profile.classId && data.term ? (
+                            <Link
+                              className="ml-2 text-xs text-primary underline"
+                              to={`/admin/assessments?classId=${profile.classId}&subjectId=${subject.subjectId}&termId=${data.term.id}`}
+                            >
+                              Enter
+                            </Link>
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ))}

@@ -19,6 +19,7 @@ const PORTAL_ALLOWED = [
   /^\/api\/fees\/me$/,
   /^\/api\/assignments\/me$/,
   /^\/api\/assignments\/[^/]+\/submit$/,
+  /^\/api\/timetable\/me$/,
   /^\/api\/cbt\/available$/,
   /^\/api\/cbt\/exams\/[^/]+\/start$/,
   /^\/api\/cbt\/attempts(\/|$)/,

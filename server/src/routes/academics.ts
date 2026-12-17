@@ -12,6 +12,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { ensureTermInvoice } from '../lib/billing.js';
+import { naturalCompare } from '../lib/sort.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import type { AppEnv } from '../types.js';
@@ -156,8 +157,8 @@ academicsRoutes.delete('/terms/:id', admin, async (c) => {
 });
 
 academicsRoutes.get('/class-levels', async (c) => {
-  const rows = await c.get('db').select().from(classLevels).orderBy(asc(classLevels.orderIndex));
-  return c.json(rows);
+  const rows = await c.get('db').select().from(classLevels);
+  return c.json([...rows].sort((a, b) => naturalCompare(a.name, b.name)));
 });
 
 academicsRoutes.post('/class-levels', admin, async (c) => {
@@ -196,8 +197,10 @@ academicsRoutes.get('/classes', async (c) => {
       levelName: classLevels.name,
     })
     .from(classes)
-    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
-    .orderBy(asc(classLevels.orderIndex), asc(classes.name));
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id));
+  rows.sort(
+    (a, b) => naturalCompare(a.levelName, b.levelName) || naturalCompare(a.name, b.name),
+  );
   return c.json(rows);
 });
 
@@ -276,10 +279,9 @@ type PromotionRow = {
 };
 
 async function buildPromotionPlan(tx: TenantDb) {
-  const levels = await tx
-    .select()
-    .from(classLevels)
-    .orderBy(asc(classLevels.orderIndex), asc(classLevels.name));
+  const levels = [...(await tx.select().from(classLevels))].sort((a, b) =>
+    naturalCompare(a.name, b.name),
+  );
 
   const classRows = await tx
     .select({
@@ -290,8 +292,10 @@ async function buildPromotionPlan(tx: TenantDb) {
       orderIndex: classLevels.orderIndex,
     })
     .from(classes)
-    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
-    .orderBy(asc(classLevels.orderIndex), asc(classes.name));
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id));
+  classRows.sort(
+    (a, b) => naturalCompare(a.levelName, b.levelName) || naturalCompare(a.name, b.name),
+  );
 
   const roster = await tx
     .select({

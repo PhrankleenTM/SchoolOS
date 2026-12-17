@@ -488,7 +488,7 @@ type ExamRow = {
 };
 
 type Term = { id: string; name: string; isCurrent: boolean };
-type ClassOption = { id: string; name: string; levelName: string };
+type ClassLevelOption = { id: string; name: string };
 type AssessmentType = { id: string; name: string; maxScore: number; isExam: boolean };
 type ManualQuestion = {
   type: Question['type'];
@@ -504,7 +504,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const [termId, setTermId] = useState('');
   const [duration, setDuration] = useState('30');
   const [kind, setKind] = useState<'test' | 'exam'>('test');
-  const [classIds, setClassIds] = useState<string[]>([]);
+  const [classLevelIds, setClassLevelIds] = useState<string[]>([]);
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [openExamId, setOpenExamId] = useState<string | null>(null);
   const [csvText, setCsvText] = useState('');
@@ -531,9 +531,9 @@ function ExamsCard({ bankId }: { bankId: string }) {
     queryKey: ['terms'],
     queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
   });
-  const classes = useQuery({
-    queryKey: ['classes'],
-    queryFn: () => apiFetch<ClassOption[]>('/api/academics/classes'),
+  const classLevels = useQuery({
+    queryKey: ['class-levels'],
+    queryFn: () => apiFetch<ClassLevelOption[]>('/api/academics/class-levels'),
   });
   const assessmentTypes = useQuery({
     queryKey: ['assessment-types'],
@@ -575,7 +575,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
           termId: effectiveTermId,
           kind,
           durationMinutes: Number(duration),
-          classIds,
+          classLevelIds,
           questionIds,
           ...(assessmentTypeId ? { assessmentTypeId } : {}),
         }),
@@ -775,15 +775,17 @@ function ExamsCard({ bankId }: { bankId: string }) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <fieldset className="flex flex-col gap-1">
-              <legend className="mb-1 text-sm font-medium">Classes</legend>
-              {(classes.data ?? []).map((row) => (
+              <legend className="mb-1 text-sm font-medium">
+                Classes (every arm is included)
+              </legend>
+              {(classLevels.data ?? []).map((row) => (
                 <label key={row.id} className="flex min-h-9 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={classIds.includes(row.id)}
-                    onChange={() => toggle(classIds, row.id, setClassIds)}
+                    checked={classLevelIds.includes(row.id)}
+                    onChange={() => toggle(classLevelIds, row.id, setClassLevelIds)}
                   />
-                  {row.levelName} {row.name}
+                  {row.name}
                 </label>
               ))}
             </fieldset>
@@ -964,7 +966,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
               createExam.isPending ||
               !title ||
               !subjectId ||
-              classIds.length === 0 ||
+              classLevelIds.length === 0 ||
               (questionIds.length === 0 && !csvText.trim() && manualQuestions.length === 0)
             }
           >

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: Logic audit (attendance dates and clearing, score locks, withheld results, CBT window)
+- Last completed step: CBT exams assigned by whole class level, natural class ordering
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -192,7 +192,8 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
 - `/api/cbt/*`: question banks and questions, exams (create, list, status, questions),
   analytics, the student's available exams, starting and resuming attempts, fetching an
   attempt with saved answers, answer autosave, and submit with auto marking and score
-  posting to the linked assessment component. Question and option order honors the
+  posting to the linked assessment component. Exam creation takes class levels and
+  assigns every arm of each level. Question and option order honors the
   exam's shuffle flags, deterministically per attempt so a refresh keeps the same order.
   `GET /questions/import/template` and `POST /exams/:id/questions/import` bulk-import a
   CSV of questions into an exam (filed under an automatic per-subject bank).
@@ -323,6 +324,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT exams by class level and natural class order
+- What changed: Creating a CBT exam now selects class levels (JSS1) instead of arms. The
+  API expands each level to every arm, so all students in the class write the same exam,
+  and exam creation now runs in one transaction. Class level and class lists are sorted
+  naturally (JSS1, JSS2, JSS10) for every consumer, including the promotion plan.
+- Verified live: an exam created for JSS1 produced exam class rows for JSS1 A and JSS1 B,
+  and the levels endpoint returned JSS1 through SS3 in order. The test exam was removed.
+  15 unit tests, build and 4 e2e flows pass.
+- Files touched: server/src/lib/sort.ts, server/src/lib/sort.test.ts,
+  server/src/routes/academics.ts, server/src/routes/cbt.ts,
+  src/features/cbt/cbt-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Logic audit: attendance, assessments, results, CBT
 - What changed: Attendance now uses one school-timezone date helper (Africa/Lagos),
   validates that marked students belong to the class, and can clear a mark. The

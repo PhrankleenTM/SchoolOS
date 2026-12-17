@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   assessmentTypes,
   attemptAnswers,
+  classes,
   examAttempts,
   examClasses,
   examQuestions,
@@ -189,7 +190,7 @@ const examInput = z.object({
   kind: z.enum(['test', 'exam']),
   durationMinutes: z.number().int().min(5).max(240),
   assessmentTypeId: z.string().uuid().optional(),
-  classIds: z.array(z.string().uuid()).min(1),
+  classLevelIds: z.array(z.string().uuid()).min(1),
   questionIds: z.array(z.string().uuid()).default([]),
   startAt: z.string().optional(),
   endAt: z.string().optional(),
@@ -204,36 +205,49 @@ cbtRoutes.post('/exams', author, async (c) => {
   const schoolId = c.get('schoolId')!;
   const input = parsed.data;
 
-  const [exam] = await tx
-    .insert(exams)
-    .values({
-      schoolId,
-      title: input.title,
-      subjectId: input.subjectId,
-      termId: input.termId,
-      kind: input.kind,
-      durationMinutes: input.durationMinutes,
-      assessmentTypeId: input.assessmentTypeId,
-      startAt: input.startAt ? new Date(input.startAt) : undefined,
-      endAt: input.endAt ? new Date(input.endAt) : undefined,
-      passMark: input.passMark,
-      createdBy: c.get('session')!.user.id,
-    })
-    .returning();
-
-  await tx
-    .insert(examClasses)
-    .values(input.classIds.map((classId) => ({ schoolId, examId: exam.id, classId })));
-  if (input.questionIds.length > 0) {
-    await tx.insert(examQuestions).values(
-      input.questionIds.map((questionId, index) => ({
-        schoolId,
-        examId: exam.id,
-        questionId,
-        orderIndex: index,
-      })),
-    );
+  // An exam is for a whole class level, so every arm of that class writes it.
+  const classRows = await tx
+    .select({ id: classes.id })
+    .from(classes)
+    .where(inArray(classes.classLevelId, input.classLevelIds));
+  if (classRows.length === 0) {
+    return c.json({ error: 'No classes exist for the selected class levels' }, 400);
   }
+
+  const exam = await tx.transaction(async (nested) => {
+    const [created] = await nested
+      .insert(exams)
+      .values({
+        schoolId,
+        title: input.title,
+        subjectId: input.subjectId,
+        termId: input.termId,
+        kind: input.kind,
+        durationMinutes: input.durationMinutes,
+        assessmentTypeId: input.assessmentTypeId,
+        startAt: input.startAt ? new Date(input.startAt) : undefined,
+        endAt: input.endAt ? new Date(input.endAt) : undefined,
+        passMark: input.passMark,
+        createdBy: c.get('session')!.user.id,
+      })
+      .returning();
+
+    await nested
+      .insert(examClasses)
+      .values(classRows.map((row) => ({ schoolId, examId: created.id, classId: row.id })));
+    if (input.questionIds.length > 0) {
+      await nested.insert(examQuestions).values(
+        input.questionIds.map((questionId, index) => ({
+          schoolId,
+          examId: created.id,
+          questionId,
+          orderIndex: index,
+        })),
+      );
+    }
+
+    return created;
+  });
 
   return c.json(exam, 201);
 });

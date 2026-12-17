@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: CBT exam builder assessment link and one-at-a-time question entry
+- Last completed step: Logic audit (attendance dates and clearing, score locks, withheld results, CBT window)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -61,7 +61,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (44 tables in domain files)
+    src/db/schema/            (45 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -126,7 +126,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-43 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+45 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -137,8 +137,9 @@ announcements, notifications, audit logs, timetable slots.
 Every table carries `school_id` (except `schools` itself) and has Row Level Security
 enabled and forced. Policies read `app.current_school_id()` and `app.current_role()`.
 The API connects as `schoolos_app` (no RLS bypass). Migrations run as the owner role.
-`scores.source` records whether a score is `manual` or came from a CBT exam, and
-`results.incomplete` flags a result with missing assessment components.
+`scores.source` records whether a score is `manual` or came from a CBT exam,
+`results.incomplete` flags a result with missing assessment components, and
+`score_locks` holds a class/subject/term lock independent of the score rows.
 Migrations: `server/db/migrations/0000_*` (schema), `0001_rls.sql` (policies),
 `0002_app_role.sql` (app role grants).
 
@@ -322,6 +323,29 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Logic audit: attendance, assessments, results, CBT
+- What changed: Attendance now uses one school-timezone date helper (Africa/Lagos),
+  validates that marked students belong to the class, and can clear a mark. The
+  dashboard's "today" rate is filtered to today, the portal attendance is scoped to the
+  current term, and per-student term totals include the end date. Assessments gained
+  `score_locks` (migration 0007) so a class/subject/term lock holds even with no scores;
+  the grid reports it, saves are rejected while locked, and entries are checked against
+  the class roster. Results: recompute clears `withheld`, and publish re-evaluates
+  withholding from current invoice balances, so a student who pays can be published
+  later. CBT: answer saves are rejected after the attempt expires, and starting enforces
+  the exam start/end window.
+- Verified live: the dashboard today count went from 0 to 1 after one register save (not
+  the all-time 30), saved and cleared marks showed correctly in the roster and summary,
+  and locking an empty score grid made the grid locked with a save returning 422; unlock
+  restored it. 12 unit tests (date, shuffle, RLS, setup, payments), build and 4 e2e flows
+  pass.
+- Files touched: server/src/lib/date.ts, server/src/lib/date.test.ts,
+  server/src/routes/attendance.ts, dashboard.ts, assessments.ts, results.ts, cbt.ts,
+  server/src/db/schema/academics.ts, server/db/migrations/0007_military_ben_urich.sql,
+  src/features/attendance/attendance-page.tsx,
+  src/features/assessments/assessments-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT exam builder options and one-at-a-time questions
 - What changed: The exam form can link a test or exam to an assessment component, so a
   CBT score posts into the results for that component. Questions can now be entered one

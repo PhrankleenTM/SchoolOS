@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne, notInArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -205,6 +205,7 @@ resultsRoutes.post('/compute', requireRole('school_admin', 'exam_officer'), asyn
       position: overallPositions.get(student.id) ?? null,
       subjectBreakdown: breakdown,
       incomplete: isIncomplete,
+      withheld: false,
       status: 'draft' as const,
     };
 
@@ -273,29 +274,39 @@ resultsRoutes.post('/publish', requireRole('school_admin'), async (c) => {
   const settings = (school?.settings ?? {}) as { withholdResultsForUnpaidFees?: boolean };
 
   let withheld = 0;
+  const unpublished = and(
+    eq(results.classId, classId),
+    eq(results.termId, termId),
+    ne(results.status, 'published'),
+  );
+
   if (settings.withholdResultsForUnpaidFees) {
     const unpaid = await tx
       .select({ studentId: invoices.studentId })
       .from(invoices)
       .where(and(eq(invoices.termId, termId), gt(invoices.balanceKobo, 0)));
+    const unpaidIds = unpaid.map((row) => row.studentId);
 
-    if (unpaid.length > 0) {
+    if (unpaidIds.length > 0) {
       const rows = await tx
         .update(results)
         .set({ withheld: true })
-        .where(
-          and(
-            eq(results.classId, classId),
-            eq(results.termId, termId),
-            inArray(
-              results.studentId,
-              unpaid.map((row) => row.studentId),
-            ),
-          ),
-        )
+        .where(and(unpublished, inArray(results.studentId, unpaidIds)))
         .returning({ id: results.id });
       withheld = rows.length;
+
+      await tx
+        .update(results)
+        .set({ withheld: false })
+        .where(and(unpublished, notInArray(results.studentId, unpaidIds)));
+    } else {
+      await tx.update(results).set({ withheld: false }).where(unpublished);
     }
+  } else {
+    await tx
+      .update(results)
+      .set({ withheld: false })
+      .where(and(unpublished, eq(results.withheld, true)));
   }
 
   const updated = await tx

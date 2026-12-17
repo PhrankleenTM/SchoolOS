@@ -798,6 +798,13 @@ cbtRoutes.post('/exams/:id/start', async (c) => {
   const [exam] = await tx.select().from(exams).where(eq(exams.id, examId)).limit(1);
   if (!exam) return c.json({ error: 'Exam not found' }, 404);
   if (exam.status !== 'live') return c.json({ error: 'This exam is not live' }, 400);
+  const now = new Date();
+  if (exam.startAt && exam.startAt > now) {
+    return c.json({ error: 'This exam has not started' }, 400);
+  }
+  if (exam.endAt && exam.endAt < now) {
+    return c.json({ error: 'This exam has ended' }, 400);
+  }
 
   const [assigned] = await tx
     .select({ id: examClasses.id })
@@ -955,6 +962,9 @@ cbtRoutes.post('/attempts/:id/answers', async (c) => {
   }
   if (attempt.status !== 'in_progress') {
     return c.json({ error: 'This attempt is already closed' }, 400);
+  }
+  if (new Date(attempt.expiresAt).getTime() < Date.now()) {
+    return c.json({ error: 'This attempt has expired' }, 400);
   }
 
   for (const answer of parsed.data.answers) {

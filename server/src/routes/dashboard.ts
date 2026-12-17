@@ -18,6 +18,7 @@ import {
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { schoolDate } from '../lib/date.js';
 import type { AppEnv } from '../types.js';
 
 export const dashboardRoutes = new Hono<AppEnv>();
@@ -37,6 +38,7 @@ dashboardRoutes.get('/summary', async (c) => {
   const attendance = await tx
     .select({ status: attendanceRecords.status, value: count() })
     .from(attendanceRecords)
+    .where(eq(attendanceRecords.date, schoolDate()))
     .groupBy(attendanceRecords.status);
 
   const attendanceCounts = Object.fromEntries(

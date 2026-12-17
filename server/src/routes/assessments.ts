@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   assessmentTypes,
+  scoreLocks,
   scores,
   students,
   teacherAssignments,
@@ -158,8 +159,22 @@ assessmentsRoutes.get('/scores', async (c) => {
     byStudent.set(row.studentId, entry);
   }
 
+  const [lock] = await tx
+    .select()
+    .from(scoreLocks)
+    .where(
+      and(
+        eq(scoreLocks.classId, classId),
+        eq(scoreLocks.subjectId, subjectId),
+        eq(scoreLocks.termId, termId),
+      ),
+    )
+    .limit(1);
+
   return c.json({
     types,
+    locked: Boolean(lock),
+    lockedAt: lock?.lockedAt ?? null,
     rows: roster.map((student) => ({
       ...student,
       scores: byStudent.get(student.studentId) ?? {},
@@ -182,6 +197,30 @@ assessmentsRoutes.post('/scores', async (c) => {
     if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
   } else if (role !== 'school_admin' && role !== 'exam_officer') {
     return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const [lock] = await tx
+    .select({ id: scoreLocks.id })
+    .from(scoreLocks)
+    .where(
+      and(
+        eq(scoreLocks.classId, classId),
+        eq(scoreLocks.subjectId, subjectId),
+        eq(scoreLocks.termId, termId),
+      ),
+    )
+    .limit(1);
+  if (lock) {
+    return c.json({ error: 'Scores for this class and subject are locked' }, 422);
+  }
+
+  const roster = await tx
+    .select({ id: students.id })
+    .from(students)
+    .where(and(eq(students.classId, classId), isNull(students.deletedAt)));
+  const rosterIds = new Set(roster.map((row) => row.id));
+  if (entries.some((entry) => !rosterIds.has(entry.studentId))) {
+    return c.json({ error: 'One or more students are not in this class' }, 400);
   }
 
   const types = await tx.select().from(assessmentTypes);
@@ -265,6 +304,28 @@ assessmentsRoutes.post('/scores/lock', async (c) => {
     }
   } else if (role !== 'school_admin' && role !== 'exam_officer') {
     return c.json({ error: 'Only an admin or exam officer can unlock scores' }, 403);
+  }
+
+  const schoolId = c.get('schoolId')!;
+
+  if (locked) {
+    await tx
+      .insert(scoreLocks)
+      .values({ schoolId, classId, subjectId, termId, lockedBy: session.user.id })
+      .onConflictDoUpdate({
+        target: [scoreLocks.classId, scoreLocks.subjectId, scoreLocks.termId],
+        set: { lockedBy: session.user.id, lockedAt: new Date() },
+      });
+  } else {
+    await tx
+      .delete(scoreLocks)
+      .where(
+        and(
+          eq(scoreLocks.classId, classId),
+          eq(scoreLocks.subjectId, subjectId),
+          eq(scoreLocks.termId, termId),
+        ),
+      );
   }
 
   const updated = await tx

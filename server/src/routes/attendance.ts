@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, isNull, lte, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -6,11 +6,13 @@ import {
   classes,
   classLevels,
   students,
+  terms,
   users,
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
+import { schoolDate } from '../lib/date.js';
 import type { AppEnv } from '../types.js';
 
 export const attendanceRoutes = new Hono<AppEnv>();
@@ -27,7 +29,7 @@ const saveInput = z.object({
     .array(
       z.object({
         studentId: z.string().uuid(),
-        status: z.enum(['present', 'absent', 'late', 'excused']),
+        status: z.enum(['present', 'absent', 'late', 'excused', 'none']),
         note: z.string().max(300).optional(),
       }),
     )
@@ -36,9 +38,7 @@ const saveInput = z.object({
 });
 
 function today(): string {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+  return schoolDate();
 }
 
 attendanceRoutes.get('/roster', async (c) => {
@@ -84,8 +84,22 @@ attendanceRoutes.post('/', async (c) => {
 
   const tx = c.get('db');
   const session = c.get('session')!;
+  const schoolId = c.get('schoolId')!;
   const { classId, date, records } = parsed.data;
   const period = parsed.data.period ?? '';
+
+  const roster = await tx
+    .select({ id: students.id })
+    .from(students)
+    .where(and(eq(students.classId, classId), isNull(students.deletedAt)));
+  const rosterIds = new Set(roster.map((row) => row.id));
+  const outsider = records.find((record) => !rosterIds.has(record.studentId));
+  if (outsider) {
+    return c.json({ error: 'One or more students are not in this class' }, 400);
+  }
+
+  let saved = 0;
+  let cleared = 0;
 
   for (const record of records) {
     const [existing] = await tx
@@ -100,6 +114,14 @@ attendanceRoutes.post('/', async (c) => {
       )
       .limit(1);
 
+    if (record.status === 'none') {
+      if (existing) {
+        await tx.delete(attendanceRecords).where(eq(attendanceRecords.id, existing.id));
+        cleared += 1;
+      }
+      continue;
+    }
+
     if (existing) {
       await tx
         .update(attendanceRecords)
@@ -107,7 +129,7 @@ attendanceRoutes.post('/', async (c) => {
         .where(eq(attendanceRecords.id, existing.id));
     } else {
       await tx.insert(attendanceRecords).values({
-        schoolId: c.get('schoolId')!,
+        schoolId,
         studentId: record.studentId,
         classId,
         date,
@@ -117,9 +139,10 @@ attendanceRoutes.post('/', async (c) => {
         markedBy: session.user.id,
       });
     }
+    saved += 1;
   }
 
-  return c.json({ saved: records.length });
+  return c.json({ saved, cleared });
 });
 
 attendanceRoutes.get('/summary', async (c) => {
@@ -232,10 +255,20 @@ attendanceRoutes.get('/me', async (c) => {
   }
   const studentId = resolved.child.studentId;
 
+  const [term] = await tx
+    .select()
+    .from(terms)
+    .where(eq(terms.isCurrent, true))
+    .limit(1);
+
+  const filters = [eq(attendanceRecords.studentId, studentId)];
+  if (term?.startDate) filters.push(gte(attendanceRecords.date, term.startDate));
+  if (term?.endDate) filters.push(lte(attendanceRecords.date, term.endDate));
+
   const grouped = await tx
     .select({ status: attendanceRecords.status, value: count() })
     .from(attendanceRecords)
-    .where(eq(attendanceRecords.studentId, studentId))
+    .where(and(...filters))
     .groupBy(attendanceRecords.status);
 
   const recent = await tx
@@ -245,7 +278,7 @@ attendanceRoutes.get('/me', async (c) => {
       note: attendanceRecords.note,
     })
     .from(attendanceRecords)
-    .where(eq(attendanceRecords.studentId, studentId))
+    .where(and(...filters))
     .orderBy(desc(attendanceRecords.date))
     .limit(20);
 
@@ -255,6 +288,7 @@ attendanceRoutes.get('/me', async (c) => {
 
   return c.json({
     child: resolved.child,
+    term: term ? { id: term.id, name: term.name } : null,
     counts,
     total,
     rate: total === 0 ? null : Math.round((present / total) * 100),
@@ -268,6 +302,9 @@ attendanceRoutes.get('/student/:id', async (c) => {
   if (termId) {
     filters.push(
       sql`${attendanceRecords.date} >= (select start_date from terms where id = ${termId})`,
+    );
+    filters.push(
+      sql`${attendanceRecords.date} <= (select coalesce(end_date, 'infinity'::date) from terms where id = ${termId})`,
     );
   }
 

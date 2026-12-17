@@ -95,16 +95,23 @@ export function AttendancePage() {
   const save = useMutation({
     mutationFn: () => {
       const records = (roster.data?.rows ?? [])
-        .map((row) => ({ studentId: row.studentId, status: effective(row.studentId) }))
-        .filter((row): row is { studentId: string; status: AttendanceStatus } =>
-          Boolean(row.status),
+        .map((row) => {
+          const edited = marks[row.studentId];
+          if (edited === 'none') return { studentId: row.studentId, status: 'none' as const };
+          const status = edited ?? serverStatus[row.studentId];
+          return status ? { studentId: row.studentId, status } : null;
+        })
+        .filter(
+          (row): row is { studentId: string; status: AttendanceStatus | 'none' } =>
+            Boolean(row),
         );
-      return apiFetch<{ saved: number }>('/api/attendance', {
+      return apiFetch<{ saved: number; cleared: number }>('/api/attendance', {
         method: 'POST',
         body: JSON.stringify({ classId, date, records }),
       });
     },
     onSuccess: () => {
+      setMarks({});
       queryClient.invalidateQueries({ queryKey: ['attendance-roster', classId, date] });
       queryClient.invalidateQueries({ queryKey: ['attendance-summary', classId, date] });
       queryClient.invalidateQueries({ queryKey: ['attendance-today'] });

@@ -15,7 +15,7 @@ type GridRow = {
   regNumber: string | null;
   scores: Record<string, { score: string; locked: boolean; source: string }>;
 };
-type Grid = { types: TypeRow[]; rows: GridRow[] };
+type Grid = { types: TypeRow[]; locked: boolean; lockedAt: string | null; rows: GridRow[] };
 type ClassRow = { id: string; name: string; levelName: string };
 type SubjectRow = { id: string; name: string; code: string };
 type TermRow = { id: string; name: string; isCurrent: boolean };
@@ -70,9 +70,7 @@ export function AssessmentsPage() {
     return edits[key] !== undefined ? edits[key] : (serverScores[key] ?? '');
   };
 
-  const isLocked = (grid.data?.rows ?? []).some((row) =>
-    Object.values(row.scores).some((entry) => entry.locked),
-  );
+  const isLocked = grid.data?.locked ?? false;
   const canUnlock =
     session?.user.role === 'school_admin' || session?.user.role === 'exam_officer';
 

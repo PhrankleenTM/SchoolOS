@@ -98,8 +98,28 @@ export const scores = pgTable(
   ],
 );
 
-export const results = pgTable(
-  'results',
+export const scoreLocks = pgTable(
+  'score_locks',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    lockedBy: uuid('locked_by').references(() => users.id, { onDelete: 'set null' }),
+    lockedAt: timestamp('locked_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('score_locks_pair_idx').on(t.classId, t.subjectId, t.termId)],
+);
+
+export const results = pgTable(  'results',
   {
     id: idColumn(),
     schoolId: schoolIdColumn(),

@@ -20,12 +20,14 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { seededShuffle } from '../lib/shuffle.js';
+import { requireFeature } from '../lib/features.js';
 import { TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const cbtRoutes = new Hono<AppEnv>();
 
 cbtRoutes.use('*', loadSession, tenantDb);
+cbtRoutes.use('*', requireFeature('cbt'));
 
 const author = requireRole(...TEACHING_ROLES);
 

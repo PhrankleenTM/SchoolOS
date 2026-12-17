@@ -14,6 +14,11 @@ const SetupWizard = lazy(() =>
 const AdminDashboard = lazy(() =>
   import('../features/dashboard/admin-dashboard').then((m) => ({ default: m.AdminDashboard })),
 );
+const AnalyticsPage = lazy(() =>
+  import('../features/analytics/analytics-page').then((m) => ({
+    default: m.AnalyticsPage,
+  })),
+);
 const AcademicsPage = lazy(() =>
   import('../features/academics/academics-page').then((m) => ({ default: m.AcademicsPage })),
 );
@@ -164,6 +169,7 @@ export function AppRouter() {
             }
           >
             <Route index element={<AdminDashboard />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="academics" element={<AcademicsPage />} />
             <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />

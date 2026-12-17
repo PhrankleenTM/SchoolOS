@@ -14,12 +14,14 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
+import { requireFeature } from '../lib/features.js';
 import { TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const assignmentsRoutes = new Hono<AppEnv>();
 
 assignmentsRoutes.use('*', loadSession, tenantDb);
+assignmentsRoutes.use('*', requireFeature('assignments'));
 
 const assignmentInput = z.object({
   classId: z.string().uuid(),

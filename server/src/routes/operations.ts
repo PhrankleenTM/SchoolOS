@@ -19,6 +19,7 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { schoolDate } from '../lib/date.js';
+import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
@@ -26,6 +27,7 @@ import type { TenantDb } from '../lib/tenant.js';
 export const operationsRoutes = new Hono<AppEnv>();
 
 operationsRoutes.use('*', loadSession, tenantDb);
+operationsRoutes.use('*', requireFeature('operations'));
 
 const admin = requireRole(...ADMIN_ROLES);
 const libraryManager = requireRole(...ADMIN_ROLES, 'librarian');

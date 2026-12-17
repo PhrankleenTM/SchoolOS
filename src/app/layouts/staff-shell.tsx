@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  Activity,
   BookOpen,
   Boxes,
   Building2,
@@ -33,6 +34,7 @@ type NavItem = {
   end?: boolean;
   roles?: string[];
   saasOnly?: boolean;
+  feature?: string;
 };
 
 type NavGroup = { label: string; items: NavItem[] };
@@ -40,7 +42,15 @@ type NavGroup = { label: string; items: NavItem[] };
 const menuGroups: NavGroup[] = [
   {
     label: 'Overview',
-    items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+    items: [
+      { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      {
+        to: '/admin/analytics',
+        label: 'Analytics',
+        icon: Activity,
+        roles: ROLE_GROUPS.admin,
+      },
+    ],
   },
   {
     label: 'People',
@@ -91,6 +101,7 @@ const menuGroups: NavGroup[] = [
         label: 'Assignments',
         icon: FileText,
         roles: ROLE_GROUPS.teaching,
+        feature: 'assignments',
       },
       {
         to: '/admin/results',
@@ -103,6 +114,7 @@ const menuGroups: NavGroup[] = [
         label: 'CBT exams',
         icon: ClipboardList,
         roles: ROLE_GROUPS.teaching,
+        feature: 'cbt',
       },
     ],
   },
@@ -125,6 +137,7 @@ const menuGroups: NavGroup[] = [
         label: 'Operations',
         icon: Boxes,
         roles: [...ROLE_GROUPS.admin, 'librarian'],
+        feature: 'operations',
       },
     ],
   },
@@ -142,6 +155,7 @@ const menuGroups: NavGroup[] = [
         label: 'Communications',
         icon: MessageSquare,
         roles: ROLE_GROUPS.teaching,
+        feature: 'communications',
       },
       {
         to: '/admin/settings',
@@ -177,7 +191,9 @@ export function StaffShell() {
       ...group,
       items: group.items.filter(
         (item) =>
-          (!item.roles || item.roles.includes(role)) && (!item.saasOnly || showPlatform),
+          (!item.roles || item.roles.includes(role)) &&
+          (!item.saasOnly || showPlatform) &&
+          (!item.feature || config?.features?.[item.feature] !== false),
       ),
     }))
     .filter((group) => group.items.length > 0);

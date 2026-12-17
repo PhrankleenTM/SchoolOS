@@ -13,12 +13,14 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { sendEmail, sendSms } from '../lib/messaging.js';
+import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const communicationsRoutes = new Hono<AppEnv>();
 
 communicationsRoutes.use('*', loadSession, tenantDb);
+communicationsRoutes.use('*', requireFeature('communications'));
 
 const CHANNELS = ['sms', 'email', 'in_app'] as const;
 const ROLES = [

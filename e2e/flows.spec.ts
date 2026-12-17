@@ -121,6 +121,13 @@ test('staff can open operations', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
 });
 
+test('staff can open analytics', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Analytics' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Enrollment by class' })).toBeVisible();
+});
+
 test('student portal shows attendance, results and fees', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');

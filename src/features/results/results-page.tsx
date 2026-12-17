@@ -145,6 +145,16 @@ export function ResultsPage() {
               <CheckCircle2 className="size-4" aria-hidden="true" />
               {publish.isPending ? 'Publishing...' : 'Publish all'}
             </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.location.href = `/api/results/export?classId=${classId}&termId=${effectiveTermId}`;
+              }}
+              disabled={!ready || rows.length === 0}
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              Export CSV
+            </Button>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

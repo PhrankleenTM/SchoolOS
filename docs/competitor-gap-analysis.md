@@ -100,6 +100,7 @@ Each item should be its own vertical slice with schema, API, UI and tests.
 
 Implemented since this analysis: role-based permissions, timetable and assignments,
 communication (in-app/SMS/email), admissions and student documents, finance depth
-(discounts, expenses, exports), operations (library, transport, hostel, inventory) and
-student support. Still open: platform analytics and exports, SSO, enforced feature
-flags, public application form, file uploads and parent/student operational views.
+(discounts, expenses, exports), operations (library, transport, hostel, inventory),
+student support, analytics, result exports and enforced feature flags.
+Still open: SSO, a public application form, file uploads, parent/student operational
+views and automatic library fines.

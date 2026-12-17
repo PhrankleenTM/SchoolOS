@@ -12,13 +12,13 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Student support (behaviour, health, counselling, support plans)
+- Last completed step: Platform (analytics, result exports, enforced feature flags)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
-Following the gap analysis in `docs/competitor-gap-analysis.md`:
-1. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+The roadmap from the gap analysis is complete except SSO, which needs provider
+credentials and a client callback flow. Remaining ideas are recorded under Known Issues.
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -151,7 +151,8 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
 
 ## 8. API / Routes
 - `GET /api/health`: returns `{ ok: true, mode }` for the current deployment mode.
-- `GET /api/config`: deployment mode, app name, current school branding.
+- `GET /api/config`: deployment mode, app name, current school branding and the school's
+  feature flags (the web menu hides disabled modules).
 - `GET /api/setup/status`: whether first-run setup is needed, and the mode.
 - `POST /api/setup`: creates the school, session and terms, classes, subjects, grading
   scale, assessment types and admin account in one transaction (single mode only).
@@ -189,11 +190,14 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   class/subject/term, bulk score save with max and lock validation, lock and unlock.
   Scores entered by a CBT exam are marked as source `cbt` and the grid shows them
   read-only.
+- `/api/analytics/overview`: enrollment by class level, term attendance rate, fee
+  collection, average result and CBT counts for leadership.
 - `/api/results/*`: compute results for a class and term (grades, subject and overall
   positions, per-subject component detail with CBT/paper totals and an incomplete flag,
   optional `skipIncomplete`), list results, edit remarks, publish (skips incomplete
-  results unless `includeIncomplete`), the logged-in student's published results, and
-  the full printable report card with attendance summary.
+  results unless `includeIncomplete`), the logged-in student's published results, the
+  full printable report card with attendance summary, and a CSV export of a class's
+  results with per-subject score and grade.
 - `/api/fees/*`: fee structures with items, invoice generation per class and term,
   paginated invoice list, invoice detail with payments and receipts, manual payment
   recording (updates balance and creates a receipt), a collection summary, checkout
@@ -319,7 +323,10 @@ Health check: `GET http://localhost:3001/api/health`.
 
 ## 13. Known Issues
 - Paystack checkout is coded but not tested with live keys.
-- Feature flags are stored but not yet enforced by a shared hasFeature() helper.
+- Feature flags are enforced for CBT, assignments, communications and operations; the
+  other flags (fees, parent_portal, report_cards, sms_notifications, custom_branding)
+  are stored but not enforced.
+- SSO (Google or Microsoft) is not implemented yet.
 - SMS and email providers are implemented but need `TERMII_API_KEY` /
   `SENDGRID_API_KEY` plus `MAIL_FROM`; without keys messages are logged as queued.
 - Push notifications are not implemented; in-app notifications are the only push-like channel.
@@ -369,6 +376,27 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Platform: analytics, exports and enforced feature flags
+- What changed: Added `hasFeature`/`requireFeature` and enforced flags on the CBT,
+  assignments, communications and operations routers. `/api/config` now returns the
+  school's flags and the staff menu hides disabled modules. Added
+  `GET /api/analytics/overview` (enrollment by level, term attendance rate, fee
+  collection, average result and CBT counts) with an Analytics page and enrollment
+  chart, and `GET /api/results/export` (CSV with per-subject score and grade, total,
+  average and status) with an Export CSV button on Results.
+- Verified live: analytics returned 20 students, 4 staff, attendance 100%, collection
+  0%, average result 8.47, 10 published and 1 exam with 1 submitted attempt; the export
+  produced 10 student rows with a subject header. Disabling communications made
+  `/api/config` report false and the API return 403 while CBT stayed 200; the flag was
+  then removed. 15 unit tests, build and 10 e2e flows pass.
+- Files touched: server/src/lib/features.ts, server/src/routes/config.ts,
+  server/src/routes/cbt.ts, assignments.ts, communications.ts, operations.ts,
+  server/src/routes/analytics.ts, server/src/app.ts, server/src/routes/results.ts,
+  src/lib/session.ts, src/app/layouts/staff-shell.tsx,
+  src/features/analytics/analytics-page.tsx, src/features/results/results-page.tsx,
+  src/app/router.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Student support: behaviour, health, counselling, plans
 - What changed: Added behaviour incidents, health visits, counselling sessions and
   support plans with RLS (migration 0014) and `/api/support` endpoints (list per

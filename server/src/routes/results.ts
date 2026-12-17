@@ -393,6 +393,79 @@ resultsRoutes.get('/me', async (c) => {
   return c.json({ child: resolved.child, results: rows });
 });
 
+resultsRoutes.get('/export', requireRole(...TEACHING_ROLES), async (c) => {
+  const classId = c.req.query('classId');
+  const termId = c.req.query('termId');
+  if (!classId || !termId) {
+    return c.json({ error: 'classId and termId are required' }, 400);
+  }
+
+  const rows = await c
+    .get('db')
+    .select({
+      name: users.name,
+      regNumber: users.regNumber,
+      total: results.total,
+      average: results.average,
+      position: results.position,
+      status: results.status,
+      breakdown: results.subjectBreakdown,
+    })
+    .from(results)
+    .innerJoin(students, eq(results.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(and(eq(results.classId, classId), eq(results.termId, termId)))
+    .orderBy(asc(results.position));
+
+  type SubjectRow = { subjectName: string; total: number; grade: string };
+  const subjects = [
+    ...new Set(
+      rows.flatMap((row) =>
+        ((row.breakdown as SubjectRow[]) ?? []).map((subject) => subject.subjectName),
+      ),
+    ),
+  ].sort();
+
+  const escape = (value: string | number | null) =>
+    `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+  const header = [
+    'Position',
+    'Student',
+    'Reg number',
+    ...subjects.flatMap((subject) => [`${subject} score`, `${subject} grade`]),
+    'Total',
+    'Average',
+    'Status',
+  ];
+
+  const lines = rows.map((row) => {
+    const bySubject = new Map(
+      ((row.breakdown as SubjectRow[]) ?? []).map((subject) => [
+        subject.subjectName,
+        subject,
+      ]),
+    );
+    return [
+      row.position ?? '',
+      row.name,
+      row.regNumber ?? '',
+      ...subjects.flatMap((subject) => {
+        const entry = bySubject.get(subject);
+        return [entry?.total ?? '', entry?.grade ?? ''];
+      }),
+      row.total ?? '',
+      row.average ?? '',
+      row.status,
+    ];
+  });
+
+  const csv = [header, ...lines].map((line) => line.map(escape).join(',')).join('\n');
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', `attachment; filename="results-${termId}.csv"`);
+  return c.body(csv);
+});
+
 resultsRoutes.get('/:id/report', async (c) => {
   const session = c.get('session')!;
   const tx = c.get('db');

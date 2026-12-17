@@ -19,6 +19,7 @@ export type PublicConfig = {
   mode: 'saas' | 'single';
   appName: string;
   school: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+  features?: Record<string, boolean>;
 };
 
 export const STAFF_ROLES = [

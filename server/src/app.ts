@@ -7,6 +7,7 @@ import { applyPaymentResult } from './payments/apply.js';
 import { getProvider } from './payments/registry.js';
 import { accountRoutes } from './routes/account.js';
 import { academicsRoutes } from './routes/academics.js';
+import { analyticsRoutes } from './routes/analytics.js';
 import { announcementsRoutes } from './routes/announcements.js';
 import { applicationsRoutes } from './routes/applications.js';
 import { assessmentsRoutes } from './routes/assessments.js';
@@ -109,6 +110,7 @@ export function createApp() {
   app.route('/api/auth', authRoutes);
   app.route('/api/account', accountRoutes);
   app.route('/api/academics', academicsRoutes);
+  app.route('/api/analytics', analyticsRoutes);
   app.route('/api/assessments', assessmentsRoutes);
   app.route('/api/assignments', assignmentsRoutes);
   app.route('/api/attendance', attendanceRoutes);

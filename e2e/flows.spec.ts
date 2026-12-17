@@ -59,6 +59,9 @@ test('staff can open the CBT exam builder and the CSV import', async ({ page }) 
   await expect(page.getByLabel('Exam kind')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download template' })).toBeVisible();
   await expect(page.getByLabel('Question CSV file')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Analytics' }).first().click();
+  await expect(page.getByText(/Attempt outcomes|No attempts yet/)).toBeVisible();
 });
 
 test('staff can open a staff profile', async ({ page }) => {

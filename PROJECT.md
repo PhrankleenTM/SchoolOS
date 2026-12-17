@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Discount recalculation on existing invoices
+- Last completed step: CBT analytics charts
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -371,6 +371,17 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT analytics charts
+- What changed: The per-exam analytics panel now renders charts instead of a text line: a
+  donut for attempt outcomes (submitted, in progress, not taken) and a bar chart for
+  average, highest and lowest scores, with a text summary as the accessible fallback.
+  Chart type and accessibility choices came from the ui-ux-pro-max skill (Recharts,
+  direct labels, no color-only meaning).
+- Verified: the CBT e2e flow opens Analytics and finds the chart panel; typecheck, lint
+  and build pass.
+- Files touched: src/features/cbt/cbt-page.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Discount recalculation on existing invoices
 - What changed: Extracted the discount math into `applyDiscounts` and added
   `POST /api/fees/discounts/reapply` (student and term), which rebuilds the fee and

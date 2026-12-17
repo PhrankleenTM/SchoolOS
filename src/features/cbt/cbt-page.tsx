@@ -1,6 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -1080,11 +1092,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
                   </div>
                 </div>
                 {openExamId === exam.id && analytics.data ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {analytics.data.attempts} attempts, {analytics.data.submitted} submitted,{' '}
-                    {analytics.data.notTaken} not taken, average {analytics.data.averageScore ?? '-'}
-                    , highest {analytics.data.highest ?? '-'}, lowest {analytics.data.lowest ?? '-'}
-                  </p>
+                  <CbtAnalytics data={analytics.data} />
                 ) : null}
               </li>
             ))
@@ -1101,5 +1109,96 @@ function ErrorText({ error }: { error: unknown }) {
     <p role="alert" className="text-sm text-destructive">
       {error instanceof ApiError ? error.message : error instanceof Error ? error.message : 'Something went wrong'}
     </p>
+  );
+}
+
+type AnalyticsData = {
+  attempts: number;
+  submitted: number;
+  notTaken: number;
+  averageScore: number | null;
+  highest: number | null;
+  lowest: number | null;
+};
+
+const OUTCOME_COLORS = [
+  'var(--color-primary)',
+  'var(--color-accent)',
+  'var(--color-muted-foreground)',
+];
+
+function CbtAnalytics({ data }: { data: AnalyticsData }) {
+  const inProgress = Math.max(0, data.attempts - data.submitted);
+  const outcomes = [
+    { name: 'Submitted', value: data.submitted },
+    { name: 'In progress', value: inProgress },
+    { name: 'Not taken', value: data.notTaken },
+  ];
+  const scores = [
+    { name: 'Average', value: data.averageScore ?? 0 },
+    { name: 'Highest', value: data.highest ?? 0 },
+    { name: 'Lowest', value: data.lowest ?? 0 },
+  ];
+
+  if (data.attempts === 0) {
+    return <p className="mt-2 text-xs text-muted-foreground">No attempts yet.</p>;
+  }
+
+  const outcomeLabel = outcomes.map((item) => `${item.name} ${item.value}`).join(', ');
+  const scoreLabel = scores.map((item) => `${item.name} ${item.value}`).join(', ');
+
+  return (
+    <div className="mt-3 grid gap-4 rounded-md border border-border p-3 sm:grid-cols-2">
+      <div>
+        <p className="text-xs font-medium text-muted-foreground">Attempt outcomes</p>
+        <div className="h-48" role="img" aria-label={`Attempt outcomes: ${outcomeLabel}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={outcomes}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={45}
+                outerRadius={70}
+                paddingAngle={2}
+              >
+                {outcomes.map((entry, index) => (
+                  <Cell
+                    key={entry.name}
+                    fill={OUTCOME_COLORS[index % OUTCOME_COLORS.length]}
+                  />
+                ))}
+              </Pie>
+              <Tooltip />
+              <Legend />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div>
+        <p className="text-xs font-medium text-muted-foreground">Scores</p>
+        <div className="h-48" role="img" aria-label={`Scores: ${scoreLabel}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={scores}>
+              <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={12} />
+              <Tooltip cursor={{ fill: 'transparent' }} />
+              <Bar
+                dataKey="value"
+                fill="var(--color-primary)"
+                radius={[4, 4, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted-foreground sm:col-span-2">
+        {data.attempts} attempts, {data.submitted} submitted, {data.notTaken} not taken ·
+        average {data.averageScore ?? '-'}, highest {data.highest ?? '-'}, lowest{' '}
+        {data.lowest ?? '-'}
+      </p>
+    </div>
   );
 }

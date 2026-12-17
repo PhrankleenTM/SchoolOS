@@ -540,6 +540,8 @@ function SubjectsTab() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [csvText, setCsvText] = useState('');
+  const [importNotice, setImportNotice] = useState<string | null>(null);
 
   const subjectRows = useQuery({
     queryKey: ['subjects'],
@@ -562,6 +564,20 @@ function SubjectsTab() {
   const remove = useMutation({
     mutationFn: (id: string) => apiFetch(`/api/academics/subjects/${id}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['subjects'] }),
+  });
+
+  const importSubjects = useMutation({
+    mutationFn: () =>
+      apiFetch<{ imported: number }>('/api/academics/subjects/import', {
+        method: 'POST',
+        body: JSON.stringify({ csv: csvText }),
+      }),
+    onSuccess: (data) => {
+      setImportNotice(`${data.imported} subject(s) imported.`);
+      setCsvText('');
+      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+      queryClient.invalidateQueries({ queryKey: ['class-levels'] });
+    },
   });
 
   return (
@@ -600,6 +616,77 @@ function SubjectsTab() {
             </Button>
           </form>
         ) : null}
+
+        {canManage ? (
+          <div className="flex flex-col gap-2 rounded-md border border-border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium">Import subjects (CSV)</p>
+              <a
+                className="text-sm text-primary underline"
+                href="/api/academics/subjects/import/template"
+                download
+              >
+                Download template
+              </a>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Columns: name, code, category (optional). Existing codes are rejected.
+            </p>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Subjects CSV file"
+              className="text-sm file:mr-3 file:inline-flex file:h-11 file:cursor-pointer file:items-center file:rounded-md file:border file:border-border file:bg-card file:px-4 file:text-sm file:font-medium file:text-card-foreground hover:file:bg-muted"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (file) setCsvText(await file.text());
+              }}
+            />
+            <textarea
+              aria-label="Subjects CSV"
+              className="min-h-24 w-full rounded-md border border-border bg-card p-3 font-mono text-xs"
+              placeholder="name,code,category"
+              value={csvText}
+              onChange={(event) => setCsvText(event.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setImportNotice(null);
+                  importSubjects.mutate();
+                }}
+                disabled={!csvText.trim() || importSubjects.isPending}
+              >
+                {importSubjects.isPending ? 'Importing...' : 'Import subjects'}
+              </Button>
+              {importNotice ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {importNotice}
+                </p>
+              ) : null}
+            </div>
+            <ErrorText error={importSubjects.error} />
+            {importSubjects.error instanceof ApiError &&
+            Array.isArray(
+              (importSubjects.error.details as { errors?: { row: number; message: string }[] })
+                ?.errors,
+            ) ? (
+              <ul className="list-disc pl-5 text-sm text-destructive">
+                {(
+                  importSubjects.error.details as {
+                    errors: { row: number; message: string }[];
+                  }
+                ).errors.map((item, index) => (
+                  <li key={index}>
+                    Row {item.row}: {item.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
         <ErrorText error={create.error ?? remove.error} />
         <Table>
           <TableHeader>

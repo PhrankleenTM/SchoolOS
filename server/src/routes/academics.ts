@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { parse } from 'csv-parse/sync';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -42,6 +43,17 @@ const subjectInput = z.object({
   code: z.string().min(2).max(20),
   category: z.string().max(60).optional(),
 });
+
+const subjectImportRow = z.object({
+  name: z.string().min(2).max(120),
+  code: z.string().min(2).max(20),
+  category: z.string().max(60).optional(),
+});
+
+const SUBJECT_TEMPLATE = `name,code,category
+Mathematics,MTH,Science
+English Language,ENG,Languages
+`;
 
 const conflictMessage = 'A record with that name or code already exists';
 
@@ -227,6 +239,91 @@ academicsRoutes.delete('/classes/:id', admin, async (c) => {
     .returning();
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
+});
+
+academicsRoutes.get('/subjects/import/template', admin, (c) => {
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header('content-disposition', 'attachment; filename="subjects-template.csv"');
+  return c.body(SUBJECT_TEMPLATE);
+});
+
+academicsRoutes.post('/subjects/import', admin, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { csv?: string } | null;
+  if (!body?.csv?.trim()) {
+    return c.json({ error: 'CSV content is required' }, 400);
+  }
+
+  let records: Record<string, string>[];
+  try {
+    records = parse(body.csv, { columns: true, skip_empty_lines: true, trim: true }) as Record<
+      string,
+      string
+    >[];
+  } catch {
+    return c.json({ error: 'Could not parse CSV' }, 400);
+  }
+  if (records.length === 0) return c.json({ error: 'CSV has no data rows' }, 400);
+  if (records.length > 500) return c.json({ error: 'Import at most 500 subjects' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+
+  const errors: { row: number; message: string }[] = [];
+  const valid: { row: number; name: string; code: string; category?: string }[] = [];
+  const seen = new Set<string>();
+
+  records.forEach((record, index) => {
+    const row = index + 2;
+    const normalized = Object.fromEntries(
+      Object.entries(record).map(([key, value]) => [
+        key.toLowerCase().trim(),
+        value === '' ? undefined : value,
+      ]),
+    );
+    const parsed = subjectImportRow.safeParse(normalized);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        errors.push({ row, message: `${issue.path.join('.') || 'row'}: ${issue.message}` });
+      }
+      return;
+    }
+
+    const code = parsed.data.code.toUpperCase();
+    if (seen.has(code)) {
+      errors.push({ row, message: `Duplicate code ${code} in the CSV` });
+      return;
+    }
+    seen.add(code);
+    valid.push({ row, ...parsed.data, code });
+  });
+
+  if (valid.length > 0) {
+    const existing = await tx.select({ code: subjects.code }).from(subjects);
+    const taken = new Set(existing.map((entry) => entry.code.toUpperCase()));
+    for (const entry of valid) {
+      if (taken.has(entry.code)) {
+        errors.push({ row: entry.row, message: `Subject code ${entry.code} already exists` });
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    return c.json({ imported: 0, errors }, 422);
+  }
+
+  const imported = await tx
+    .insert(subjects)
+    .values(
+      valid.map((entry) => ({
+        schoolId,
+        name: entry.name,
+        code: entry.code,
+        category: entry.category,
+      })),
+    )
+    .returning({ id: subjects.id, name: subjects.name, code: subjects.code });
+
+  return c.json({ imported: imported.length, subjects: imported }, 201);
 });
 
 academicsRoutes.get('/subjects', async (c) => {

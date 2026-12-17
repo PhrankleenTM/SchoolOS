@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: CBT exams assigned by whole class level, natural class ordering
+- Last completed step: Subject CSV import
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -153,10 +153,11 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
 - `POST /api/setup`: creates the school, session and terms, classes, subjects, grading
   scale, assessment types and admin account in one transaction (single mode only).
 - `/api/academics/*`: sessions, terms, class levels, classes and subjects. Reads for any
-  staff session, writes for `school_admin`, all tenant-scoped through RLS. Also
-  `GET /promotion/preview` (active students with a suggested promote, repeat or graduate
-  outcome and target class) and `POST /promotion` (apply in one transaction, optionally
-  set the next current term and create its invoices).
+  staff session, writes for `school_admin`, all tenant-scoped through RLS. Subjects can
+  be imported from CSV (`/subjects/import`, template at `/subjects/import/template`).
+  Also `GET /promotion/preview` (active students with a suggested promote, repeat or
+  graduate outcome and target class) and `POST /promotion` (apply in one transaction,
+  optionally set the next current term and create its invoices).
 - `/api/students/*`: list with search, class and status filters plus pagination; enroll
   (one transaction: user, student, account, guardian links and this term's invoice from
   the class fee structure) with auto reg number and temp password; update, soft delete;
@@ -324,6 +325,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Subject CSV import
+- What changed: Added `GET /api/academics/subjects/import/template` and
+  `POST /api/academics/subjects/import`. Rows are validated (name, code, optional
+  category), codes are uppercased, and duplicates within the CSV or existing codes are
+  rejected all-or-nothing. The single-add form is kept. The Subjects tab now has a styled
+  file input, paste area, template link, row errors and a success message.
+- Verified live: imported Further Mathematics (FMT) and Yoruba Language (YOR), both
+  appeared in the subject list, re-importing FMT returned 422, and the test subjects were
+  deleted. Typecheck, lint, build and 4 e2e flows pass.
+- Files touched: server/src/routes/academics.ts,
+  src/features/academics/academics-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT exams by class level and natural class order
 - What changed: Creating a CBT exam now selects class levels (JSS1) instead of arms. The
   API expands each level to every arm, so all students in the class write the same exam,

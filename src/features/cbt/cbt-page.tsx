@@ -489,6 +489,13 @@ type ExamRow = {
 
 type Term = { id: string; name: string; isCurrent: boolean };
 type ClassOption = { id: string; name: string; levelName: string };
+type AssessmentType = { id: string; name: string; maxScore: number; isExam: boolean };
+type ManualQuestion = {
+  type: Question['type'];
+  text: string;
+  marks: number;
+  options: DraftOption[];
+};
 
 function ExamsCard({ bankId }: { bankId: string }) {
   const queryClient = useQueryClient();
@@ -503,6 +510,14 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const [csvText, setCsvText] = useState('');
   const [makeLive, setMakeLive] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [assessmentTypeId, setAssessmentTypeId] = useState('');
+  const [manualQuestions, setManualQuestions] = useState<ManualQuestion[]>([]);
+  const [draftType, setDraftType] = useState<Question['type']>('mcq_single');
+  const [draftText, setDraftText] = useState('');
+  const [draftMarks, setDraftMarks] = useState('1');
+  const [draftOptions, setDraftOptions] = useState(['', '', '', '']);
+  const [draftCorrect, setDraftCorrect] = useState('A');
+  const [draftError, setDraftError] = useState<string | null>(null);
 
   const exams = useQuery({
     queryKey: ['cbt-exams'],
@@ -519,6 +534,10 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const classes = useQuery({
     queryKey: ['classes'],
     queryFn: () => apiFetch<ClassOption[]>('/api/academics/classes'),
+  });
+  const assessmentTypes = useQuery({
+    queryKey: ['assessment-types'],
+    queryFn: () => apiFetch<AssessmentType[]>('/api/assessments/types'),
   });
   const questions = useQuery({
     queryKey: ['cbt-questions', bankId],
@@ -558,6 +577,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
           durationMinutes: Number(duration),
           classIds,
           questionIds,
+          ...(assessmentTypeId ? { assessmentTypeId } : {}),
         }),
       });
 
@@ -570,6 +590,18 @@ function ExamsCard({ bankId }: { bankId: string }) {
         imported = result.imported;
       }
 
+      for (const question of manualQuestions) {
+        await apiFetch(`/api/cbt/exams/${exam.id}/questions`, {
+          method: 'POST',
+          body: JSON.stringify({
+            type: question.type,
+            text: question.text,
+            marks: question.marks,
+            ...(question.options.length > 0 ? { options: question.options } : {}),
+          }),
+        });
+      }
+
       if (makeLive) {
         await apiFetch(`/api/cbt/exams/${exam.id}`, {
           method: 'PATCH',
@@ -577,17 +609,24 @@ function ExamsCard({ bankId }: { bankId: string }) {
         });
       }
 
-      return { examId: exam.id, imported, live: makeLive };
+      return {
+        examId: exam.id,
+        imported,
+        manual: manualQuestions.length,
+        live: makeLive,
+      };
     },
     onSuccess: (result) => {
+      const total = result.imported + result.manual;
       setNotice(
-        `Exam created with ${result.imported} imported question(s)${
+        `Exam created with ${total} question(s)${
           result.live ? ' and is live for the selected students' : ' as a draft'
         }.`,
       );
       setTitle('');
       setQuestionIds([]);
       setCsvText('');
+      setManualQuestions([]);
       queryClient.invalidateQueries({ queryKey: ['cbt-exams'] });
       queryClient.invalidateQueries({ queryKey: ['cbt-banks'] });
       queryClient.invalidateQueries({ queryKey: ['cbt-questions'] });
@@ -599,6 +638,57 @@ function ExamsCard({ bankId }: { bankId: string }) {
       apiFetch(`/api/cbt/exams/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['cbt-exams'] }),
   });
+
+  const addManualQuestion = () => {
+    const options = draftOptions
+      .map((text, index) => {
+        const label = String.fromCharCode(65 + index);
+        return {
+          label,
+          text: text.trim(),
+          isCorrect: draftCorrect
+            .toUpperCase()
+            .split(/[,;|]/)
+            .map((value) => value.trim())
+            .includes(label),
+        };
+      })
+      .filter((option) => option.text !== '');
+
+    if (!draftText.trim()) {
+      setDraftError('Question text is required.');
+      return;
+    }
+    if (draftType !== 'short_answer') {
+      if (options.length < 2) {
+        setDraftError('Add at least 2 options.');
+        return;
+      }
+      if (!options.some((option) => option.isCorrect)) {
+        setDraftError('Mark at least one correct option, for example A.');
+        return;
+      }
+      if (draftType !== 'mcq_multi' && options.filter((option) => option.isCorrect).length > 1) {
+        setDraftError('Only multiple choice multi allows several correct answers.');
+        return;
+      }
+    }
+
+    setManualQuestions((current) => [
+      ...current,
+      {
+        type: draftType,
+        text: draftText.trim(),
+        marks: Number(draftMarks) || 1,
+        options: draftType === 'short_answer' ? [] : options,
+      },
+    ]);
+    setDraftText('');
+    setDraftMarks('1');
+    setDraftOptions(['', '', '', '']);
+    setDraftCorrect('A');
+    setDraftError(null);
+  };
 
   return (
     <Card>
@@ -668,6 +758,19 @@ function ExamsCard({ bankId }: { bankId: string }) {
                 onChange={(event) => setDuration(event.target.value)}
               />
             </div>
+            <select
+              aria-label="Assessment component"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={assessmentTypeId}
+              onChange={(event) => setAssessmentTypeId(event.target.value)}
+            >
+              <option value="">Assessment component (optional)</option>
+              {(assessmentTypes.data ?? []).map((row) => (
+                <option key={row.id} value={row.id}>
+                  {row.name} (max {row.maxScore})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -748,6 +851,104 @@ function ExamsCard({ bankId }: { bankId: string }) {
             />
           </div>
 
+          <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+            <p className="text-sm font-medium">Or enter questions one at a time</p>
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Manual question type"
+                className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                value={draftType}
+                onChange={(event) => setDraftType(event.target.value as Question['type'])}
+              >
+                {Object.entries(typeLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <Input
+                aria-label="Manual question marks"
+                type="number"
+                min={1}
+                className="w-24"
+                value={draftMarks}
+                onChange={(event) => setDraftMarks(event.target.value)}
+              />
+            </div>
+            <textarea
+              aria-label="Manual question text"
+              className="min-h-20 w-full rounded-md border border-border bg-card p-3 text-sm"
+              placeholder="Question"
+              value={draftText}
+              onChange={(event) => setDraftText(event.target.value)}
+            />
+            {draftType !== 'short_answer' ? (
+              <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {draftOptions.map((text, index) => (
+                    <Input
+                      key={index}
+                      aria-label={`Option ${String.fromCharCode(65 + index)}`}
+                      placeholder={`Option ${String.fromCharCode(65 + index)}`}
+                      value={text}
+                      onChange={(event) => {
+                        const next = [...draftOptions];
+                        next[index] = event.target.value;
+                        setDraftOptions(next);
+                      }}
+                    />
+                  ))}
+                </div>
+                <Input
+                  aria-label="Correct option letters"
+                  placeholder="Correct, e.g. A or A,C"
+                  value={draftCorrect}
+                  onChange={(event) => setDraftCorrect(event.target.value)}
+                />
+              </>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={addManualQuestion}>
+                Add question
+              </Button>
+              {draftError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {draftError}
+                </p>
+              ) : null}
+            </div>
+            {manualQuestions.length > 0 ? (
+              <ul className="flex flex-col gap-1">
+                {manualQuestions.map((question, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start justify-between gap-2 rounded-md border border-border p-2 text-sm"
+                  >
+                    <span>
+                      {index + 1}. {question.text}
+                      <span className="block text-xs text-muted-foreground">
+                        {typeLabels[question.type]} · {question.marks} mark
+                        {question.marks === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Remove question ${index + 1}`}
+                      onClick={() =>
+                        setManualQuestions((current) =>
+                          current.filter((_, position) => position !== index),
+                        )
+                      }
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -764,7 +965,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
               !title ||
               !subjectId ||
               classIds.length === 0 ||
-              (questionIds.length === 0 && !csvText.trim())
+              (questionIds.length === 0 && !csvText.trim() && manualQuestions.length === 0)
             }
           >
             <Plus className="size-4" aria-hidden="true" />

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: Question library bulk import (with one-by-one entry kept)
+- Last completed step: CBT exam builder assessment link and one-at-a-time question entry
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -196,6 +196,7 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   `GET /questions/import/template` and `POST /exams/:id/questions/import` bulk-import a
   CSV of questions into an exam (filed under an automatic per-subject bank).
   `POST /banks/:id/questions/import` does the same into a chosen library bank.
+  `POST /exams/:id/questions` adds one question (with options) to an exam.
 - `/api/dashboard/summary`: enrollment, today's attendance rate, fee totals for the
   current term, live exams and recent activity. `/api/dashboard/teacher`: my
   assignments with score-entry progress and today's attendance per class.
@@ -321,6 +322,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT exam builder options and one-at-a-time questions
+- What changed: The exam form can link a test or exam to an assessment component, so a
+  CBT score posts into the results for that component. Questions can now be entered one
+  at a time (type, marks, text, options A-D, correct letters) in addition to CSV import
+  or picking from the library. Added `POST /api/cbt/exams/:id/questions` to create one
+  question in the exam's automatic subject bank and attach it, with shared option
+  validation.
+- Verified live: created an exam linked to an assessment type, added a 2-mark multiple
+  choice question with 2 options, listed it, and an invalid single-option question was
+  rejected with 400. The test exam, question and empty bank were cleaned up. Typecheck,
+  lint, build and the e2e flows pass.
+- Files touched: server/src/routes/cbt.ts, src/features/cbt/cbt-page.tsx,
+  e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-16 Question library bulk import
 - What changed: Moved the CSV question parsing into one shared `parseQuestionCsv`
   helper and added `POST /api/cbt/banks/:id/questions/import`, so a teacher can import

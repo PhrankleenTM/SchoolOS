@@ -47,6 +47,20 @@ const questionInput = z.object({
   options: z.array(optionInput).max(10).optional(),
 });
 
+function questionError(
+  type: string,
+  optionList: { isCorrect?: boolean }[],
+): string | null {
+  if (type === 'short_answer') return null;
+  if (optionList.length < 2) return 'Objective questions need at least 2 options';
+  const correct = optionList.filter((option) => option.isCorrect).length;
+  if (correct === 0) return 'Mark at least one correct option';
+  if (type !== 'mcq_multi' && correct > 1) {
+    return 'Only multiple choice multi allows several correct options';
+  }
+  return null;
+}
+
 cbtRoutes.get('/banks', async (c) => {
   const rows = await c
     .get('db')
@@ -122,19 +136,10 @@ cbtRoutes.post('/questions', author, async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
   const input = parsed.data;
-  const objective = input.type !== 'short_answer';
   const optionList = input.options ?? [];
 
-  if (objective) {
-    if (optionList.length < 2) {
-      return c.json({ error: 'Objective questions need at least 2 options' }, 400);
-    }
-    const correct = optionList.filter((option) => option.isCorrect).length;
-    if (correct === 0) return c.json({ error: 'Mark at least one correct option' }, 400);
-    if (input.type !== 'mcq_multi' && correct > 1) {
-      return c.json({ error: 'Only multiple choice multi allows several correct options' }, 400);
-    }
-  }
+  const error = questionError(input.type, optionList);
+  if (error) return c.json({ error }, 400);
 
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
@@ -151,7 +156,7 @@ cbtRoutes.post('/questions', author, async (c) => {
     })
     .returning();
 
-  if (objective) {
+  if (input.type !== 'short_answer' && optionList.length > 0) {
     await tx.insert(options).values(
       optionList.map((option, index) => ({
         schoolId,
@@ -468,6 +473,98 @@ cbtRoutes.post('/exams/:id/questions/import', author, async (c) => {
   });
 
   return c.json({ imported: valid.length, bankId: bank.id }, 201);
+});
+
+const examQuestionInput = z.object({
+  type: z.enum(['mcq_single', 'mcq_multi', 'true_false', 'short_answer']),
+  text: z.string().min(1).max(2000),
+  marks: z.number().int().positive().max(100).optional(),
+  options: z.array(optionInput).max(10).optional(),
+});
+
+cbtRoutes.post('/exams/:id/questions', author, async (c) => {
+  const parsed = examQuestionInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const input = parsed.data;
+  const optionList = input.options ?? [];
+  const error = questionError(input.type, optionList);
+  if (error) return c.json({ error }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
+
+  const [exam] = await tx
+    .select()
+    .from(exams)
+    .where(eq(exams.id, c.req.param('id')))
+    .limit(1);
+  if (!exam) return c.json({ error: 'Exam not found' }, 404);
+
+  const question = await tx.transaction(async (nested) => {
+    let [bank] = await nested
+      .select()
+      .from(questionBanks)
+      .where(
+        and(
+          eq(questionBanks.subjectId, exam.subjectId),
+          eq(questionBanks.name, 'Imported questions'),
+        ),
+      )
+      .limit(1);
+    if (!bank) {
+      [bank] = await nested
+        .insert(questionBanks)
+        .values({
+          schoolId,
+          subjectId: exam.subjectId,
+          name: 'Imported questions',
+          createdBy: session.user.id,
+        })
+        .returning();
+    }
+
+    const [created] = await nested
+      .insert(questions)
+      .values({
+        schoolId,
+        bankId: bank.id,
+        type: input.type,
+        text: input.text,
+        marks: input.marks ?? 1,
+        createdBy: session.user.id,
+      })
+      .returning();
+
+    if (input.type !== 'short_answer' && optionList.length > 0) {
+      await nested.insert(options).values(
+        optionList.map((option, index) => ({
+          schoolId,
+          questionId: created.id,
+          label: option.label,
+          text: option.text,
+          isCorrect: option.isCorrect ?? false,
+          orderIndex: index,
+        })),
+      );
+    }
+
+    const existing = await nested
+      .select({ id: examQuestions.id })
+      .from(examQuestions)
+      .where(eq(examQuestions.examId, exam.id));
+    await nested.insert(examQuestions).values({
+      schoolId,
+      examId: exam.id,
+      questionId: created.id,
+      orderIndex: existing.length,
+    });
+
+    return created;
+  });
+
+  return c.json(question, 201);
 });
 
 cbtRoutes.post('/banks/:id/questions/import', author, async (c) => {

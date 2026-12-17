@@ -12,14 +12,13 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Operations (library, transport, hostel, inventory)
+- Last completed step: Student support (behaviour, health, counselling, support plans)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
 Following the gap analysis in `docs/competitor-gap-analysis.md`:
-1. Student support (behaviour, health, counselling, special needs).
-2. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+1. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -61,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (62 tables in domain files)
+    src/db/schema/            (66 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -130,7 +129,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-62 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+66 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -228,6 +227,10 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
 - `/api/operations/*`: library books and loans (availability check, return), transport
   routes, stops and student assignments, hostels, rooms and bed allocations (capacity
   check), and inventory items with stock movements.
+- `/api/support/*`: behaviour records, health visits, counselling sessions and support
+  plans for a student (list, create, delete; plans can be closed or reopened). Writes are
+  limited by role (teachers/counsellors for behaviour, nurses for health, counsellors and
+  the dean for counselling and plans).
 - `/api/announcements/*`: staff list and compose, audience feed for students and parents,
   delete. Creating one notifies every user in the school.
 - `/api/notifications/*`: my notifications with unread count, mark one read, mark all read.
@@ -353,6 +356,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - Operations has no student or parent-facing views yet (library, transport and hostel
   are staff-only); cafeteria and room booking are not built.
 - Library fines are recorded on return but there is no automatic overdue calculation.
+- Support records are staff-only; there is no student or parent view of behaviour,
+  health, counselling or support plans.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
 - The setup wizard does not collect fee items yet (fees module comes later).
 - Super admin login has no school context yet; needs a design.
@@ -364,6 +369,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Student support: behaviour, health, counselling, plans
+- What changed: Added behaviour incidents, health visits, counselling sessions and
+  support plans with RLS (migration 0014) and `/api/support` endpoints (list per
+  student, create, delete, and close/reopen plans) guarded by role. The student profile
+  has a Support tab with the four record types, their forms and a plan status toggle,
+  and the statement returns them all.
+- Verified live: created one record of each type, the statement returned all four, a
+  plan was closed, and deleting them left zero. Typecheck, lint, 15 unit tests, build
+  and the e2e flows pass.
+- Files touched: server/src/db/schema/support.ts, server/src/db/schema/index.ts,
+  server/db/migrations/0014_pale_mockingbird.sql, server/src/routes/support.ts,
+  server/src/routes/students.ts, server/src/app.ts,
+  src/features/students/student-profile-page.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Operations: library, transport, hostel, inventory
 - What changed: Added 10 operations tables with RLS (migration 0013) and
   `/api/operations` endpoints: library books and loans (availability check, return),

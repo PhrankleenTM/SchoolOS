@@ -95,3 +95,11 @@ Already strong (competitive with the leaders):
 8. **Platform**: analytics, exports, SSO, feature-flag enforcement.
 
 Each item should be its own vertical slice with schema, API, UI and tests.
+
+## Progress
+
+Implemented since this analysis: role-based permissions, timetable and assignments,
+communication (in-app/SMS/email), admissions and student documents, finance depth
+(discounts, expenses, exports), operations (library, transport, hostel, inventory) and
+student support. Still open: platform analytics and exports, SSO, enforced feature
+flags, public application form, file uploads and parent/student operational views.

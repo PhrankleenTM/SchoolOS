@@ -6,5 +6,6 @@ export * from './attendance.js';
 export * from './academics.js';
 export * from './fees.js';
 export * from './operations.js';
+export * from './support.js';
 export * from './cbt.js';
 export * from './system.js';

@@ -8,13 +8,16 @@ import {
   accounts,
   assessmentTypes,
   attendanceRecords,
+  behaviourIncidents,
   classes,
   classLevels,
+  counsellingSessions,
   discounts,
   examAttempts,
   examClasses,
   exams,
   guardians,
+  healthVisits,
   invoices,
   payments,
   results,
@@ -23,6 +26,7 @@ import {
   students,
   studentDocuments,
   subjects,
+  supportPlans,
   terms,
   users,
 } from '../db/schema/index.js';
@@ -733,6 +737,32 @@ studentsRoutes.get('/:id/statement', async (c) => {
     )
     .orderBy(desc(discounts.createdAt));
 
+  const [behaviourRows, healthRows, counsellingRows, planRows] = await Promise.all([
+    tx
+      .select()
+      .from(behaviourIncidents)
+      .where(eq(behaviourIncidents.studentId, id))
+      .orderBy(desc(behaviourIncidents.occurredAt))
+      .limit(50),
+    tx
+      .select()
+      .from(healthVisits)
+      .where(eq(healthVisits.studentId, id))
+      .orderBy(desc(healthVisits.visitedAt))
+      .limit(50),
+    tx
+      .select()
+      .from(counsellingSessions)
+      .where(eq(counsellingSessions.studentId, id))
+      .orderBy(desc(counsellingSessions.sessionAt))
+      .limit(50),
+    tx
+      .select()
+      .from(supportPlans)
+      .where(eq(supportPlans.studentId, id))
+      .orderBy(desc(supportPlans.createdAt)),
+  ]);
+
   const typeRows = await tx
     .select()
     .from(assessmentTypes)
@@ -770,6 +800,10 @@ studentsRoutes.get('/:id/statement', async (c) => {
     assessmentTypes: typeRows,
     documents: documentRows,
     discounts: discountRows,
+    behaviour: behaviourRows,
+    health: healthRows,
+    counselling: counsellingRows,
+    supportPlans: planRows,
     result: result ?? null,
   });
 });

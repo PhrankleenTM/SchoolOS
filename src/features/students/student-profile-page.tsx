@@ -170,6 +170,60 @@ type EditForm = {
   photoUrl: string;
 };
 
+type BehaviourRow = {
+  id: string;
+  type: string;
+  category: string | null;
+  points: number;
+  description: string;
+  occurredAt: string;
+};
+
+type HealthRow = {
+  id: string;
+  complaint: string;
+  treatment: string | null;
+  temperature: string | null;
+  visitedAt: string;
+};
+
+type CounsellingRow = {
+  id: string;
+  topic: string;
+  notes: string | null;
+  sessionAt: string;
+};
+
+type SupportPlanRow = {
+  id: string;
+  title: string;
+  category: string | null;
+  goals: string | null;
+  accommodations: string | null;
+  status: string;
+  reviewDate: string | null;
+};
+
+function useSupportAction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      path,
+      method,
+      body,
+    }: {
+      path: string;
+      method: 'POST' | 'PATCH' | 'DELETE';
+      body?: Record<string, unknown>;
+    }) =>
+      apiFetch(path, {
+        method,
+        ...(method === 'DELETE' ? {} : { body: JSON.stringify(body ?? {}) }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
+  });
+}
+
 type Statement = {
   profile: Profile;
   guardians: Guardian[];
@@ -203,12 +257,24 @@ type Statement = {
     value: number;
     createdAt: string;
   }[];
+  behaviour: BehaviourRow[];
+  health: HealthRow[];
+  counselling: CounsellingRow[];
+  supportPlans: SupportPlanRow[];
   result: Result | null;
 };
 
 type TermRow = { id: string; name: string; isCurrent: boolean };
 
-const TABS = ['Overview', 'Fees', 'Attendance', 'Tests & Exams', 'Results', 'Documents'] as const;
+const TABS = [
+  'Overview',
+  'Fees',
+  'Attendance',
+  'Tests & Exams',
+  'Results',
+  'Documents',
+  'Support',
+] as const;
 type Tab = (typeof TABS)[number];
 
 const money = (kobo: number) => `₦${(kobo / 100).toLocaleString()}`;
@@ -272,6 +338,31 @@ export function StudentProfilePage() {
     name: '',
     type: 'percent',
     value: '',
+  });
+  const [behaviourForm, setBehaviourForm] = useState({
+    type: 'incident',
+    category: '',
+    points: '0',
+    description: '',
+    occurredAt: new Date().toISOString().slice(0, 10),
+  });
+  const [healthForm, setHealthForm] = useState({
+    complaint: '',
+    treatment: '',
+    temperature: '',
+    visitedAt: new Date().toISOString().slice(0, 10),
+  });
+  const [counsellingForm, setCounsellingForm] = useState({
+    topic: '',
+    notes: '',
+    sessionAt: new Date().toISOString().slice(0, 10),
+  });
+  const [planForm, setPlanForm] = useState({
+    title: '',
+    category: '',
+    goals: '',
+    accommodations: '',
+    reviewDate: '',
   });
 
   const terms = useQuery({
@@ -406,6 +497,8 @@ export function StudentProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
   });
 
+  const support = useSupportAction();
+
   if (statement.isLoading) {
     return <p className="p-6 text-sm text-muted-foreground">Loading student...</p>;
   }
@@ -419,7 +512,7 @@ export function StudentProfilePage() {
   }
 
   const data = statement.data;
-  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, documents, discounts, result } =
+  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, documents, discounts, behaviour, health, counselling, supportPlans, result } =
     data;
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || data.term?.id || '';
@@ -1430,6 +1523,430 @@ export function StudentProfilePage() {
             </form>
           </CardContent>
         </Card>
+      ) : null}
+
+      {tab === 'Support' ? (
+        <div className="flex flex-col gap-4">
+          {support.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {support.error instanceof Error ? support.error.message : 'Could not save'}
+            </p>
+          ) : null}
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Behaviour</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                {behaviour.length === 0 ? (
+                  <p className="text-muted-foreground">No behaviour records.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-border">
+                    {behaviour.map((row) => (
+                      <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                        <div>
+                          <p className="font-medium capitalize">
+                            {row.type}
+                            {row.category ? ` · ${row.category}` : ''}{' '}
+                            <span className="text-xs text-muted-foreground">({row.points} pts)</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.occurredAt} · {row.description}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Delete behaviour record"
+                          onClick={() =>
+                            support.mutate({
+                              path: `/api/support/behaviour/${row.id}`,
+                              method: 'DELETE',
+                            })
+                          }
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form
+                  className="grid gap-2 sm:grid-cols-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    support.mutate({
+                      path: '/api/support/behaviour',
+                      method: 'POST',
+                      body: {
+                        studentId: profile.id,
+                        type: behaviourForm.type,
+                        ...(behaviourForm.category ? { category: behaviourForm.category } : {}),
+                        points: Number(behaviourForm.points) || 0,
+                        description: behaviourForm.description,
+                        occurredAt: behaviourForm.occurredAt,
+                      },
+                    });
+                  }}
+                >
+                  <select
+                    aria-label="Behaviour type"
+                    className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                    value={behaviourForm.type}
+                    onChange={(event) =>
+                      setBehaviourForm({ ...behaviourForm, type: event.target.value })
+                    }
+                  >
+                    <option value="incident">Incident</option>
+                    <option value="merit">Merit</option>
+                    <option value="demerit">Demerit</option>
+                  </select>
+                  <Input
+                    aria-label="Behaviour category"
+                    placeholder="Category"
+                    value={behaviourForm.category}
+                    onChange={(event) =>
+                      setBehaviourForm({ ...behaviourForm, category: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Behaviour points"
+                    type="number"
+                    placeholder="Points"
+                    value={behaviourForm.points}
+                    onChange={(event) =>
+                      setBehaviourForm({ ...behaviourForm, points: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Behaviour date"
+                    type="date"
+                    value={behaviourForm.occurredAt}
+                    onChange={(event) =>
+                      setBehaviourForm({ ...behaviourForm, occurredAt: event.target.value })
+                    }
+                  />
+                  <textarea
+                    aria-label="Behaviour description"
+                    className="min-h-16 rounded-md border border-border bg-card p-3 text-sm sm:col-span-2"
+                    placeholder="What happened?"
+                    value={behaviourForm.description}
+                    onChange={(event) =>
+                      setBehaviourForm({ ...behaviourForm, description: event.target.value })
+                    }
+                    required
+                  />
+                  <Button type="submit" variant="secondary" className="sm:col-span-2">
+                    Add behaviour record
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Health</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                {health.length === 0 ? (
+                  <p className="text-muted-foreground">No clinic visits.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-border">
+                    {health.map((row) => (
+                      <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                        <div>
+                          <p className="font-medium">{row.complaint}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.visitedAt}
+                            {row.treatment ? ` · ${row.treatment}` : ''}
+                            {row.temperature ? ` · ${row.temperature}` : ''}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Delete health visit"
+                          onClick={() =>
+                            support.mutate({
+                              path: `/api/support/health/${row.id}`,
+                              method: 'DELETE',
+                            })
+                          }
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form
+                  className="grid gap-2 sm:grid-cols-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    support.mutate({
+                      path: '/api/support/health',
+                      method: 'POST',
+                      body: {
+                        studentId: profile.id,
+                        complaint: healthForm.complaint,
+                        ...(healthForm.treatment ? { treatment: healthForm.treatment } : {}),
+                        ...(healthForm.temperature ? { temperature: healthForm.temperature } : {}),
+                        visitedAt: healthForm.visitedAt,
+                      },
+                    });
+                  }}
+                >
+                  <Input
+                    aria-label="Health complaint"
+                    placeholder="Complaint"
+                    className="sm:col-span-2"
+                    value={healthForm.complaint}
+                    onChange={(event) =>
+                      setHealthForm({ ...healthForm, complaint: event.target.value })
+                    }
+                    required
+                  />
+                  <Input
+                    aria-label="Health treatment"
+                    placeholder="Treatment"
+                    value={healthForm.treatment}
+                    onChange={(event) =>
+                      setHealthForm({ ...healthForm, treatment: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Health temperature"
+                    placeholder="Temperature"
+                    value={healthForm.temperature}
+                    onChange={(event) =>
+                      setHealthForm({ ...healthForm, temperature: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Health date"
+                    type="date"
+                    value={healthForm.visitedAt}
+                    onChange={(event) =>
+                      setHealthForm({ ...healthForm, visitedAt: event.target.value })
+                    }
+                  />
+                  <Button type="submit" variant="secondary">
+                    Add visit
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Counselling</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                {counselling.length === 0 ? (
+                  <p className="text-muted-foreground">No counselling sessions.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-border">
+                    {counselling.map((row) => (
+                      <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                        <div>
+                          <p className="font-medium">{row.topic}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {row.sessionAt}
+                            {row.notes ? ` · ${row.notes}` : ''}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Delete counselling session"
+                          onClick={() =>
+                            support.mutate({
+                              path: `/api/support/counselling/${row.id}`,
+                              method: 'DELETE',
+                            })
+                          }
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form
+                  className="grid gap-2 sm:grid-cols-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    support.mutate({
+                      path: '/api/support/counselling',
+                      method: 'POST',
+                      body: {
+                        studentId: profile.id,
+                        topic: counsellingForm.topic,
+                        ...(counsellingForm.notes ? { notes: counsellingForm.notes } : {}),
+                        sessionAt: counsellingForm.sessionAt,
+                      },
+                    });
+                  }}
+                >
+                  <Input
+                    aria-label="Counselling topic"
+                    placeholder="Topic"
+                    value={counsellingForm.topic}
+                    onChange={(event) =>
+                      setCounsellingForm({ ...counsellingForm, topic: event.target.value })
+                    }
+                    required
+                  />
+                  <Input
+                    aria-label="Counselling date"
+                    type="date"
+                    value={counsellingForm.sessionAt}
+                    onChange={(event) =>
+                      setCounsellingForm({ ...counsellingForm, sessionAt: event.target.value })
+                    }
+                  />
+                  <textarea
+                    aria-label="Counselling notes"
+                    className="min-h-16 rounded-md border border-border bg-card p-3 text-sm sm:col-span-2"
+                    placeholder="Notes"
+                    value={counsellingForm.notes}
+                    onChange={(event) =>
+                      setCounsellingForm({ ...counsellingForm, notes: event.target.value })
+                    }
+                  />
+                  <Button type="submit" variant="secondary" className="sm:col-span-2">
+                    Add session
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Support plans</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-col gap-3 text-sm">
+                {supportPlans.length === 0 ? (
+                  <p className="text-muted-foreground">No support plans.</p>
+                ) : (
+                  <ul className="flex flex-col divide-y divide-border">
+                    {supportPlans.map((row) => (
+                      <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                        <div>
+                          <p className="font-medium">
+                            {row.title}{' '}
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">
+                              {row.status}
+                            </span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {[row.category, row.goals, row.reviewDate ? `review ${row.reviewDate}` : null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              support.mutate({
+                                path: `/api/support/plans/${row.id}`,
+                                method: 'PATCH',
+                                body: { status: row.status === 'active' ? 'closed' : 'active' },
+                              })
+                            }
+                          >
+                            {row.status === 'active' ? 'Close' : 'Reopen'}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Delete support plan"
+                            onClick={() =>
+                              support.mutate({
+                                path: `/api/support/plans/${row.id}`,
+                                method: 'DELETE',
+                              })
+                            }
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form
+                  className="grid gap-2 sm:grid-cols-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    support.mutate({
+                      path: '/api/support/plans',
+                      method: 'POST',
+                      body: {
+                        studentId: profile.id,
+                        title: planForm.title,
+                        ...(planForm.category ? { category: planForm.category } : {}),
+                        ...(planForm.goals ? { goals: planForm.goals } : {}),
+                        ...(planForm.accommodations
+                          ? { accommodations: planForm.accommodations }
+                          : {}),
+                        ...(planForm.reviewDate ? { reviewDate: planForm.reviewDate } : {}),
+                      },
+                    });
+                  }}
+                >
+                  <Input
+                    aria-label="Plan title"
+                    placeholder="Plan title"
+                    value={planForm.title}
+                    onChange={(event) => setPlanForm({ ...planForm, title: event.target.value })}
+                    required
+                  />
+                  <Input
+                    aria-label="Plan category"
+                    placeholder="Category (e.g. reading support)"
+                    value={planForm.category}
+                    onChange={(event) =>
+                      setPlanForm({ ...planForm, category: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Plan goals"
+                    placeholder="Goals"
+                    value={planForm.goals}
+                    onChange={(event) => setPlanForm({ ...planForm, goals: event.target.value })}
+                  />
+                  <Input
+                    aria-label="Plan review date"
+                    type="date"
+                    value={planForm.reviewDate}
+                    onChange={(event) =>
+                      setPlanForm({ ...planForm, reviewDate: event.target.value })
+                    }
+                  />
+                  <textarea
+                    aria-label="Plan accommodations"
+                    className="min-h-16 rounded-md border border-border bg-card p-3 text-sm sm:col-span-2"
+                    placeholder="Accommodations"
+                    value={planForm.accommodations}
+                    onChange={(event) =>
+                      setPlanForm({ ...planForm, accommodations: event.target.value })
+                    }
+                  />
+                  <Button type="submit" variant="secondary" className="sm:col-span-2">
+                    Add support plan
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       ) : null}
     </div>
   );

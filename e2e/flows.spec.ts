@@ -27,6 +27,9 @@ test('staff can open a student profile and move through its tabs', async ({ page
 
   await page.getByRole('tab', { name: 'Documents' }).click();
   await expect(page.getByRole('heading', { name: 'Documents' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Support' }).click();
+  await expect(page.getByRole('heading', { name: 'Support plans' })).toBeVisible();
 });
 
 test('staff can preview class promotion', async ({ page }) => {  await staffLogin(page);

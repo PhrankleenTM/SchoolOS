@@ -27,6 +27,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { setupRoutes } from './routes/setup.js';
 import { staffRoutes } from './routes/staff.js';
 import { studentsRoutes } from './routes/students.js';
+import { supportRoutes } from './routes/support.js';
 import { usersRoutes } from './routes/users.js';
 import { resolveSchool } from './middleware/school.js';
 
@@ -124,6 +125,7 @@ export function createApp() {
   app.route('/api/results', resultsRoutes);
   app.route('/api/students', studentsRoutes);
   app.route('/api/staff', staffRoutes);
+  app.route('/api/support', supportRoutes);
   app.route('/api/users', usersRoutes);
   app.route('/api/me', meRoutes);
 

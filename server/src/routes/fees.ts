@@ -24,7 +24,7 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { allProviders, getProvider } from '../payments/registry.js';
 import { resolveChild } from '../lib/portal.js';
-import { ensureTermInvoice } from '../lib/billing.js';
+import { ensureTermInvoice, applyDiscounts } from '../lib/billing.js';
 import { requireFeature } from '../lib/features.js';
 import { ADMIN_ROLES, FINANCE_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
@@ -199,6 +199,7 @@ feesRoutes.get('/invoices', async (c) => {
     .select({
       id: invoices.id,
       invoiceNumber: invoices.invoiceNumber,
+      studentId: invoices.studentId,
       studentName: users.name,
       regNumber: users.regNumber,
       totalKobo: invoices.totalKobo,
@@ -882,6 +883,72 @@ feesRoutes.delete('/discounts/:id', money, async (c) => {
     .returning();
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
+});
+
+feesRoutes.post('/discounts/reapply', money, async (c) => {
+  const parsed = z
+    .object({ studentId: z.string().uuid(), termId: z.string().uuid() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const { studentId, termId } = parsed.data;
+
+  const invoiceRows = await tx
+    .select()
+    .from(invoices)
+    .where(and(eq(invoices.studentId, studentId), eq(invoices.termId, termId)));
+  const discountRows = await tx
+    .select()
+    .from(discounts)
+    .where(and(eq(discounts.studentId, studentId), eq(discounts.termId, termId)));
+
+  let updated = 0;
+  let skipped = 0;
+
+  for (const invoice of invoiceRows) {
+    if (invoice.paidKobo > 0 || invoice.status === 'cancelled') {
+      skipped += 1;
+      continue;
+    }
+
+    const items = await tx
+      .select()
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, invoice.id));
+    const feeLines = items.filter((item) => item.amountKobo > 0);
+    const gross = feeLines.reduce((sum, item) => sum + item.amountKobo, 0);
+    const { total, lines } = applyDiscounts(gross, discountRows);
+
+    await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
+    await tx.insert(invoiceItems).values([
+      ...feeLines.map((item) => ({
+        schoolId,
+        invoiceId: invoice.id,
+        description: item.description,
+        amountKobo: item.amountKobo,
+      })),
+      ...lines.map((line) => ({
+        schoolId,
+        invoiceId: invoice.id,
+        description: line.description,
+        amountKobo: line.amountKobo,
+      })),
+    ]);
+
+    await tx
+      .update(invoices)
+      .set({
+        totalKobo: total,
+        balanceKobo: total - invoice.paidKobo,
+        status: total === 0 ? 'paid' : 'unpaid',
+      })
+      .where(eq(invoices.id, invoice.id));
+    updated += 1;
+  }
+
+  return c.json({ updated, skipped });
 });
 
 const expenseInput = z.object({

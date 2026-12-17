@@ -466,8 +466,7 @@ export function StudentProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
   });
 
-  const addDiscount = useMutation({
-    mutationFn: () => {
+  const addDiscount = useMutation({    mutationFn: () => {
       if (!id) throw new Error('Missing student');
       const termId = statement.data?.term?.id;
       if (!termId) throw new Error('Select a term first');
@@ -494,6 +493,19 @@ export function StudentProfilePage() {
   const removeDiscount = useMutation({
     mutationFn: (discountId: string) =>
       apiFetch(`/api/fees/discounts/${discountId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
+  });
+
+  const reapplyDiscounts = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      const termId = statement.data?.term?.id;
+      if (!termId) throw new Error('Select a term first');
+      return apiFetch<{ updated: number; skipped: number }>(
+        '/api/fees/discounts/reapply',
+        { method: 'POST', body: JSON.stringify({ studentId: id, termId }) },
+      );
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
   });
 
@@ -1164,6 +1176,30 @@ export function StudentProfilePage() {
                   Select a term above to add a discount.
                 </p>
               ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  onClick={() => reapplyDiscounts.mutate()}
+                  disabled={!statement.data?.term || reapplyDiscounts.isPending}
+                >
+                  {reapplyDiscounts.isPending
+                    ? 'Reapplying...'
+                    : 'Reapply to unpaid invoices'}
+                </Button>
+                {reapplyDiscounts.data ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {reapplyDiscounts.data.updated} invoice(s) updated,{' '}
+                    {reapplyDiscounts.data.skipped} skipped.
+                  </p>
+                ) : null}
+                {reapplyDiscounts.error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {reapplyDiscounts.error instanceof Error
+                      ? reapplyDiscounts.error.message
+                      : 'Could not reapply'}
+                  </p>
+                ) : null}
+              </div>
               {addDiscount.error ? (
                 <p role="alert" className="text-sm text-destructive">
                   {addDiscount.error instanceof Error

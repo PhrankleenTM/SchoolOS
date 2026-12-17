@@ -72,7 +72,8 @@ attendance edit window (with a future-date guard), CBT score override for admins
 child persistence, class-subject mapping, server-side fee exports and automatic library
 fines.
 
-- **Recalculate discounts on an existing invoice.** Plan: an admin "reapply discounts"  action for unpaid invoices only, recomputing total/balance from items.
+- **Recalculate discounts on an existing invoice.**
+
 - **Operations in the portal.**
 
 - **Support in the portal.** Sensitive; plan: parents see a summary (behaviour points,

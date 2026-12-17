@@ -15,6 +15,25 @@ export type InvoiceResult = {
   created: boolean;
 };
 
+export function applyDiscounts(
+  gross: number,
+  rows: { name: string; type: string; value: number }[],
+): { total: number; lines: { description: string; amountKobo: number }[] } {
+  let remaining = gross;
+  const lines: { description: string; amountKobo: number }[] = [];
+  for (const discount of rows) {
+    const raw =
+      discount.type === 'percent'
+        ? Math.round((gross * discount.value) / 100)
+        : discount.value;
+    const amount = Math.max(0, Math.min(raw, remaining));
+    if (amount === 0) continue;
+    remaining -= amount;
+    lines.push({ description: `Discount: ${discount.name}`, amountKobo: -amount });
+  }
+  return { total: remaining, lines };
+}
+
 /**
  * Makes sure a student has this term's invoice from their class level's fee
  * structure. Returns the existing invoice when one is already there, null when
@@ -74,20 +93,7 @@ export async function ensureTermInvoice(
       and(eq(discounts.studentId, input.studentId), eq(discounts.termId, input.termId)),
     );
 
-  let remaining = gross;
-  const discountLines: { description: string; amountKobo: number }[] = [];
-  for (const discount of discountRows) {
-    const raw =
-      discount.type === 'percent'
-        ? Math.round((gross * discount.value) / 100)
-        : discount.value;
-    const amount = Math.max(0, Math.min(raw, remaining));
-    if (amount === 0) continue;
-    remaining -= amount;
-    discountLines.push({ description: `Discount: ${discount.name}`, amountKobo: -amount });
-  }
-  const total = remaining;
-
+  const { total, lines: discountLines } = applyDiscounts(gross, discountRows);
   const [existingRow] = await tx
     .select({ value: count() })
     .from(invoices)

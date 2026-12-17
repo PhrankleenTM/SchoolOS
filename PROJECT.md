@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: CBT result release controls
+- Last completed step: Discount recalculation on existing invoices
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -341,8 +341,8 @@ Health check: `GET http://localhost:3001/api/health`.
   separate pages rather than the shared statement view.
 - Assignment submissions are text only; file uploads need the storage provider.
 - CBT scores are hidden from students until a staff member releases the exam results.
-- Discounts apply when an invoice is created; an existing invoice is not recalculated
-  after a discount is added or removed.- The result approval flow is simplified (compute, then publish); there is no separate
+- Discounts can be reapplied to unpaid invoices from the student profile; paid or
+  cancelled invoices are skipped.- The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
 - Attendance can't be marked for a future date and respects the school's edit window,
   but there is no per-role exemption from the window.
@@ -371,6 +371,20 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Discount recalculation on existing invoices
+- What changed: Extracted the discount math into `applyDiscounts` and added
+  `POST /api/fees/discounts/reapply` (student and term), which rebuilds the fee and
+  discount lines and updates the total and balance of unpaid invoices, skipping paid or
+  cancelled ones. The student profile's Discounts card has a "Reapply to unpaid invoices"
+  action, and the invoice list now returns the student id.
+- Verified live: an invoice at ₦200,000 became ₦180,000 with a discount line after
+  reapply, stayed ₦180,000 on a second run (no duplicate line), and went back to ₦200,000
+  after the discount was deleted and reapplied. Generated test invoices were removed.
+  Typecheck, lint, build and 17 e2e tests pass.
+- Files touched: server/src/lib/billing.ts, server/src/routes/fees.ts,
+  src/features/students/student-profile-page.tsx, docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT result release controls
 - What changed: Exams have a `resultsReleased` flag (migration 0015). Until it is set, a
   student's submit response and attempt view hide the score, max score and correct count.

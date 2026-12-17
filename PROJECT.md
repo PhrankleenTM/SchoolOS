@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: CBT duration placeholder and removal of the duplicate kind selector
+- Last completed step: CBT duration entered as hours and minutes
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -325,6 +325,15 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT duration as hours and minutes
+- What changed: Replaced the single duration number with labelled Hours and Minutes
+  inputs (default 0 hours 30 minutes). The total is validated to 5 minutes to 4 hours
+  before creating, and the API still receives the total in minutes.
+- Verified: typecheck, lint, build and the CBT e2e flow pass; the flow checks the
+  hours/minutes inputs and the 30-minute default.
+- Files touched: src/features/cbt/cbt-page.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT duration placeholder and kind selector
 - What changed: The duration input now shows a "Duration (minutes)" placeholder, and the
   small test/exam dropdown beside it was removed. The exam kind is derived from the

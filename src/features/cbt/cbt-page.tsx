@@ -502,7 +502,8 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const [title, setTitle] = useState('');
   const [subjectId, setSubjectId] = useState('');
   const [termId, setTermId] = useState('');
-  const [duration, setDuration] = useState('30');
+  const [durationHours, setDurationHours] = useState('0');
+  const [durationMinutes, setDurationMinutes] = useState('30');
   const [classLevelIds, setClassLevelIds] = useState<string[]>([]);
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [openExamId, setOpenExamId] = useState<string | null>(null);
@@ -560,6 +561,10 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
 
+  const durationTotal =
+    Number(durationHours || 0) * 60 + Number(durationMinutes || 0);
+  const durationInvalid = durationTotal < 5 || durationTotal > 240;
+
   const toggle = (values: string[], value: string, set: (next: string[]) => void) => {
     set(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
   };
@@ -575,7 +580,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
           kind: assessmentTypes.data?.find((row) => row.id === assessmentTypeId)?.isExam
             ? 'exam'
             : 'test',
-          durationMinutes: Number(duration),
+          durationMinutes: durationTotal,
           classLevelIds,
           questionIds,
           ...(assessmentTypeId ? { assessmentTypeId } : {}),
@@ -739,16 +744,38 @@ function ExamsCard({ bankId }: { bankId: string }) {
                 </option>
               ))}
             </select>
-            <Input
-              aria-label="Duration in minutes"
-              type="number"
-              min={5}
-              max={240}
-              placeholder="Duration (minutes)"
-              className="w-full sm:w-48"
-              value={duration}
-              onChange={(event) => setDuration(event.target.value)}
-            />
+            <div className="flex items-end gap-2">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground" htmlFor="duration-hours">
+                  Hours
+                </label>
+                <Input
+                  id="duration-hours"
+                  aria-label="Duration hours"
+                  type="number"
+                  min={0}
+                  max={4}
+                  className="w-20"
+                  value={durationHours}
+                  onChange={(event) => setDurationHours(event.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground" htmlFor="duration-minutes">
+                  Minutes
+                </label>
+                <Input
+                  id="duration-minutes"
+                  aria-label="Duration minutes"
+                  type="number"
+                  min={0}
+                  max={59}
+                  className="w-20"
+                  value={durationMinutes}
+                  onChange={(event) => setDurationMinutes(event.target.value)}
+                />
+              </div>
+            </div>
             <select
               aria-label="Assessment component"
               className="h-11 rounded-md border border-border bg-card px-3 text-sm"
@@ -762,6 +789,11 @@ function ExamsCard({ bankId }: { bankId: string }) {
                 </option>
               ))}
             </select>
+            {durationInvalid ? (
+              <p className="text-xs text-destructive sm:col-span-2">
+                Duration must be between 5 minutes and 4 hours.
+              </p>
+            ) : null}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -958,6 +990,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
               !title ||
               !subjectId ||
               classLevelIds.length === 0 ||
+              durationInvalid ||
               (questionIds.length === 0 && !csvText.trim() && manualQuestions.length === 0)
             }
           >

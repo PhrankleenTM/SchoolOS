@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: SSO plumbing (Google and Microsoft, credential-gated)
+- Last completed step: Class-subject mapping management
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -158,7 +158,8 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   scale, assessment types and admin account in one transaction (single mode only).
 - `/api/academics/*`: sessions, terms, class levels, classes and subjects. Reads for any
   staff session, writes for `school_admin`, all tenant-scoped through RLS. Subjects can
-  be imported from CSV (`/subjects/import`, template at `/subjects/import/template`).
+  be imported from CSV (`/subjects/import`, template at `/subjects/import/template`), and
+  a class's subjects are read and replaced with `/class-subjects`.
   Also `GET /promotion/preview` (active students with a suggested promote, repeat or
   graduate outcome and target class) and `POST /promotion` (apply in one transaction,
   optionally set the next current term and create its invoices). Timetable:
@@ -355,7 +356,6 @@ Health check: `GET http://localhost:3001/api/health`.
 - Attendance has no edit-window enforcement.
 - Student photo upload is not built yet.
 - Printed slips show the registration number only; passwords are shown once at creation.
-- Class-subject mapping is only done in the setup wizard; no management UI yet.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
 - New staff roles gate the menu and the API, but only teacher and
@@ -380,6 +380,17 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Class-subject mapping management
+- What changed: Added `GET /api/academics/class-subjects?classId=` and
+  `PUT /api/academics/class-subjects` (replace a class's subject list in one
+  transaction), plus a Subjects panel on each class in the Academics Classes tab with
+  checkboxes and a save action.
+- Verified live: replaced a class's 6 mapped subjects with 2 and read them back, then
+  restored the original 6. Typecheck, lint, build, 15 unit tests and the e2e flows pass.
+- Files touched: server/src/routes/academics.ts,
+  src/features/academics/academics-page.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 SSO plumbing
 - What changed: Added optional Google and Microsoft social providers to Better Auth with
   account linking by trusted email, credential-gated env vars, SSO flags in

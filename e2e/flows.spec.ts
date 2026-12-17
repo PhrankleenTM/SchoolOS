@@ -32,8 +32,14 @@ test('staff can open a student profile and move through its tabs', async ({ page
   await expect(page.getByRole('heading', { name: 'Support plans' })).toBeVisible();
 });
 
-test('staff can preview class promotion', async ({ page }) => {  await staffLogin(page);
+test('staff can preview class promotion', async ({ page }) => {
+  await staffLogin(page);
   await page.getByRole('link', { name: 'Academics' }).click();
+
+  await page.getByRole('tab', { name: 'Classes' }).click();
+  await page.getByRole('button', { name: 'Subjects' }).first().click();
+  await expect(page.getByRole('button', { name: 'Save subjects' })).toBeVisible();
+
   await page.getByRole('tab', { name: 'Promotion' }).click();
 
   await expect(page.getByRole('heading', { name: 'End-of-term rollover' })).toBeVisible();

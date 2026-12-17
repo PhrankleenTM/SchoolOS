@@ -632,6 +632,8 @@ function ClassesTab() {
   const [levelName, setLevelName] = useState('');
   const [levelId, setLevelId] = useState('');
   const [arm, setArm] = useState('');
+  const [mappedClassId, setMappedClassId] = useState('');
+  const [subjectOverrides, setSubjectOverrides] = useState<Record<string, boolean>>({});
 
   const levels = useQuery({
     queryKey: ['class-levels'],
@@ -641,6 +643,42 @@ function ClassesTab() {
     queryKey: ['classes'],
     queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
   });
+  const subjectRows = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const classSubjects = useQuery({
+    queryKey: ['class-subjects', mappedClassId],
+    queryFn: () =>
+      apiFetch<{ id: string; subjectId: string; subjectName: string }[]>(
+        `/api/academics/class-subjects?classId=${mappedClassId}`,
+      ),
+    enabled: Boolean(mappedClassId),
+  });
+
+  const mappedSubjectIds = new Set(
+    (classSubjects.data ?? []).map((row) => row.subjectId),
+  );
+  const isMapped = (subjectId: string) =>
+    subjectOverrides[subjectId] ?? mappedSubjectIds.has(subjectId);
+
+  const saveClassSubjects = useMutation({
+    mutationFn: () => {
+      const subjectIds = (subjectRows.data ?? [])
+        .filter((subject) => isMapped(subject.id))
+        .map((subject) => subject.id);
+      return apiFetch('/api/academics/class-subjects', {
+        method: 'PUT',
+        body: JSON.stringify({ classId: mappedClassId, subjectIds }),
+      });
+    },
+    onSuccess: () => {
+      setSubjectOverrides({});
+      queryClient.invalidateQueries({ queryKey: ['class-subjects', mappedClassId] });
+    },
+  });
+
+  const mappedClass = (classRows.data ?? []).find((row) => row.id === mappedClassId);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['class-levels'] });
@@ -791,16 +829,27 @@ function ClassesTab() {
                     </TableCell>
                     <TableCell className="text-right">
                       {canManage ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Delete class ${row.levelName} ${row.name}`}
-                          onClick={() =>
-                            remove.mutate({ path: `/api/academics/classes/${row.id}` })
-                          }
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setMappedClassId(mappedClassId === row.id ? '' : row.id);
+                              setSubjectOverrides({});
+                            }}
+                          >
+                            Subjects
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete class ${row.levelName} ${row.name}`}
+                            onClick={() =>
+                              remove.mutate({ path: `/api/academics/classes/${row.id}` })
+                            }
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
                       ) : null}
                     </TableCell>
                   </TableRow>
@@ -808,6 +857,56 @@ function ClassesTab() {
               )}
             </TableBody>
           </Table>
+
+          {mappedClassId ? (
+            <div className="mt-4 flex flex-col gap-3 rounded-md border border-border p-3">
+              <p className="text-sm font-medium">
+                Subjects for{' '}
+                {mappedClass ? `${mappedClass.levelName} ${mappedClass.name}` : 'class'}
+              </p>
+              <div className="grid gap-1 sm:grid-cols-2">
+                {(subjectRows.data ?? []).map((subject) => (
+                  <label
+                    key={subject.id}
+                    className="flex min-h-9 items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isMapped(subject.id)}
+                      onChange={(event) =>
+                        setSubjectOverrides({
+                          ...subjectOverrides,
+                          [subject.id]: event.target.checked,
+                        })
+                      }
+                    />
+                    {subject.name}
+                  </label>
+                ))}
+                {(subjectRows.data ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Add subjects first.</p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => saveClassSubjects.mutate()}
+                  disabled={saveClassSubjects.isPending}
+                >
+                  {saveClassSubjects.isPending ? 'Saving...' : 'Save subjects'}
+                </Button>
+                <Button variant="ghost" onClick={() => setMappedClassId('')}>
+                  Close
+                </Button>
+                {saveClassSubjects.data ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Subjects saved.
+                  </p>
+                ) : null}
+              </div>
+              <ErrorText error={saveClassSubjects.error} />
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>

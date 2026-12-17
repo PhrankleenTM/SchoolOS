@@ -7,6 +7,7 @@ import {
   auditLogs,
   classes,
   classLevels,
+  classSubjects,
   students,
   subjects,
   terms,
@@ -328,8 +329,48 @@ academicsRoutes.post('/subjects/import', admin, async (c) => {
   return c.json({ imported: imported.length, subjects: imported }, 201);
 });
 
-academicsRoutes.get('/subjects', async (c) => {
-  const rows = await c.get('db').select().from(subjects).orderBy(asc(subjects.name));
+academicsRoutes.get('/class-subjects', async (c) => {
+  const classId = c.req.query('classId');
+  const rows = await c
+    .get('db')
+    .select({
+      id: classSubjects.id,
+      classId: classSubjects.classId,
+      subjectId: classSubjects.subjectId,
+      subjectName: subjects.name,
+      subjectCode: subjects.code,
+    })
+    .from(classSubjects)
+    .innerJoin(subjects, eq(classSubjects.subjectId, subjects.id))
+    .where(classId ? eq(classSubjects.classId, classId) : undefined)
+    .orderBy(asc(subjects.name));
+  return c.json(rows);
+});
+
+academicsRoutes.put('/class-subjects', admin, async (c) => {
+  const parsed = z
+    .object({ classId: z.string().uuid(), subjectIds: z.array(z.string().uuid()).max(100) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const { classId, subjectIds } = parsed.data;
+  const unique = [...new Set(subjectIds)];
+
+  await tx.transaction(async (nested) => {
+    await nested.delete(classSubjects).where(eq(classSubjects.classId, classId));
+    if (unique.length > 0) {
+      await nested
+        .insert(classSubjects)
+        .values(unique.map((subjectId) => ({ schoolId, classId, subjectId })));
+    }
+  });
+
+  return c.json({ saved: unique.length });
+});
+
+academicsRoutes.get('/subjects', async (c) => {  const rows = await c.get('db').select().from(subjects).orderBy(asc(subjects.name));
   return c.json(rows);
 });
 

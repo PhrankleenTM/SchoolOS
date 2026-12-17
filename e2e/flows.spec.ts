@@ -42,6 +42,8 @@ test('staff can open the CBT exam builder and the CSV import', async ({ page }) 
   await expect(page.getByText('Import questions (CSV)')).toBeVisible();
   await expect(page.getByText('Or enter questions one at a time')).toBeVisible();
   await expect(page.getByLabel('Assessment component')).toBeVisible();
+  await expect(page.getByPlaceholder('Duration (minutes)')).toBeVisible();
+  await expect(page.getByLabel('Exam kind')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Download template' })).toBeVisible();
   await expect(page.getByLabel('Question CSV file')).toBeVisible();
 });

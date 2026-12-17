@@ -503,7 +503,6 @@ function ExamsCard({ bankId }: { bankId: string }) {
   const [subjectId, setSubjectId] = useState('');
   const [termId, setTermId] = useState('');
   const [duration, setDuration] = useState('30');
-  const [kind, setKind] = useState<'test' | 'exam'>('test');
   const [classLevelIds, setClassLevelIds] = useState<string[]>([]);
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   const [openExamId, setOpenExamId] = useState<string | null>(null);
@@ -573,7 +572,9 @@ function ExamsCard({ bankId }: { bankId: string }) {
           title,
           subjectId,
           termId: effectiveTermId,
-          kind,
+          kind: assessmentTypes.data?.find((row) => row.id === assessmentTypeId)?.isExam
+            ? 'exam'
+            : 'test',
           durationMinutes: Number(duration),
           classLevelIds,
           questionIds,
@@ -738,26 +739,16 @@ function ExamsCard({ bankId }: { bankId: string }) {
                 </option>
               ))}
             </select>
-            <div className="flex gap-2">
-              <select
-                aria-label="Exam kind"
-                className="h-11 flex-1 rounded-md border border-border bg-card px-3 text-sm"
-                value={kind}
-                onChange={(event) => setKind(event.target.value as 'test' | 'exam')}
-              >
-                <option value="test">Test</option>
-                <option value="exam">Exam</option>
-              </select>
-              <Input
-                aria-label="Duration in minutes"
-                type="number"
-                min={5}
-                max={240}
-                className="w-28"
-                value={duration}
-                onChange={(event) => setDuration(event.target.value)}
-              />
-            </div>
+            <Input
+              aria-label="Duration in minutes"
+              type="number"
+              min={5}
+              max={240}
+              placeholder="Duration (minutes)"
+              className="w-full sm:w-48"
+              value={duration}
+              onChange={(event) => setDuration(event.target.value)}
+            />
             <select
               aria-label="Assessment component"
               className="h-11 rounded-md border border-border bg-card px-3 text-sm"
@@ -767,7 +758,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
               <option value="">Assessment component (optional)</option>
               {(assessmentTypes.data ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.name} (max {row.maxScore})
+                  {row.name} {row.isExam ? '(exam)' : '(CA)'} · max {row.maxScore}
                 </option>
               ))}
             </select>

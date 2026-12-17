@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-16
-- Last completed step: Subject CSV import
+- Last completed step: CBT duration placeholder and removal of the duplicate kind selector
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -325,6 +325,16 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 CBT duration placeholder and kind selector
+- What changed: The duration input now shows a "Duration (minutes)" placeholder, and the
+  small test/exam dropdown beside it was removed. The exam kind is derived from the
+  selected assessment component (`isExam`), so the CA/exam choice happens in one place.
+  The component options now say `(CA)` or `(exam)` and show the max score.
+- Verified: typecheck, lint, build and the CBT e2e flow pass; the flow asserts the
+  placeholder is visible and the old selector is gone.
+- Files touched: src/features/cbt/cbt-page.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Subject CSV import
 - What changed: Added `GET /api/academics/subjects/import/template` and
   `POST /api/academics/subjects/import`. Rows are validated (name, code, optional

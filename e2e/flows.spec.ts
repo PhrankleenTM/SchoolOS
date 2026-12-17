@@ -101,6 +101,23 @@ test('staff can open the timetable and assignments', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Compose' })).toBeVisible();
 });
 
+test('staff can open operations', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Operations' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Operations' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Books' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Transport' }).click();
+  await expect(page.getByRole('heading', { name: 'Routes' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Hostel' }).click();
+  await expect(page.getByRole('heading', { name: 'Hostels' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Inventory' }).click();
+  await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+});
+
 test('student portal shows attendance, results and fees', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');

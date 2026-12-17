@@ -87,6 +87,11 @@ const CommunicationsPage = lazy(() =>
     default: m.CommunicationsPage,
   })),
 );
+const OperationsPage = lazy(() =>
+  import('../features/operations/operations-page').then((m) => ({
+    default: m.OperationsPage,
+  })),
+);
 const PlatformPage = lazy(() =>
   import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })),
 );
@@ -163,6 +168,7 @@ export function AppRouter() {
             <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="communications" element={<CommunicationsPage />} />
+            <Route path="operations" element={<OperationsPage />} />
             <Route path="students" element={<StudentsPage />} />
             <Route path="students/slips" element={<StudentSlipsPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />

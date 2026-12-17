@@ -20,6 +20,7 @@ import { dashboardRoutes } from './routes/dashboard.js';
 import { feesRoutes } from './routes/fees.js';
 import { meRoutes } from './routes/me.js';
 import { notificationsRoutes } from './routes/notifications.js';
+import { operationsRoutes } from './routes/operations.js';
 import { platformRoutes } from './routes/platform.js';
 import { resultsRoutes } from './routes/results.js';
 import { settingsRoutes } from './routes/settings.js';
@@ -117,6 +118,7 @@ export function createApp() {
   app.route('/api/announcements', announcementsRoutes);
   app.route('/api/applications', applicationsRoutes);
   app.route('/api/notifications', notificationsRoutes);
+  app.route('/api/operations', operationsRoutes);
   app.route('/api/platform', platformRoutes);
   app.route('/api/settings', settingsRoutes);
   app.route('/api/results', resultsRoutes);

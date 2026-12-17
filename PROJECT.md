@@ -12,15 +12,14 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Finance depth (discounts, expenses, CSV exports)
+- Last completed step: Operations (library, transport, hostel, inventory)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
 Following the gap analysis in `docs/competitor-gap-analysis.md`:
-1. Operations (library, transport, hostel, inventory).
-2. Student support (behaviour, health, counselling, special needs).
-3. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+1. Student support (behaviour, health, counselling, special needs).
+2. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -62,7 +61,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (52 tables in domain files)
+    src/db/schema/            (62 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -82,6 +81,7 @@ SMS/
     features/assignments/     (assignment authoring, submissions, grading)
     features/admissions/      (applicant funnel, status, enrollment)
     features/communications/  (compose, templates, message log)
+    features/operations/       (library, transport, hostel, inventory)
     features/staff/           (staff CRUD, search, filters, pagination, profile)
     features/attendance/      (class register, status marking, export)
     features/assessments/     (score entry grid, lock)
@@ -130,7 +130,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-52 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+62 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -225,6 +225,9 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   (in-app, SMS or email to a class, a role or everyone, with per-recipient logging) and
   the message log. SMS uses Termii and email uses SendGrid when their keys are set;
   otherwise messages are logged as queued.
+- `/api/operations/*`: library books and loans (availability check, return), transport
+  routes, stops and student assignments, hostels, rooms and bed allocations (capacity
+  check), and inventory items with stock movements.
 - `/api/announcements/*`: staff list and compose, audience feed for students and parents,
   delete. Creating one notifies every user in the school.
 - `/api/notifications/*`: my notifications with unread count, mark one read, mark all read.
@@ -347,6 +350,9 @@ Health check: `GET http://localhost:3001/api/health`.
 - The demo seed has no principal or bursar account, only an admin and teachers.
 - Student documents store a URL; uploading files needs the storage provider.
 - Applications are entered by staff; there is no public online application form yet.
+- Operations has no student or parent-facing views yet (library, transport and hostel
+  are staff-only); cafeteria and room booking are not built.
+- Library fines are recorded on return but there is no automatic overdue calculation.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
 - The setup wizard does not collect fee items yet (fees module comes later).
 - Super admin login has no school context yet; needs a design.
@@ -358,6 +364,23 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Operations: library, transport, hostel, inventory
+- What changed: Added 10 operations tables with RLS (migration 0013) and
+  `/api/operations` endpoints: library books and loans (availability check, return),
+  transport routes, stops and student assignments, hostels, rooms and bed allocations
+  (capacity check), and inventory items with stock movements. Added a tabbed Operations
+  page and a menu entry.
+- Verified live: a book was lent once and a second loan was rejected (400), then it was
+  returned; a route with a stop and a student assignment listed correctly; a full hostel
+  room rejected a second allocation (400); inventory went 10 to 7 to 5 and an overdraw
+  was rejected (400). Test records were removed. 15 unit tests, build and 9 e2e flows
+  pass.
+- Files touched: server/src/db/schema/operations.ts,
+  server/src/db/schema/index.ts, server/db/migrations/0013_thick_crystal.sql,
+  server/src/routes/operations.ts, server/src/app.ts, src/features/operations/*,
+  src/app/router.tsx, src/app/layouts/staff-shell.tsx, e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Finance depth: discounts, expenses, exports
 - What changed: Added discount CRUD and expense CRUD to the fees API, applied term
   discounts (percent or fixed, capped at the gross) when invoices are created through the

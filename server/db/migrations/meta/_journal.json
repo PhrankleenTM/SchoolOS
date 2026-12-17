@@ -92,6 +92,13 @@
       "when": 1797471059861,
       "tag": "0012_large_paibok",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797471676083,
+      "tag": "0013_thick_crystal",
+      "breakpoints": true
     }
   ]
 }

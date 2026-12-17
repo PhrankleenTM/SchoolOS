@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
+  Boxes,
   Building2,
   CalendarCheck,
   ClipboardList,
@@ -113,6 +114,17 @@ const menuGroups: NavGroup[] = [
         label: 'Fees',
         icon: Receipt,
         roles: ROLE_GROUPS.finance,
+      },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      {
+        to: '/admin/operations',
+        label: 'Operations',
+        icon: Boxes,
+        roles: [...ROLE_GROUPS.admin, 'librarian'],
       },
     ],
   },

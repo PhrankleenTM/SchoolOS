@@ -5,5 +5,6 @@ export * from './people.js';
 export * from './attendance.js';
 export * from './academics.js';
 export * from './fees.js';
+export * from './operations.js';
 export * from './cbt.js';
 export * from './system.js';

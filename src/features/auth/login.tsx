@@ -18,6 +18,26 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const [ssoPending, setSsoPending] = useState<string | null>(null);
+
+  const startSso = async (provider: 'google' | 'microsoft') => {
+    setSsoError(null);
+    setSsoPending(provider);
+    try {
+      const data = await apiFetch<{ url: string }>('/api/auth/sign-in/social', {
+        method: 'POST',
+        body: JSON.stringify({
+          provider,
+          callbackURL: `${window.location.origin}/`,
+        }),
+      });
+      window.location.href = data.url;
+    } catch (cause) {
+      setSsoError(cause instanceof ApiError ? cause.message : 'Could not start sign in');
+      setSsoPending(null);
+    }
+  };
 
   const login = useMutation({
     mutationFn: () =>
@@ -95,6 +115,39 @@ export function LoginPage() {
             {login.isPending ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
+
+        {config?.sso?.google || config?.sso?.microsoft ? (
+          <div className="mt-6 flex flex-col gap-2 border-t border-border pt-6">
+            <p className="text-center text-sm text-muted-foreground">Or continue with</p>
+            {config.sso?.google ? (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => startSso('google')}
+                disabled={Boolean(ssoPending)}
+              >
+                {ssoPending === 'google' ? 'Opening Google...' : 'Continue with Google'}
+              </Button>
+            ) : null}
+            {config.sso?.microsoft ? (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => startSso('microsoft')}
+                disabled={Boolean(ssoPending)}
+              >
+                {ssoPending === 'microsoft'
+                  ? 'Opening Microsoft...'
+                  : 'Continue with Microsoft'}
+              </Button>
+            ) : null}
+            {ssoError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {ssoError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </main>
   );

@@ -20,6 +20,7 @@ export type PublicConfig = {
   appName: string;
   school: { id: string; name: string; slug: string; logoUrl: string | null } | null;
   features?: Record<string, boolean>;
+  sso?: { google: boolean; microsoft: boolean };
 };
 
 export const STAFF_ROLES = [

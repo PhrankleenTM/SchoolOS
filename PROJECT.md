@@ -12,13 +12,13 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Platform (analytics, result exports, enforced feature flags)
+- Last completed step: SSO plumbing (Google and Microsoft, credential-gated)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
-The roadmap from the gap analysis is complete except SSO, which needs provider
-credentials and a client callback flow. Remaining ideas are recorded under Known Issues.
+The roadmap from the gap analysis is complete. SSO is wired but needs provider
+credentials to activate and be tested. Remaining ideas are under Known Issues.
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -267,6 +267,9 @@ Names only, values live in `.env` (gitignored):
 - `PAYSTACK_SECRET_KEY`: server-side Paystack key (optional until online payments are on)
 - `TERMII_API_KEY`, `TERMII_SENDER_ID`: SMS delivery (optional; messages are queued without them)
 - `SENDGRID_API_KEY`, `MAIL_FROM`: email delivery (optional; messages are queued without them)
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`: Google SSO (optional)
+- `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID`: Microsoft SSO
+  (optional; tenant defaults to `common`)
 
 ## 10. How to Run
 ```
@@ -326,7 +329,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - Feature flags are enforced for CBT, assignments, communications and operations; the
   other flags (fees, parent_portal, report_cards, sms_notifications, custom_branding)
   are stored but not enforced.
-- SSO (Google or Microsoft) is not implemented yet.
+- SSO for Google and Microsoft is wired through Better Auth, but it is inactive until
+  the provider credentials are set and has not been tested against a live provider.
 - SMS and email providers are implemented but need `TERMII_API_KEY` /
   `SENDGRID_API_KEY` plus `MAIL_FROM`; without keys messages are logged as queued.
 - Push notifications are not implemented; in-app notifications are the only push-like channel.
@@ -376,6 +380,20 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 SSO plumbing
+- What changed: Added optional Google and Microsoft social providers to Better Auth with
+  account linking by trusted email, credential-gated env vars, SSO flags in
+  `/api/config`, and provider buttons on the login page (only shown when configured).
+  The login page starts the flow through `POST /api/auth/sign-in/social` and follows the
+  returned URL.
+- Verified: with no credentials the config reports both providers false, the buttons are
+  hidden, password login still works, and the login/portal accessibility checks pass.
+  The live provider flow cannot be tested without OAuth credentials.
+- Files touched: server/src/env.ts, server/src/auth.ts, server/src/routes/config.ts,
+  src/lib/session.ts, src/features/auth/login.tsx, .env.example, docs/deployment.md,
+  PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Platform: analytics, exports and enforced feature flags
 - What changed: Added `hasFeature`/`requireFeature` and enforced flags on the CBT,
   assignments, communications and operations routers. `/api/config` now returns the

@@ -63,6 +63,15 @@ Set these environment variables for Production (and Preview if you use it):
 | `APP_URL` | the deployed origin, e.g. `https://your-app.vercel.app` |
 | `WEB_URL` | the same origin (trusted cookies/origins) |
 | `PAYSTACK_SECRET_KEY` | when online payments go live |
+| `TERMII_API_KEY`, `TERMII_SENDER_ID` | optional SMS |
+| `SENDGRID_API_KEY`, `MAIL_FROM` | optional email |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional Google SSO |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_ID` | optional Microsoft SSO (tenant defaults to `common`) |
+
+SSO callback URLs to register with the provider:
+`https://<your-domain>/api/auth/callback/google` and
+`https://<your-domain>/api/auth/callback/microsoft`. The login page shows a provider
+button only when its credentials are set.
 
 Before the first deploy, run migrations from a machine with the direct URL:
 

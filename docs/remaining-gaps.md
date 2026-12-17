@@ -77,8 +77,8 @@ fines.
   loans, transport route, hostel bed, then portal cards.
 - **Support in the portal.** Sensitive; plan: parents see a summary (behaviour points,
   open plan accommodations), not raw counselling notes.
-- **Public application form.** Plan: an unauthenticated form endpoint that creates an
-  application, plus a review queue on the Admissions page.
+- **Public application form.**
+
 - **CBT result release controls.** Plan: per-exam release toggles and a student results
   view that respects them.
 - **Printed slips.** Add the note that passwords are shown only at creation.

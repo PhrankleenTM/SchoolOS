@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { ApiError, apiFetch } from '../../lib/api';
@@ -148,6 +148,13 @@ export function LoginPage() {
             ) : null}
           </div>
         ) : null}
+
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          New student?{' '}
+          <Link to="/apply" className="text-primary underline">
+            Apply for admission
+          </Link>
+        </p>
       </div>
     </main>
   );

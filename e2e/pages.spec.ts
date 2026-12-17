@@ -56,6 +56,15 @@ test('every staff page loads', async ({ page }) => {
   }
 });
 
+test('public application page loads', async ({ page }) => {
+  await page.goto('/apply');
+  await expect(
+    page.getByRole('heading', { level: 1, name: /Apply for admission/ }),
+  ).toBeVisible();
+  await expect(page.getByLabel('First name', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Class applying for')).toBeVisible();
+});
+
 test('every student portal page loads', async ({ page }) => {
   await login(page, 'GRE/2026/0001', 'Student@123', /\/portal/);
 

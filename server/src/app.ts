@@ -23,6 +23,7 @@ import { meRoutes } from './routes/me.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { operationsRoutes } from './routes/operations.js';
 import { platformRoutes } from './routes/platform.js';
+import { publicRoutes } from './routes/public.js';
 import { resultsRoutes } from './routes/results.js';
 import { settingsRoutes } from './routes/settings.js';
 import { setupRoutes } from './routes/setup.js';
@@ -124,6 +125,7 @@ export function createApp() {
   app.route('/api/notifications', notificationsRoutes);
   app.route('/api/operations', operationsRoutes);
   app.route('/api/platform', platformRoutes);
+  app.route('/api/public', publicRoutes);
   app.route('/api/settings', settingsRoutes);
   app.route('/api/results', resultsRoutes);
   app.route('/api/students', studentsRoutes);

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Portal timetable and make-up score entry from the profile
+- Last completed step: Public online application form
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -355,7 +355,8 @@ Health check: `GET http://localhost:3001/api/health`.
   registrar and the support roles share the school dashboard.
 - The demo seed has no principal or bursar account, only an admin and teachers.
 - Student documents store a URL; uploading files needs the storage provider.
-- Applications are entered by staff; there is no public online application form yet.
+- Applications are reviewed by staff; the public form creates them with source
+  `online` but there is no email confirmation to the applicant yet.
 - Operations has no student or parent-facing views yet (library, transport and hostel
   are staff-only); cafeteria and room booking are not built.
 - Support records are staff-only; there is no student or parent view of behaviour,
@@ -370,6 +371,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Public application form
+- What changed: Added unauthenticated public endpoints for the school's class levels and
+  an application submission (auto application number, honeypot spam field), plus an
+  `/apply` page and a link from the login page. Staff see the application in the
+  admissions queue with source `online`.
+- Verified live: application APP-2026-0001 appeared for staff with status new and
+  source online; the honeypot returned a fake success without creating a row; the test
+  row was removed. The public page e2e passes, as do typecheck and the build.
+- Files touched: server/src/routes/public.ts, server/src/app.ts,
+  src/features/admissions/apply-page.tsx, src/app/router.tsx,
+  src/features/auth/login.tsx, e2e/pages.spec.ts, docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Portal timetable and make-up entry
 - What changed: Added `GET /api/timetable/me` (child-aware) and a portal timetable page
   with a quick link on the portal home. Incomplete results on the student profile now

@@ -27,6 +27,9 @@ const AdmissionsPage = lazy(() =>
     default: m.AdmissionsPage,
   })),
 );
+const ApplyPage = lazy(() =>
+  import('../features/admissions/apply-page').then((m) => ({ default: m.ApplyPage })),
+);
 const AnnouncementsPage = lazy(() =>
   import('../features/announcements/announcements-page').then((m) => ({
     default: m.AnnouncementsPage,
@@ -163,6 +166,7 @@ export function AppRouter() {
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/apply" element={<ApplyPage />} />
           <Route path="/setup" element={<SetupWizard />} />
 
           <Route

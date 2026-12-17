@@ -88,6 +88,10 @@ attendanceRoutes.post('/', async (c) => {
   const { classId, date, records } = parsed.data;
   const period = parsed.data.period ?? '';
 
+  if (date > today()) {
+    return c.json({ error: 'Attendance cannot be marked for a future date' }, 400);
+  }
+
   const roster = await tx
     .select({ id: students.id })
     .from(students)

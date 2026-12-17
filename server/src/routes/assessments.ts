@@ -255,7 +255,7 @@ assessmentsRoutes.post('/scores', async (c) => {
     if (current?.locked) {
       errors.push('One or more scores are locked');
     }
-    if (current?.source === 'cbt') {
+    if (current?.source === 'cbt' && !hasRole(role, ADMIN_ROLES)) {
       errors.push('One or more scores came from a CBT exam and cannot be edited by hand');
     }
   }
@@ -268,7 +268,11 @@ assessmentsRoutes.post('/scores', async (c) => {
     if (current) {
       await tx
         .update(scores)
-        .set({ score: String(entry.score), enteredBy: session.user.id })
+        .set({
+          score: String(entry.score),
+          enteredBy: session.user.id,
+          ...(current.source === 'cbt' ? { source: 'manual' } : {}),
+        })
         .where(eq(scores.id, current.id));
     } else {
       await tx.insert(scores).values({

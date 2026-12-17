@@ -338,8 +338,6 @@ Health check: `GET http://localhost:3001/api/health`.
 - The CBT offline cache uses localStorage, so it is bounded by browser storage limits.
 - Short-answer CBT questions are not auto-marked; only objective questions are scored on
   submit.
-- CBT-entered scores are read-only in the assessment grid for every role; there is no
-  admin override yet.
 - The student profile lives in the staff app; the student and parent portal still uses
   separate pages rather than the shared statement view.
 - Assignment submissions are text only; file uploads need the storage provider.
@@ -347,13 +345,13 @@ Health check: `GET http://localhost:3001/api/health`.
 - Incomplete results are flagged, but there is no make-up entry from the profile page;
   missing paper scores are entered on the Assessments page.
 - CBT result release controls are basic.
-- Paystack checkout is coded but not tested with live keys (no key configured yet).
 - Fee CSV exports are generated in the browser; there is no server export endpoint.
 - Discounts apply when an invoice is created; an existing invoice is not recalculated
   after a discount is added or removed.
 - The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
-- Attendance has no edit-window enforcement.
+- Attendance can't be marked for a future date, but there is no configurable edit window
+  for past registers.
 - Student photo upload is not built yet.
 - Printed slips show the registration number only; passwords are shown once at creation.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
@@ -374,12 +372,25 @@ Health check: `GET http://localhost:3001/api/health`.
 - Super admin login has no school context yet; needs a design.
 - Phone number login works only when the phone is stored on the user.
 - Better Auth session rows have a null school_id; auth reads run on the owner connection.
-- The portal child selection is held in memory, so it resets to the first child on reload.
 - Playwright covers the smoke flows, accessibility checks and a few core staff/portal
   flows; exam-room offline and payment flows are not automated.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Sweep: persistence, CBT override, all-route e2e, gap plan
+- What changed: The portal remembers the selected child in localStorage. Admin roles
+  can override CBT-sourced assessment scores (the score becomes manual). Attendance
+  rejects future dates. Added an all-route Playwright sweep (every staff and portal
+  page) and `docs/remaining-gaps.md`, which lists every unfinished item with its
+  blocker and plan. Stale known issues were corrected.
+- Verified: 16 e2e tests pass (all routes, interaction flows, smoke, accessibility),
+  15 unit tests pass, and typecheck, lint and build pass.
+- Files touched: src/app/layouts/portal-shell.tsx,
+  server/src/routes/assessments.ts, server/src/routes/attendance.ts,
+  src/features/assessments/assessments-page.tsx, e2e/pages.spec.ts,
+  docs/remaining-gaps.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Class-subject mapping management
 - What changed: Added `GET /api/academics/class-subjects?classId=` and
   `PUT /api/academics/class-subjects` (replace a class's subject list in one

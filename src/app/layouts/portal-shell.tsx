@@ -19,9 +19,24 @@ const navItems = [
 export function PortalShell() {
   const { data: config } = useConfig();
   const { data: session } = useSession();
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(() => {
+    try {
+      return window.localStorage.getItem('portal-child') ?? '';
+    } catch {
+      return '';
+    }
+  });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const setChild = (id: string) => {
+    setSelectedId(id);
+    try {
+      window.localStorage.setItem('portal-child', id);
+    } catch {
+      // Storage can be blocked; the selection still works for this visit.
+    }
+  };
 
   const childrenQuery = useQuery({
     queryKey: ['portal-children'],
@@ -29,14 +44,17 @@ export function PortalShell() {
     retry: false,
   });
   const children = childrenQuery.data?.children ?? [];
-  const studentId = selectedId || children[0]?.studentId || '';
+  const storedId = children.some((child) => child.studentId === selectedId)
+    ? selectedId
+    : '';
+  const studentId = storedId || children[0]?.studentId || '';
   const activeChild = children.find((child) => child.studentId === studentId);
   const isParent = session?.user.role === 'parent';
 
   const context: PortalContext = {
     studentId,
     children,
-    setStudentId: setSelectedId,
+    setStudentId: setChild,
     activeChild,
   };
 
@@ -78,7 +96,7 @@ export function PortalShell() {
               id="portal-child"
               className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
               value={studentId}
-              onChange={(event) => setSelectedId(event.target.value)}
+              onChange={(event) => setChild(event.target.value)}
             >
               {children.map((child) => (
                 <option key={child.studentId} value={child.studentId}>

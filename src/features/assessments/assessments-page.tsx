@@ -73,12 +73,15 @@ export function AssessmentsPage() {
   const isLocked = grid.data?.locked ?? false;
   const canUnlock =
     session?.user.role === 'school_admin' || session?.user.role === 'exam_officer';
+  const canOverride = ['super_admin', 'school_admin', 'principal', 'vice_principal'].includes(
+    session?.user.role ?? '',
+  );
 
   const save = useMutation({
     mutationFn: () => {
       const entries = (grid.data?.rows ?? []).flatMap((row) =>
         (grid.data?.types ?? [])
-          .filter((type) => row.scores[type.id]?.source !== 'cbt')
+          .filter((type) => canOverride || row.scores[type.id]?.source !== 'cbt')
           .map((type) => ({
             studentId: row.studentId,
             assessmentTypeId: type.id,
@@ -291,9 +294,15 @@ export function AssessmentsPage() {
                                   min={0}
                                   max={type.maxScore}
                                   step="0.5"
-                                  disabled={isLocked || isCbt}
+                                  disabled={isLocked || (isCbt && !canOverride)}
                                   aria-invalid={invalid}
-                                  title={isCbt ? 'Entered by a CBT exam' : undefined}
+                                  title={
+                                    isCbt
+                                      ? canOverride
+                                        ? 'From a CBT exam; editing will mark it manual'
+                                        : 'Entered by a CBT exam'
+                                      : undefined
+                                  }
                                   className={cn('w-24', invalid && 'border-destructive')}
                                   value={value}
                                   onChange={(event) =>

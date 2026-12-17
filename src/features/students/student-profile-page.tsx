@@ -360,7 +360,7 @@ export function StudentProfilePage() {
             className={cn(
               'rounded-md px-3 py-2 text-sm font-medium transition-colors',
               tab === item
-                ? 'bg-primary text-primary-foreground'
+                ? 'bg-primary text-on-primary'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >

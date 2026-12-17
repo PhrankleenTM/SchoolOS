@@ -12,16 +12,15 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-17
-- Last completed step: Admissions funnel, student documents and photo
+- Last completed step: Finance depth (discounts, expenses, CSV exports)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
 Following the gap analysis in `docs/competitor-gap-analysis.md`:
-1. Finance depth (discounts, exports, expenses).
-2. Operations (library, transport, hostel, inventory).
-3. Student support (behaviour, health, counselling, special needs).
-4. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
+1. Operations (library, transport, hostel, inventory).
+2. Student support (behaviour, health, counselling, special needs).
+3. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -63,7 +62,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (51 tables in domain files)
+    src/db/schema/            (52 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +130,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-51 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+52 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -202,7 +201,9 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   initialization, provider settings, and the student's own fees. Reports:
   `GET /reports/summary` (overall, by status, by class), `GET /reports/debtors` (students
   with a balance) and `GET /reports/debtors/:studentId/statement` (printable statement
-  with invoice items, payments and receipts).
+  with invoice items, payments and receipts). Discounts (`/discounts`) are applied when
+  an invoice is created, expenses (`/expenses`) feed the report's expense and net totals,
+  and the Fees page exports the collection and debtor tables as CSV in the browser.
 - `POST /webhooks/payments/:provider`: verifies the provider signature, stores the event
   idempotently, and applies the payment result through one shared function.
 - `/api/cbt/*`: question banks and questions, exams (create, list, status, questions),
@@ -329,8 +330,9 @@ Health check: `GET http://localhost:3001/api/health`.
   missing paper scores are entered on the Assessments page.
 - CBT result release controls are basic.
 - Paystack checkout is coded but not tested with live keys (no key configured yet).
-- Fee reports and debtor statements are read-only; there is no CSV export yet, only
-  browser printing.
+- Fee CSV exports are generated in the browser; there is no server export endpoint.
+- Discounts apply when an invoice is created; an existing invoice is not recalculated
+  after a discount is added or removed.
 - The result approval flow is simplified (compute, then publish); there is no separate
   review state or per-result approval yet.
 - Attendance has no edit-window enforcement.
@@ -356,6 +358,24 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Finance depth: discounts, expenses, exports
+- What changed: Added discount CRUD and expense CRUD to the fees API, applied term
+  discounts (percent or fixed, capped at the gross) when invoices are created through the
+  shared billing helper, and made class invoice generation use that same helper. The
+  report summary now includes expenses (filtered to the term dates) and the net. The
+  student profile Fees tab manages discounts, the Fees page has an Expenses card, and
+  both report tables export to CSV in the browser.
+- Verified live: a 10% discount gave one JSS1 B student an invoice of ₦180,000 with a
+  -₦20,000 discount line while others stayed at ₦200,000; an in-term expense made the
+  report show expenses ₦5,000 and net -₦5,000. Test invoices, discount and expense were
+  cleaned up. 15 unit tests, build and 8 e2e flows pass.
+- Files touched: server/src/db/schema/fees.ts,
+  server/db/migrations/0012_large_paibok.sql, server/src/lib/billing.ts,
+  server/src/routes/fees.ts, server/src/routes/students.ts,
+  src/features/students/student-profile-page.tsx,
+  src/features/fees/fees-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Admissions funnel and student documents
 - What changed: Added `applications` and `student_documents` with RLS (migration 0011).
   Extracted the enrollment transaction into `server/src/lib/enrollment.ts` so both the

@@ -165,8 +165,23 @@ export const receipts = pgTable(
   (t) => [uniqueIndex('receipts_school_number_idx').on(t.schoolId, t.receiptNumber)],
 );
 
-export const discounts = pgTable(
-  'discounts',
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    title: text('title').notNull(),
+    category: text('category'),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    spentAt: date('spent_at').notNull(),
+    notes: text('notes'),
+    recordedBy: uuid('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('expenses_school_date_idx').on(t.schoolId, t.spentAt)],
+);
+
+export const discounts = pgTable(  'discounts',
   {
     id: idColumn(),
     schoolId: schoolIdColumn(),

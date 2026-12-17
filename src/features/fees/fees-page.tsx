@@ -33,6 +33,19 @@ type InvoiceRow = {
 const naira = (kobo: number) =>
   `₦${(kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
 
+function downloadCsv(filename: string, rows: (string | number)[][]) {
+  const csv = rows
+    .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 export function FeesPage() {
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
@@ -346,6 +359,8 @@ export function FeesPage() {
 
       <FeeReports termId={effectiveTermId} classId={classId} />
 
+      <ExpensesCard />
+
       <Card>
         <CardHeader>
           <CardTitle>Fee structure</CardTitle>
@@ -577,8 +592,29 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Collection report</CardTitle>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              downloadCsv('fee-collection.csv', [
+                ['Class', 'Students', 'Invoices', 'Expected', 'Collected', 'Outstanding'],
+                ...(summary.data?.byClass ?? []).map((row) => [
+                  row.levelName && row.className
+                    ? `${row.levelName} ${row.className}`
+                    : 'Unassigned',
+                  row.students,
+                  row.invoices,
+                  row.expected / 100,
+                  row.collected / 100,
+                  row.outstanding / 100,
+                ]),
+              ])
+            }
+            disabled={(summary.data?.byClass ?? []).length === 0}
+          >
+            Export CSV
+          </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap gap-2 text-sm">
@@ -633,10 +669,34 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Debtors</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {debtors.data?.totals.students ?? 0} students ·{' '}
-            {naira(debtors.data?.totals.balance ?? 0)} owed
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-sm text-muted-foreground">
+              {debtors.data?.totals.students ?? 0} students ·{' '}
+              {naira(debtors.data?.totals.balance ?? 0)} owed
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                downloadCsv('fee-debtors.csv', [
+                  ['Student', 'Reg number', 'Class', 'Invoices', 'Expected', 'Paid', 'Balance'],
+                  ...(debtors.data?.rows ?? []).map((row) => [
+                    row.name,
+                    row.regNumber ?? '',
+                    row.levelName && row.className
+                      ? `${row.levelName} ${row.className}`
+                      : 'Unassigned',
+                    row.invoices,
+                    row.expected / 100,
+                    row.paid / 100,
+                    row.balance / 100,
+                  ]),
+                ])
+              }
+              disabled={(debtors.data?.rows ?? []).length === 0}
+            >
+              Export CSV
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
@@ -689,5 +749,159 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+type Expense = {
+  id: string;
+  title: string;
+  category: string | null;
+  amountKobo: number;
+  spentAt: string;
+  notes: string | null;
+};
+
+type Expenses = { rows: Expense[]; total: number };
+
+function ExpensesCard() {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [amount, setAmount] = useState('');
+  const [spentAt, setSpentAt] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const expenses = useQuery({
+    queryKey: ['expenses'],
+    queryFn: () => apiFetch<Expenses>('/api/fees/expenses'),
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['expenses'] });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/fees/expenses', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          ...(category ? { category } : {}),
+          amountKobo: Math.round(Number(amount) * 100),
+          spentAt,
+        }),
+      }),
+    onSuccess: () => {
+      setTitle('');
+      setCategory('');
+      setAmount('');
+      refresh();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/fees/expenses/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>Expenses</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Total {naira(expenses.data?.total ?? 0)}
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Title</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Amount</TableHead>
+              <TableHead className="text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(expenses.data?.rows ?? []).length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  No expenses recorded
+                </TableCell>
+              </TableRow>
+            ) : (
+              expenses.data?.rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>{row.spentAt}</TableCell>
+                  <TableCell className="font-medium">{row.title}</TableCell>
+                  <TableCell>{row.category ?? '-'}</TableCell>
+                  <TableCell>{naira(row.amountKobo)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete expense ${row.title}`}
+                      onClick={() => remove.mutate(row.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.mutate();
+          }}
+        >
+          <Input
+            aria-label="Expense title"
+            placeholder="Title"
+            className="min-w-40 flex-1"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            required
+          />
+          <Input
+            aria-label="Expense category"
+            placeholder="Category"
+            className="w-36"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          />
+          <Input
+            aria-label="Expense amount in Naira"
+            type="number"
+            min={1}
+            step="0.01"
+            placeholder="Amount"
+            className="w-32"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            required
+          />
+          <Input
+            aria-label="Expense date"
+            type="date"
+            className="w-44"
+            value={spentAt}
+            onChange={(event) => setSpentAt(event.target.value)}
+          />
+          <Button type="submit" disabled={create.isPending}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add expense
+          </Button>
+        </form>
+
+        {create.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {create.error instanceof ApiError ? create.error.message : 'Could not save'}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }

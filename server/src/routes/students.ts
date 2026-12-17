@@ -10,6 +10,7 @@ import {
   attendanceRecords,
   classes,
   classLevels,
+  discounts,
   examAttempts,
   examClasses,
   exams,
@@ -722,6 +723,16 @@ studentsRoutes.get('/:id/statement', async (c) => {
     .where(eq(studentDocuments.studentId, id))
     .orderBy(desc(studentDocuments.createdAt));
 
+  const discountRows = await tx
+    .select()
+    .from(discounts)
+    .where(
+      term
+        ? and(eq(discounts.studentId, id), eq(discounts.termId, term.id))
+        : eq(discounts.studentId, id),
+    )
+    .orderBy(desc(discounts.createdAt));
+
   const typeRows = await tx
     .select()
     .from(assessmentTypes)
@@ -758,6 +769,7 @@ studentsRoutes.get('/:id/statement', async (c) => {
     scores: scoreRows,
     assessmentTypes: typeRows,
     documents: documentRows,
+    discounts: discountRows,
     result: result ?? null,
   });
 });

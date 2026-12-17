@@ -196,6 +196,13 @@ type Statement = {
     notes: string | null;
     createdAt: string;
   }[];
+  discounts: {
+    id: string;
+    name: string;
+    type: string;
+    value: number;
+    createdAt: string;
+  }[];
   result: Result | null;
 };
 
@@ -260,6 +267,11 @@ export function StudentProfilePage() {
     kind: 'other',
     url: '',
     notes: '',
+  });
+  const [discountForm, setDiscountForm] = useState({
+    name: '',
+    type: 'percent',
+    value: '',
   });
 
   const terms = useQuery({
@@ -363,6 +375,37 @@ export function StudentProfilePage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
   });
 
+  const addDiscount = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      const termId = statement.data?.term?.id;
+      if (!termId) throw new Error('Select a term first');
+      return apiFetch('/api/fees/discounts', {
+        method: 'POST',
+        body: JSON.stringify({
+          studentId: id,
+          termId,
+          name: discountForm.name,
+          type: discountForm.type,
+          value:
+            discountForm.type === 'percent'
+              ? Number(discountForm.value)
+              : Math.round(Number(discountForm.value) * 100),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setDiscountForm({ name: '', type: 'percent', value: '' });
+      queryClient.invalidateQueries({ queryKey: ['statement'] });
+    },
+  });
+
+  const removeDiscount = useMutation({
+    mutationFn: (discountId: string) =>
+      apiFetch(`/api/fees/discounts/${discountId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['statement'] }),
+  });
+
   if (statement.isLoading) {
     return <p className="p-6 text-sm text-muted-foreground">Loading student...</p>;
   }
@@ -376,7 +419,7 @@ export function StudentProfilePage() {
   }
 
   const data = statement.data;
-  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, documents, result } =
+  const { profile, guardians, fees, attendance, exams, scores, assessmentTypes, documents, discounts, result } =
     data;
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || data.term?.id || '';
@@ -933,6 +976,108 @@ export function StudentProfilePage() {
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Discounts</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {discounts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No discounts for this term.
+                </p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border text-sm">
+                  {discounts.map((discount) => (
+                    <li key={discount.id} className="flex items-center justify-between gap-2 py-2">
+                      <span>
+                        {discount.name}
+                        <span className="ml-2 text-muted-foreground">
+                          {discount.type === 'percent'
+                            ? `${discount.value}%`
+                            : money(discount.value)}
+                        </span>
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete discount ${discount.name}`}
+                        onClick={() => removeDiscount.mutate(discount.id)}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  addDiscount.mutate();
+                }}
+              >
+                <Input
+                  aria-label="Discount name"
+                  placeholder="Scholarship, staff child..."
+                  className="min-w-40 flex-1"
+                  value={discountForm.name}
+                  onChange={(event) =>
+                    setDiscountForm({ ...discountForm, name: event.target.value })
+                  }
+                  required
+                />
+                <select
+                  aria-label="Discount type"
+                  className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                  value={discountForm.type}
+                  onChange={(event) =>
+                    setDiscountForm({ ...discountForm, type: event.target.value })
+                  }
+                >
+                  <option value="percent">Percent</option>
+                  <option value="fixed">Fixed (Naira)</option>
+                </select>
+                <Input
+                  aria-label="Discount value"
+                  type="number"
+                  min={1}
+                  className="w-32"
+                  placeholder={discountForm.type === 'percent' ? '%' : 'Naira'}
+                  value={discountForm.value}
+                  onChange={(event) =>
+                    setDiscountForm({ ...discountForm, value: event.target.value })
+                  }
+                  required
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={
+                    !statement.data?.term ||
+                    !discountForm.name ||
+                    !discountForm.value ||
+                    addDiscount.isPending
+                  }
+                >
+                  Add discount
+                </Button>
+              </form>
+              {!statement.data?.term ? (
+                <p className="text-xs text-muted-foreground">
+                  Select a term above to add a discount.
+                </p>
+              ) : null}
+              {addDiscount.error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {addDiscount.error instanceof Error
+                    ? addDiscount.error.message
+                    : 'Could not add the discount'}
+                </p>
+              ) : null}
             </CardContent>
           </Card>
         </div>

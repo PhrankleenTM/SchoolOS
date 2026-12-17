@@ -1,6 +1,7 @@
 import { and, count, eq } from 'drizzle-orm';
 import {
   classes,
+  discounts,
   feeItems,
   feeStructures,
   invoiceItems,
@@ -64,7 +65,28 @@ export async function ensureTermInvoice(
     .where(eq(feeItems.feeStructureId, structure.id));
   if (items.length === 0) return null;
 
-  const total = items.reduce((sum, item) => sum + item.amountKobo, 0);
+  const gross = items.reduce((sum, item) => sum + item.amountKobo, 0);
+
+  const discountRows = await tx
+    .select()
+    .from(discounts)
+    .where(
+      and(eq(discounts.studentId, input.studentId), eq(discounts.termId, input.termId)),
+    );
+
+  let remaining = gross;
+  const discountLines: { description: string; amountKobo: number }[] = [];
+  for (const discount of discountRows) {
+    const raw =
+      discount.type === 'percent'
+        ? Math.round((gross * discount.value) / 100)
+        : discount.value;
+    const amount = Math.max(0, Math.min(raw, remaining));
+    if (amount === 0) continue;
+    remaining -= amount;
+    discountLines.push({ description: `Discount: ${discount.name}`, amountKobo: -amount });
+  }
+  const total = remaining;
 
   const [existingRow] = await tx
     .select({ value: count() })
@@ -87,14 +109,20 @@ export async function ensureTermInvoice(
 
   const createdItems = await tx
     .insert(invoiceItems)
-    .values(
-      items.map((item) => ({
+    .values([
+      ...items.map((item) => ({
         schoolId: input.schoolId,
         invoiceId: invoice.id,
         description: item.name,
         amountKobo: item.amountKobo,
       })),
-    )
+      ...discountLines.map((line) => ({
+        schoolId: input.schoolId,
+        invoiceId: invoice.id,
+        description: line.description,
+        amountKobo: line.amountKobo,
+      })),
+    ])
     .returning();
 
   return { invoice, items: createdItems, created: true };

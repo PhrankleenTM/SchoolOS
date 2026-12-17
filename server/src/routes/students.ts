@@ -28,6 +28,7 @@ import {
 import { ensureTermInvoice } from '../lib/billing.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
 
@@ -35,7 +36,7 @@ export const studentsRoutes = new Hono<AppEnv>();
 
 studentsRoutes.use('*', loadSession, tenantDb);
 
-const admin = requireRole('school_admin');
+const admin = requireRole(...STUDENT_WRITE_ROLES);
 
 const studentInput = z.object({
   name: z.string().min(2).max(160),
@@ -62,6 +63,10 @@ const enrollInput = studentInput.extend({
   guardians: z.array(guardianInput).max(4).optional(),
   termId: z.string().uuid().optional(),
   createInvoice: z.boolean().optional(),
+});
+
+const studentUpdateInput = studentInput.partial().extend({
+  status: z.enum(['active', 'suspended', 'graduated', 'withdrawn']).optional(),
 });
 
 const importRow = z.object({
@@ -484,7 +489,7 @@ studentsRoutes.post('/', admin, async (c) => {
 });
 
 studentsRoutes.patch('/:id', admin, async (c) => {
-  const parsed = studentInput.partial().safeParse(await c.req.json().catch(() => null));
+  const parsed = studentUpdateInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
   const tx = c.get('db');
@@ -502,6 +507,7 @@ studentsRoutes.patch('/:id', admin, async (c) => {
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.phone !== undefined ? { phone: input.phone } : {}),
     ...(input.email !== undefined ? { email: input.email } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
   };
   if (Object.keys(userChanges).length > 0) {
     await tx.update(users).set(userChanges).where(eq(users.id, student.userId));
@@ -512,6 +518,7 @@ studentsRoutes.patch('/:id', admin, async (c) => {
     ...(input.gender !== undefined ? { gender: input.gender } : {}),
     ...(input.dateOfBirth !== undefined ? { dateOfBirth: input.dateOfBirth } : {}),
     ...(input.admissionDate !== undefined ? { admissionDate: input.admissionDate } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
   };
 
   const [updated] =
@@ -547,7 +554,7 @@ studentsRoutes.delete('/:id', admin, async (c) => {
   return c.json({ ok: true });
 });
 
-const STAFF_ROLES = ['super_admin', 'school_admin', 'bursar', 'exam_officer', 'teacher'];
+const STAFF_ROLES: string[] = [...ALL_STAFF_ROLES];
 
 const guardianAccountInput = z.object({ email: z.string().email().optional() });
 

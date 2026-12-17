@@ -24,9 +24,10 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
+import { ACADEMIC_ROLES, ADMIN_ROLES, STAFF_ROLES as ALL_STAFF_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
-const STAFF_ROLES = ['super_admin', 'school_admin', 'bursar', 'exam_officer', 'teacher'];
+const STAFF_ROLES: string[] = [...ALL_STAFF_ROLES];
 
 export const resultsRoutes = new Hono<AppEnv>();
 
@@ -40,7 +41,7 @@ const remarkInput = z.object({
   principalRemark: z.string().max(500).optional(),
 });
 
-resultsRoutes.post('/compute', requireRole('school_admin', 'exam_officer'), async (c) => {
+resultsRoutes.post('/compute', requireRole(...ACADEMIC_ROLES), async (c) => {
   const parsed = computeInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
@@ -259,7 +260,7 @@ resultsRoutes.get('/', async (c) => {
   return c.json(rows);
 });
 
-resultsRoutes.post('/publish', requireRole('school_admin'), async (c) => {
+resultsRoutes.post('/publish', requireRole(...ADMIN_ROLES), async (c) => {
   const parsed = publishInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
@@ -345,7 +346,7 @@ resultsRoutes.post('/publish', requireRole('school_admin'), async (c) => {
   });
 });
 
-resultsRoutes.patch('/:id', requireRole('school_admin', 'exam_officer', 'teacher'), async (c) => {
+resultsRoutes.patch('/:id', requireRole(...TEACHING_ROLES), async (c) => {
   const parsed = remarkInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 

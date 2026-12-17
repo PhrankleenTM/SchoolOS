@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
@@ -13,6 +14,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
+import { ROLE_LABELS, STAFF_ROLE_OPTIONS } from '../../lib/roles';
 import { useSession } from '../../lib/session';
 import { useDebounced } from '../../lib/use-debounced';
 
@@ -33,7 +35,7 @@ type StaffForm = {
   name: string;
   email: string;
   phone: string;
-  role: 'school_admin' | 'bursar' | 'exam_officer' | 'teacher';
+  role: string;
   designation: string;
   employeeNumber: string;
   dateHired: string;
@@ -49,12 +51,7 @@ const emptyForm: StaffForm = {
   dateHired: '',
 };
 
-const roleLabels: Record<string, string> = {
-  school_admin: 'School admin',
-  bursar: 'Bursar',
-  exam_officer: 'Exam officer',
-  teacher: 'Teacher',
-};
+const roleLabels = ROLE_LABELS;
 
 function toPayload(form: StaffForm) {
   return {
@@ -222,10 +219,12 @@ export function StaffPage() {
                     setForm({ ...form, role: event.target.value as StaffForm['role'] })
                   }
                 >
-                  <option value="teacher">Teacher</option>
-                  <option value="exam_officer">Exam officer</option>
-                  <option value="bursar">Bursar</option>
-                  <option value="school_admin">School admin</option>
+                  <option value="">Select role</option>
+                  {STAFF_ROLE_OPTIONS.map((value) => (
+                    <option key={value} value={value}>
+                      {ROLE_LABELS[value]}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -306,9 +305,9 @@ export function StaffPage() {
               }}
             >
               <option value="">All roles</option>
-              {Object.entries(roleLabels).map(([value, label]) => (
+              {STAFF_ROLE_OPTIONS.map((value) => (
                 <option key={value} value={value}>
-                  {label}
+                  {ROLE_LABELS[value]}
                 </option>
               ))}
             </select>
@@ -340,7 +339,9 @@ export function StaffPage() {
                 staff.data?.rows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      <p className="font-medium">{row.name}</p>
+                      <Link to={`/admin/staff/${row.id}`} className="font-medium hover:underline">
+                        {row.name}
+                      </Link>
                       <p className="text-xs text-muted-foreground">
                         {row.email ?? row.phone ?? 'No contact'}
                       </p>

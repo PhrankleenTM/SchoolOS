@@ -22,13 +22,14 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { allProviders, getProvider } from '../payments/registry.js';
 import { resolveChild } from '../lib/portal.js';
+import { ADMIN_ROLES, FINANCE_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const feesRoutes = new Hono<AppEnv>();
 
 feesRoutes.use('*', loadSession, tenantDb);
 
-const money = requireRole('school_admin', 'bursar');
+const money = requireRole(...FINANCE_ROLES);
 
 const structureInput = z.object({
   classLevelId: z.string().uuid(),
@@ -691,7 +692,7 @@ feesRoutes.get('/providers', async (c) => {
   );
 });
 
-feesRoutes.patch('/providers/:key', requireRole('school_admin'), async (c) => {
+feesRoutes.patch('/providers/:key', requireRole(...ADMIN_ROLES), async (c) => {
   const key = c.req.param('key');
   if (!getProvider(key)) return c.json({ error: 'Unknown provider' }, 404);
 

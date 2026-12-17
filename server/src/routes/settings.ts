@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { schools } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const settingsRoutes = new Hono<AppEnv>();
@@ -36,7 +37,7 @@ settingsRoutes.get('/', async (c) => {
   return c.json(school);
 });
 
-settingsRoutes.patch('/', requireRole('school_admin'), async (c) => {
+settingsRoutes.patch('/', requireRole(...ADMIN_ROLES), async (c) => {
   const parsed = input.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { announcements, notifications, students, users } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { ADMIN_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const announcementsRoutes = new Hono<AppEnv>();
@@ -90,7 +91,7 @@ announcementsRoutes.get('/feed', async (c) => {
   );
 });
 
-announcementsRoutes.post('/', requireRole('school_admin', 'teacher'), async (c) => {
+announcementsRoutes.post('/', requireRole(...TEACHING_ROLES), async (c) => {
   const parsed = input.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
@@ -127,7 +128,7 @@ announcementsRoutes.post('/', requireRole('school_admin', 'teacher'), async (c) 
   return c.json(row, 201);
 });
 
-announcementsRoutes.delete('/:id', requireRole('school_admin'), async (c) => {
+announcementsRoutes.delete('/:id', requireRole(...ADMIN_ROLES), async (c) => {
   const [row] = await c
     .get('db')
     .delete(announcements)

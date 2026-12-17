@@ -1,20 +1,47 @@
 import argon2 from 'argon2';
-import { and, asc, count, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { accounts, staff, users } from '../db/schema/index.js';
+import {
+  accounts,
+  attendanceRecords,
+  auditLogs,
+  classes,
+  classLevels,
+  exams,
+  scores,
+  staff,
+  subjects,
+  teacherAssignments,
+  terms,
+  users,
+} from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const staffRoutes = new Hono<AppEnv>();
 
 staffRoutes.use('*', loadSession, tenantDb);
 
-const admin = requireRole('school_admin');
+const admin = requireRole(...ADMIN_ROLES);
 
-const staffRoles = ['school_admin', 'bursar', 'exam_officer', 'teacher'] as const;
+const staffRoles = [
+  'school_admin',
+  'principal',
+  'vice_principal',
+  'dean_of_studies',
+  'registrar',
+  'bursar',
+  'accountant',
+  'exam_officer',
+  'teacher',
+  'librarian',
+  'counselor',
+  'nurse',
+] as const;
 
 const staffInput = z.object({
   name: z.string().min(2).max(160),
@@ -69,6 +96,95 @@ staffRoutes.get('/', async (c) => {
     .where(where);
 
   return c.json({ rows, total: total.value, page, pageSize });
+});
+
+staffRoutes.get('/:id/statement', async (c) => {
+  const tx = c.get('db');
+
+  const [profile] = await tx
+    .select({
+      id: staff.id,
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      phone: users.phone,
+      role: users.role,
+      status: users.status,
+      lastLoginAt: users.lastLoginAt,
+      joinedAt: staff.createdAt,
+      designation: staff.designation,
+      employeeNumber: staff.employeeNumber,
+      dateHired: staff.dateHired,
+    })
+    .from(staff)
+    .innerJoin(users, eq(staff.userId, users.id))
+    .where(eq(staff.id, c.req.param('id')))
+    .limit(1);
+
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const assignments = await tx
+    .select({
+      id: teacherAssignments.id,
+      classId: classes.id,
+      className: classes.name,
+      levelName: classLevels.name,
+      subjectName: subjects.name,
+      termName: terms.name,
+      termIsCurrent: terms.isCurrent,
+    })
+    .from(teacherAssignments)
+    .innerJoin(classes, eq(teacherAssignments.classId, classes.id))
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .innerJoin(subjects, eq(teacherAssignments.subjectId, subjects.id))
+    .innerJoin(terms, eq(teacherAssignments.termId, terms.id))
+    .where(eq(teacherAssignments.teacherId, profile.userId))
+    .orderBy(
+      desc(terms.isCurrent),
+      asc(classLevels.name),
+      asc(classes.name),
+      asc(subjects.name),
+    );
+
+  const [attendanceRow] = await tx
+    .select({ value: count() })
+    .from(attendanceRecords)
+    .where(eq(attendanceRecords.markedBy, profile.userId));
+  const [scoresRow] = await tx
+    .select({ value: count() })
+    .from(scores)
+    .where(eq(scores.enteredBy, profile.userId));
+  const [examsRow] = await tx
+    .select({ value: count() })
+    .from(exams)
+    .where(eq(exams.createdBy, profile.userId));
+
+  const activity = await tx
+    .select({
+      id: auditLogs.id,
+      action: auditLogs.action,
+      entity: auditLogs.entity,
+      createdAt: auditLogs.createdAt,
+    })
+    .from(auditLogs)
+    .where(eq(auditLogs.userId, profile.userId))
+    .orderBy(desc(auditLogs.createdAt))
+    .limit(10);
+
+  const currentAssignments = assignments.filter((row) => row.termIsCurrent);
+
+  return c.json({
+    profile,
+    stats: {
+      assignments: currentAssignments.length,
+      classes: new Set(currentAssignments.map((row) => row.classId)).size,
+      scoresEntered: scoresRow.value,
+      attendanceMarked: attendanceRow.value,
+      examsCreated: examsRow.value,
+    },
+    assignments,
+    activity,
+  });
 });
 
 staffRoutes.post('/', admin, async (c) => {

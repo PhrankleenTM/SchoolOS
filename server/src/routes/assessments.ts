@@ -11,6 +11,7 @@ import {
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
 
@@ -18,7 +19,7 @@ export const assessmentsRoutes = new Hono<AppEnv>();
 
 assessmentsRoutes.use('*', loadSession, tenantDb);
 
-const admin = requireRole('school_admin');
+const admin = requireRole(...ADMIN_ROLES, 'dean_of_studies');
 
 const typeInput = z.object({
   name: z.string().min(1).max(40),
@@ -195,7 +196,7 @@ assessmentsRoutes.post('/scores', async (c) => {
   if (role === 'teacher') {
     const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
     if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
-  } else if (role !== 'school_admin' && role !== 'exam_officer') {
+  } else if (!hasRole(role, ACADEMIC_ROLES)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -299,11 +300,11 @@ assessmentsRoutes.post('/scores/lock', async (c) => {
     if (role === 'teacher') {
       const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
       if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
-    } else if (role !== 'school_admin' && role !== 'exam_officer') {
+    } else if (!hasRole(role, ACADEMIC_ROLES)) {
       return c.json({ error: 'Forbidden' }, 403);
     }
-  } else if (role !== 'school_admin' && role !== 'exam_officer') {
-    return c.json({ error: 'Only an admin or exam officer can unlock scores' }, 403);
+  } else if (!hasRole(role, ACADEMIC_ROLES)) {
+    return c.json({ error: 'Only an academic staff member can unlock scores' }, 403);
   }
 
   const schoolId = c.get('schoolId')!;

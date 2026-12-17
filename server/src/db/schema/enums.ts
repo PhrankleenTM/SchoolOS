@@ -3,9 +3,17 @@ import { pgEnum } from 'drizzle-orm/pg-core';
 export const userRole = pgEnum('user_role', [
   'super_admin',
   'school_admin',
+  'principal',
+  'vice_principal',
+  'dean_of_studies',
+  'registrar',
   'bursar',
+  'accountant',
   'exam_officer',
   'teacher',
+  'librarian',
+  'counselor',
+  'nurse',
   'student',
   'parent',
 ]);

@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { authDb } from '../auth.js';
 import { accounts, auditLogs, users } from '../db/schema/index.js';
 import { withTenant } from '../lib/tenant.js';
+import { ADMIN_ROLES, hasRole } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import type { AppEnv } from '../types.js';
 
@@ -23,7 +24,7 @@ usersRoutes.post('/:id/reset-password', async (c) => {
   if (!schoolId) {
     return c.json({ error: 'School not resolved' }, 400);
   }
-  if (role !== 'school_admin' && role !== 'teacher') {
+  if (!hasRole(role, [...ADMIN_ROLES, 'teacher'])) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -37,7 +38,7 @@ usersRoutes.post('/:id/reset-password', async (c) => {
   if (!target) {
     return c.json({ error: 'User not found' }, 404);
   }
-  if (target.role !== 'student' && !(target.role === 'parent' && role === 'school_admin')) {
+  if (target.role !== 'student' && !(target.role === 'parent' && hasRole(role, ADMIN_ROLES))) {
     return c.json({ error: 'Only student or parent passwords can be reset here' }, 403);
   }
 

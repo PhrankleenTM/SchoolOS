@@ -20,13 +20,14 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { seededShuffle } from '../lib/shuffle.js';
+import { TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const cbtRoutes = new Hono<AppEnv>();
 
 cbtRoutes.use('*', loadSession, tenantDb);
 
-const author = requireRole('school_admin', 'exam_officer', 'teacher');
+const author = requireRole(...TEACHING_ROLES);
 
 const bankInput = z.object({
   subjectId: z.string().uuid(),

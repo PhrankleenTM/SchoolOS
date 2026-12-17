@@ -49,6 +49,33 @@ test('staff can open the CBT exam builder and the CSV import', async ({ page }) 
   await expect(page.getByLabel('Question CSV file')).toBeVisible();
 });
 
+test('staff can open a staff profile', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Staff' }).click();
+  await page.locator('tbody tr').first().getByRole('link').first().click();
+
+  await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Teaching' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Class and subject assignments' }),
+  ).toBeVisible();
+});
+
+test('staff can open the student edit form', async ({ page }) => {
+  await staffLogin(page);
+  await page.getByRole('link', { name: 'Students' }).click();
+  await page.locator('tbody tr').first().getByRole('link').first().click();
+
+  await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByLabel('Full name')).toBeVisible();
+  await expect(page.getByLabel('Status')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
 test('student portal shows attendance, results and fees', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');

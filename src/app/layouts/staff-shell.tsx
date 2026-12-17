@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
+import { ROLE_GROUPS, roleLabel } from '../../lib/roles';
 import { useConfig, useSession } from '../../lib/session';
 
 type NavItem = {
@@ -27,44 +28,102 @@ type NavItem = {
   icon: typeof LayoutDashboard;
   end?: boolean;
   roles?: string[];
+  saasOnly?: boolean;
 };
 
-const navItems: NavItem[] = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+type NavGroup = { label: string; items: NavItem[] };
+
+const menuGroups: NavGroup[] = [
   {
-    to: '/admin/academics',
+    label: 'Overview',
+    items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+  },
+  {
+    label: 'People',
+    items: [
+      {
+        to: '/admin/students',
+        label: 'Students',
+        icon: Users,
+        roles: ROLE_GROUPS.people,
+      },
+      {
+        to: '/admin/staff',
+        label: 'Staff',
+        icon: GraduationCap,
+        roles: ROLE_GROUPS.admin,
+      },
+    ],
+  },
+  {
     label: 'Academics',
-    icon: Layers,
-    roles: ['school_admin', 'exam_officer', 'super_admin'],
+    items: [
+      {
+        to: '/admin/academics',
+        label: 'Academics',
+        icon: Layers,
+        roles: ROLE_GROUPS.academic,
+      },
+      {
+        to: '/admin/attendance',
+        label: 'Attendance',
+        icon: CalendarCheck,
+        roles: ROLE_GROUPS.all,
+      },
+      {
+        to: '/admin/assessments',
+        label: 'Assessments',
+        icon: ClipboardList,
+        roles: ROLE_GROUPS.teaching,
+      },
+      {
+        to: '/admin/results',
+        label: 'Results',
+        icon: BookOpen,
+        roles: ROLE_GROUPS.teaching,
+      },
+      {
+        to: '/admin/cbt',
+        label: 'CBT exams',
+        icon: ClipboardList,
+        roles: ROLE_GROUPS.teaching,
+      },
+    ],
   },
-  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   {
-    to: '/admin/students',
-    label: 'Students',
-    icon: Users,
-    roles: ['school_admin', 'exam_officer', 'teacher', 'super_admin'],
+    label: 'Finance',
+    items: [
+      {
+        to: '/admin/fees',
+        label: 'Fees',
+        icon: Receipt,
+        roles: ROLE_GROUPS.finance,
+      },
+    ],
   },
   {
-    to: '/admin/staff',
-    label: 'Staff',
-    icon: GraduationCap,
-    roles: ['school_admin', 'super_admin'],
-  },
-  { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/admin/assessments', label: 'Assessments', icon: ClipboardList },
-  { to: '/admin/results', label: 'Results', icon: BookOpen },
-  {
-    to: '/admin/fees',
-    label: 'Fees',
-    icon: Receipt,
-    roles: ['school_admin', 'bursar', 'super_admin'],
-  },
-  { to: '/admin/cbt', label: 'CBT exams', icon: ClipboardList },
-  {
-    to: '/admin/settings',
-    label: 'Settings',
-    icon: Settings,
-    roles: ['school_admin', 'super_admin'],
+    label: 'School',
+    items: [
+      {
+        to: '/admin/announcements',
+        label: 'Announcements',
+        icon: Megaphone,
+        roles: ROLE_GROUPS.all,
+      },
+      {
+        to: '/admin/settings',
+        label: 'Settings',
+        icon: Settings,
+        roles: ROLE_GROUPS.admin,
+      },
+      {
+        to: '/admin/platform',
+        label: 'Platform',
+        icon: Building2,
+        roles: ['super_admin'],
+        saasOnly: true,
+      },
+    ],
   },
 ];
 
@@ -80,10 +139,15 @@ export function StaffShell() {
     session?.session as { impersonatedBy?: string | null } | undefined
   )?.impersonatedBy;
   const role = session?.user.role ?? '';
-  const visible = navItems.filter((item) => !item.roles || item.roles.includes(role));
-  const items: NavItem[] = showPlatform
-    ? [...visible, { to: '/admin/platform', label: 'Platform', icon: Building2 }]
-    : visible;
+  const groups = menuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (!item.roles || item.roles.includes(role)) && (!item.saasOnly || showPlatform),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 
   async function stopImpersonating() {
     await fetch('/api/auth/admin/stop-impersonating', {
@@ -131,31 +195,42 @@ export function StaffShell() {
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3">
-          <ul className="flex flex-col gap-1">
-            {items.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setOpen(false)}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
-                      isActive
-                        ? 'bg-primary text-on-primary'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    )
-                  }
-                >
-                  <item.icon className="size-5" aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+          {groups.map((group) => (
+            <div key={group.label} className="mb-3">
+              <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {group.label}
+              </p>
+              <ul className="flex flex-col gap-1">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setOpen(false)}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+                          isActive
+                            ? 'bg-primary text-on-primary'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                        )
+                      }
+                    >
+                      <item.icon className="size-5" aria-hidden="true" />
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-border p-3">
+          <p className="truncate px-1 text-sm font-medium">{session?.user.name}</p>
+          <p className="truncate px-1 pb-2 text-xs text-muted-foreground">
+            {roleLabel(role)}
+          </p>
           <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
             <LogOut className="size-5" aria-hidden="true" />
             Sign out

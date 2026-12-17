@@ -14,6 +14,7 @@ import {
 } from '../db/schema/index.js';
 import { ensureTermInvoice } from '../lib/billing.js';
 import { naturalCompare } from '../lib/sort.js';
+import { ADMIN_ROLES } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import type { AppEnv } from '../types.js';
@@ -23,7 +24,7 @@ export const academicsRoutes = new Hono<AppEnv>();
 
 academicsRoutes.use('*', loadSession, tenantDb);
 
-const admin = requireRole('school_admin');
+const admin = requireRole(...ADMIN_ROLES, 'dean_of_studies');
 
 const sessionInput = z.object({ name: z.string().min(4).max(40) });
 const termInput = z.object({

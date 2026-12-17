@@ -11,15 +11,21 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 
 ## 2. Current Status
 - Stage: Testing
-- Last updated: 2026-12-16
-- Last completed step: CBT duration entered as hours and minutes
+- Last updated: 2026-12-17
+- Last completed step: Role-based menus, 15 school roles and staff profile pages
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
 ## 3. Next Steps
-The planned pipeline and the recent backlog are done. What is left is recorded under
-Known Issues: feature-flag enforcement, SMS/email delivery, live Paystack testing,
-exam-room offline and payment e2e coverage.
+The role foundation is in. Following the gap analysis in
+`docs/competitor-gap-analysis.md`, the next slices are:
+1. Timetable and assignments/LMS.
+2. SMS, email and push communication.
+3. Admissions funnel and student documents/photos.
+4. Finance depth (discounts, exports, expenses).
+5. Operations (library, transport, hostel, inventory).
+6. Student support (behaviour, health, counselling, special needs).
+7. Platform (analytics, ministry exports, SSO, feature-flag enforcement).
 
 ## 4. Tech Stack
 | Part | Choice | Notes |
@@ -39,7 +45,7 @@ SMS/
   .opencode/                  (installed skills)
   design-system/schoolos/     (MASTER.md design tokens, page overrides)
   docs/                       (design-system, permissions, erd, deployment,
-                               saas-vs-single)
+                               saas-vs-single, competitor-gap-analysis)
   server/                     (Hono API, npm workspace)
     db/migrations/            (SQL migrations: schema, RLS, app role)
     drizzle.config.ts         (Drizzle Kit config)
@@ -78,7 +84,7 @@ SMS/
     features/academics/       (sessions, terms, classes, subjects)
     features/students/        (student CRUD, search, filters, import, slips, profile
                                statement with tabs)
-    features/staff/           (staff CRUD, search, filters, pagination)
+    features/staff/           (staff CRUD, search, filters, pagination, profile)
     features/attendance/      (class register, status marking, export)
     features/assessments/     (score entry grid, lock)
     features/results/         (compute, publish, printable report card)
@@ -314,6 +320,10 @@ Health check: `GET http://localhost:3001/api/health`.
 - Class-subject mapping is only done in the setup wizard; no management UI yet.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
+- New staff roles gate the menu and the API, but only teacher and
+  bursar/accountant have dedicated dashboards; principal, vice principal, dean,
+  registrar and the support roles share the school dashboard.
+- The demo seed has no principal or bursar account, only an admin and teachers.
 - Setup runs in single mode only; SaaS tenant creation comes with operator tools.
 - The setup wizard does not collect fee items yet (fees module comes later).
 - Super admin login has no school context yet; needs a design.
@@ -325,6 +335,47 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-17 Role-based menus and school roles
+- What changed: Expanded `user_role` to 15 roles (principal, vice principal, dean of
+  studies, registrar, accountant, librarian, counselor and nurse, plus the existing
+  ones). Added shared role groups on the API and the web app and applied them to route
+  guards across academics, students, staff, assessments, results, CBT, fees, dashboard,
+  announcements, settings and users. The staff menu is grouped (Overview, People,
+  Academics, Finance, School) and filtered per role, the sidebar shows the signed-in
+  role, and Staff forms use the full role list. Accountants get the bursar dashboard.
+- Verified: a teacher got 403 creating a subject while the admin got 200; a student kept
+  portal access (200 on children) and got 403 on academics. Typecheck, lint, 15 unit
+  tests, build and 6 e2e flows pass.
+- Files touched: server/src/db/schema/enums.ts,
+  server/db/migrations/0008_bouncy_tyger_tiger.sql, server/src/lib/roles.ts,
+  server/src/routes/{academics,students,staff,assessments,results,cbt,fees,dashboard,announcements,settings,users}.ts,
+  src/lib/roles.ts, src/app/layouts/staff-shell.tsx, src/features/staff/staff-page.tsx,
+  src/features/dashboard/admin-dashboard.tsx, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-17 Staff profiles and student editing
+- What changed: Added `GET /api/staff/:id/statement` (profile, teaching assignments,
+  activity and counts) and a staff profile page with Overview, Teaching and Activity
+  tabs, linked from the Staff list. Added an Edit form on the student profile (name,
+  class, status, gender, dates, phone, email); the student update endpoint now accepts
+  status and keeps the user status in step.
+- Verified live: the staff statement returned the profile with 2 assignments; a student
+  phone edit appeared in the statement and was reverted. Typecheck, lint, build and the
+  6 e2e flows pass.
+- Files touched: server/src/routes/staff.ts, server/src/routes/students.ts,
+  src/features/staff/staff-profile-page.tsx, src/features/staff/staff-page.tsx,
+  src/features/students/student-profile-page.tsx, src/app/router.tsx,
+  e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-17 Competitor gap analysis
+- What changed: Added `docs/competitor-gap-analysis.md` comparing 15 school management
+  systems and listing gaps by area with a suggested roadmap. Live web research was
+  unavailable in this environment (HTTP 402), so product strengths come from working
+  knowledge and are marked for re-checking.
+- Files touched: docs/competitor-gap-analysis.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 CBT duration as hours and minutes
 - What changed: Replaced the single duration number with labelled Hours and Minutes
   inputs (default 0 hours 30 minutes). The total is validated to 5 minutes to 4 hours

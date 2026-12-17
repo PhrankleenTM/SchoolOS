@@ -156,6 +156,17 @@ type Result = {
   subjectBreakdown: Breakdown[];
 };
 
+type EditForm = {
+  name: string;
+  classId: string;
+  gender: string;
+  dateOfBirth: string;
+  admissionDate: string;
+  phone: string;
+  email: string;
+  status: string;
+};
+
 type Statement = {
   profile: Profile;
   guardians: Guardian[];
@@ -232,6 +243,7 @@ export function StudentProfilePage() {
   const [termId, setTermId] = useState('');
   const [guardianEmails, setGuardianEmails] = useState<Record<string, string>>({});
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState<EditForm | null>(null);
 
   const terms = useQuery({
     queryKey: ['terms'],
@@ -245,6 +257,37 @@ export function StudentProfilePage() {
         `/api/students/${id}/statement${termId ? `?termId=${termId}` : ''}`,
       ),
     enabled: Boolean(id),
+  });
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () =>
+      apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
+    enabled: Boolean(editForm),
+  });
+
+  const updateStudent = useMutation({
+    mutationFn: (values: EditForm) => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: values.name,
+          ...(values.classId ? { classId: values.classId } : {}),
+          ...(values.gender ? { gender: values.gender } : {}),
+          ...(values.dateOfBirth ? { dateOfBirth: values.dateOfBirth } : {}),
+          ...(values.admissionDate ? { admissionDate: values.admissionDate } : {}),
+          phone: values.phone,
+          ...(values.email ? { email: values.email } : {}),
+          status: values.status,
+        }),
+      });
+    },
+    onSuccess: () => {
+      setEditForm(null);
+      queryClient.invalidateQueries({ queryKey: ['statement'] });
+      queryClient.invalidateQueries({ queryKey: ['students'] });
+    },
   });
 
   const createGuardianAccount = useMutation({
@@ -400,30 +443,206 @@ export function StudentProfilePage() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <CardTitle>Profile</CardTitle>
+                {!editForm ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      setEditForm({
+                        name: profile.name,
+                        classId: profile.classId ?? '',
+                        gender: profile.gender ?? '',
+                        dateOfBirth: profile.dateOfBirth ?? '',
+                        admissionDate: profile.admissionDate ?? '',
+                        phone: profile.phone ?? '',
+                        email: profile.email ?? '',
+                        status: profile.status,
+                      })
+                    }
+                  >
+                    Edit
+                  </Button>
+                ) : null}
               </CardHeader>
-              <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
-                <p>
-                  <span className="text-muted-foreground">Gender: </span>
-                  {profile.gender ?? '-'}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Date of birth: </span>
-                  {profile.dateOfBirth ?? '-'}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Admission date: </span>
-                  {profile.admissionDate ?? '-'}
-                </p>
-                <p>
-                  <span className="text-muted-foreground">Phone: </span>
-                  {profile.phone ?? '-'}
-                </p>
-                <p className="sm:col-span-2">
-                  <span className="text-muted-foreground">Email: </span>
-                  {profile.email ?? '-'}
-                </p>
+              <CardContent>
+                {editForm ? (
+                  <form
+                    className="grid gap-3 sm:grid-cols-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      updateStudent.mutate(editForm);
+                    }}
+                  >
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                      <label className="text-sm font-medium" htmlFor="edit-student-name">
+                        Full name
+                      </label>
+                      <Input
+                        id="edit-student-name"
+                        value={editForm.name}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, name: event.target.value })
+                        }
+                        required
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-class">
+                        Class
+                      </label>
+                      <select
+                        id="edit-student-class"
+                        className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                        value={editForm.classId}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, classId: event.target.value })
+                        }
+                      >
+                        <option value="">Unassigned</option>
+                        {(classes.data ?? []).map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.levelName} {row.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-status">
+                        Status
+                      </label>
+                      <select
+                        id="edit-student-status"
+                        className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                        value={editForm.status}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, status: event.target.value })
+                        }
+                      >
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="graduated">Graduated</option>
+                        <option value="withdrawn">Withdrawn</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-gender">
+                        Gender
+                      </label>
+                      <select
+                        id="edit-student-gender"
+                        className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                        value={editForm.gender}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, gender: event.target.value })
+                        }
+                      >
+                        <option value="">Not set</option>
+                        <option value="female">Female</option>
+                        <option value="male">Male</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-dob">
+                        Date of birth
+                      </label>
+                      <Input
+                        id="edit-student-dob"
+                        type="date"
+                        value={editForm.dateOfBirth}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, dateOfBirth: event.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-admission">
+                        Admission date
+                      </label>
+                      <Input
+                        id="edit-student-admission"
+                        type="date"
+                        value={editForm.admissionDate}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, admissionDate: event.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-phone">
+                        Phone
+                      </label>
+                      <Input
+                        id="edit-student-phone"
+                        value={editForm.phone}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, phone: event.target.value })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-sm font-medium" htmlFor="edit-student-email">
+                        Email
+                      </label>
+                      <Input
+                        id="edit-student-email"
+                        type="email"
+                        value={editForm.email}
+                        onChange={(event) =>
+                          setEditForm({ ...editForm, email: event.target.value })
+                        }
+                      />
+                    </div>
+
+                    {updateStudent.error ? (
+                      <p role="alert" className="text-sm text-destructive sm:col-span-2">
+                        {updateStudent.error instanceof Error
+                          ? updateStudent.error.message
+                          : 'Could not save'}
+                      </p>
+                    ) : null}
+
+                    <div className="flex gap-2 sm:col-span-2">
+                      <Button type="submit" disabled={updateStudent.isPending}>
+                        {updateStudent.isPending ? 'Saving...' : 'Save changes'}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setEditForm(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="grid gap-2 text-sm sm:grid-cols-2">
+                    <p>
+                      <span className="text-muted-foreground">Gender: </span>
+                      {profile.gender ?? '-'}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Date of birth: </span>
+                      {profile.dateOfBirth ?? '-'}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Admission date: </span>
+                      {profile.admissionDate ?? '-'}
+                    </p>
+                    <p>
+                      <span className="text-muted-foreground">Phone: </span>
+                      {profile.phone ?? '-'}
+                    </p>
+                    <p className="sm:col-span-2">
+                      <span className="text-muted-foreground">Email: </span>
+                      {profile.email ?? '-'}
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

@@ -18,6 +18,7 @@ import {
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { FINANCE_ROLES } from '../lib/roles.js';
 import { schoolDate } from '../lib/date.js';
 import type { AppEnv } from '../types.js';
 
@@ -180,7 +181,7 @@ dashboardRoutes.get('/teacher', requireRole('teacher'), async (c) => {
   });
 });
 
-dashboardRoutes.get('/bursar', requireRole('bursar', 'school_admin'), async (c) => {
+dashboardRoutes.get('/bursar', requireRole(...FINANCE_ROLES), async (c) => {
   const tx = c.get('db');
   const [term] = await tx.select().from(terms).where(eq(terms.isCurrent, true)).limit(1);
   const termFilter = term ? eq(invoices.termId, term.id) : undefined;

@@ -36,6 +36,11 @@ const StudentProfilePage = lazy(() =>
 const StaffPage = lazy(() =>
   import('../features/staff/staff-page').then((m) => ({ default: m.StaffPage })),
 );
+const StaffProfilePage = lazy(() =>
+  import('../features/staff/staff-profile-page').then((m) => ({
+    default: m.StaffProfilePage,
+  })),
+);
 const AttendancePage = lazy(() =>
   import('../features/attendance/attendance-page').then((m) => ({ default: m.AttendancePage })),
 );
@@ -140,6 +145,7 @@ export function AppRouter() {
             <Route path="students/slips" element={<StudentSlipsPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
             <Route path="staff" element={<StaffPage />} />
+            <Route path="staff/:id" element={<StaffProfilePage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="assessments" element={<AssessmentsPage />} />
             <Route path="results" element={<ResultsPage />} />

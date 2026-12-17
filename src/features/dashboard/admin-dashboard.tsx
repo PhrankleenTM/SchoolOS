@@ -39,7 +39,9 @@ export function AdminDashboard() {
   const { data: session } = useSession();
 
   if (session?.user.role === 'teacher') return <TeacherDashboard />;
-  if (session?.user.role === 'bursar') return <BursarDashboard />;
+  if (session?.user.role === 'bursar' || session?.user.role === 'accountant') {
+    return <BursarDashboard />;
+  }
   return <SchoolDashboard />;
 }
 

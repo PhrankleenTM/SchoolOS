@@ -4,21 +4,25 @@ import {
   assessmentTypes,
   attendanceRecords,
   auditLogs,
+  behaviourIncidents,
   classes,
   classLevels,
+  counsellingSessions,
   exams,
+  healthVisits,
   invoices,
   payments,
   scores,
   students,
   subjects,
+  supportPlans,
   teacherAssignments,
   terms,
   users,
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
-import { FINANCE_ROLES } from '../lib/roles.js';
+import { ADMIN_ROLES, FINANCE_ROLES } from '../lib/roles.js';
 import { schoolDate } from '../lib/date.js';
 import type { AppEnv } from '../types.js';
 
@@ -246,3 +250,75 @@ dashboardRoutes.get('/bursar', requireRole(...FINANCE_ROLES), async (c) => {
     recentPayments,
   });
 });
+
+dashboardRoutes.get(
+  '/support',
+  requireRole(...ADMIN_ROLES, 'counselor', 'nurse', 'dean_of_studies'),
+  async (c) => {
+    const tx = c.get('db');
+
+    const [behaviourCount] = await tx.select({ value: count() }).from(behaviourIncidents);
+    const [healthCount] = await tx.select({ value: count() }).from(healthVisits);
+    const [counsellingCount] = await tx.select({ value: count() }).from(counsellingSessions);
+    const [activePlans] = await tx
+      .select({ value: count() })
+      .from(supportPlans)
+      .where(eq(supportPlans.status, 'active'));
+
+    const recentBehaviour = await tx
+      .select({
+        id: behaviourIncidents.id,
+        studentId: behaviourIncidents.studentId,
+        studentName: users.name,
+        type: behaviourIncidents.type,
+        description: behaviourIncidents.description,
+        occurredAt: behaviourIncidents.occurredAt,
+      })
+      .from(behaviourIncidents)
+      .innerJoin(students, eq(behaviourIncidents.studentId, students.id))
+      .innerJoin(users, eq(students.userId, users.id))
+      .orderBy(desc(behaviourIncidents.occurredAt))
+      .limit(5);
+
+    const recentHealth = await tx
+      .select({
+        id: healthVisits.id,
+        studentId: healthVisits.studentId,
+        studentName: users.name,
+        complaint: healthVisits.complaint,
+        visitedAt: healthVisits.visitedAt,
+      })
+      .from(healthVisits)
+      .innerJoin(students, eq(healthVisits.studentId, students.id))
+      .innerJoin(users, eq(students.userId, users.id))
+      .orderBy(desc(healthVisits.visitedAt))
+      .limit(5);
+
+    const recentPlans = await tx
+      .select({
+        id: supportPlans.id,
+        studentId: supportPlans.studentId,
+        studentName: users.name,
+        title: supportPlans.title,
+        category: supportPlans.category,
+        status: supportPlans.status,
+      })
+      .from(supportPlans)
+      .innerJoin(students, eq(supportPlans.studentId, students.id))
+      .innerJoin(users, eq(students.userId, users.id))
+      .orderBy(desc(supportPlans.createdAt))
+      .limit(5);
+
+    return c.json({
+      counts: {
+        behaviour: behaviourCount.value,
+        health: healthCount.value,
+        counselling: counsellingCount.value,
+        activePlans: activePlans.value,
+      },
+      recentBehaviour,
+      recentHealth,
+      recentPlans,
+    });
+  },
+);

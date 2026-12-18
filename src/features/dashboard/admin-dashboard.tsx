@@ -13,6 +13,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/ca
 import { apiFetch } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { BursarDashboard } from './bursar-dashboard';
+import {
+  LeadershipDashboard,
+  RegistrarDashboard,
+  SupportDashboard,
+} from './role-dashboards';
 import { TeacherDashboard } from './teacher-dashboard';
 
 type Summary = {
@@ -37,10 +42,14 @@ const naira = (kobo: number) =>
 
 export function AdminDashboard() {
   const { data: session } = useSession();
+  const role = session?.user.role ?? '';
 
-  if (session?.user.role === 'teacher') return <TeacherDashboard />;
-  if (session?.user.role === 'bursar' || session?.user.role === 'accountant') {
-    return <BursarDashboard />;
+  if (role === 'teacher') return <TeacherDashboard />;
+  if (role === 'bursar' || role === 'accountant') return <BursarDashboard />;
+  if (role === 'registrar') return <RegistrarDashboard />;
+  if (role === 'counselor' || role === 'nurse') return <SupportDashboard />;
+  if (role === 'principal' || role === 'vice_principal' || role === 'dean_of_studies') {
+    return <LeadershipDashboard role={role} />;
   }
   return <SchoolDashboard />;
 }

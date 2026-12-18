@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Role logins and the access matrix
+- Last completed step: Role-specific dashboards
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -224,7 +224,8 @@ WAEC grading, 3 assessment types, 4 staff, 20 students, 5 guardians, sample scor
   current term, live exams and recent activity. `/api/dashboard/teacher`: my
   assignments with score-entry progress and today's attendance per class.
   `/api/dashboard/bursar`: term fee totals, status split, top debtors and recent
-  payments.
+  payments. `/api/dashboard/support`: behaviour, clinic, counselling and plan counts
+  with recent records.
 - `/api/communications/*`: message templates (list, create, delete), a send endpoint
   (in-app, SMS or email to a class, a role or everyone, with per-recipient logging) and
   the message log. SMS uses Termii and email uses SendGrid when their keys are set;
@@ -352,9 +353,8 @@ Health check: `GET http://localhost:3001/api/health`.
   navigate away; there is no server-side block until the password is changed.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
-- New staff roles gate the menu and the API, but only teacher and
-  bursar/accountant have dedicated dashboards; principal, vice principal, dean,
-  registrar and the support roles share the school dashboard.
+- Principal, vice principal and dean share a leadership dashboard; the librarian still
+  sees the school dashboard.
 - The demo role accounts come from `db:seed-roles`, not `db:seed`; run it once to
   create a login for each staff role.
 - Student documents store a URL; uploading files needs the storage provider.
@@ -374,6 +374,20 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Role-specific dashboards
+- What changed: Added a leadership dashboard for the principal, vice principal and dean
+  (enrollment bars, attendance, fee collection, average result, live exams), a registrar
+  dashboard (applications by stage, recent applications), and a support dashboard for
+  counsellors and nurses backed by a new `GET /api/dashboard/support` (behaviour, clinic,
+  counselling and plan counts with recent records). The dashboard switch now routes by
+  role.
+- Verified: signed in as the demo principal, teacher, bursar and counsellor and checked
+  each dashboard and menu; the role e2e test covers all four.
+- Files touched: server/src/routes/dashboard.ts,
+  src/features/dashboard/role-dashboards.tsx,
+  src/features/dashboard/admin-dashboard.tsx, e2e/roles.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Role logins and the access matrix
 - What changed: Fixed the staff route guard, which still only accepted the original
   five roles and sent new roles (principal, dean, nurse, bursar...) into a redirect

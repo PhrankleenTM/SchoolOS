@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, ClipboardList, FileText, Home, LogOut, Receipt } from 'lucide-react';
+import { CalendarCheck, ClipboardList, FileText, Home, KeyRound, LogOut, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
@@ -93,6 +93,14 @@ export function PortalShell() {
               {isParent ? 'Parent portal' : 'Student portal'}
             </p>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Change password"
+            onClick={() => navigate('/account/password')}
+          >
+            <KeyRound className="size-5" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"

@@ -30,6 +30,11 @@ const AdmissionsPage = lazy(() =>
 const ApplyPage = lazy(() =>
   import('../features/admissions/apply-page').then((m) => ({ default: m.ApplyPage })),
 );
+const ChangePasswordPage = lazy(() =>
+  import('../features/account/change-password-page').then((m) => ({
+    default: m.ChangePasswordPage,
+  })),
+);
 const AnnouncementsPage = lazy(() =>
   import('../features/announcements/announcements-page').then((m) => ({
     default: m.AnnouncementsPage,
@@ -245,6 +250,15 @@ export function AppRouter() {
             element={
               <RequireAuth>
                 <ReportCardPage />
+              </RequireAuth>
+            }
+          />
+
+          <Route
+            path="/account/password"
+            element={
+              <RequireAuth>
+                <ChangePasswordPage />
               </RequireAuth>
             }
           />

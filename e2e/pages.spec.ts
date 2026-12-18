@@ -49,6 +49,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/operations', /Operations/],
     ['/admin/communications', /Communications/],
     ['/admin/settings', /Settings/],
+    ['/account/password', /Change password/],
   ];
 
   for (const [path, heading] of routes) {

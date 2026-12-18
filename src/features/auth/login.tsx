@@ -7,7 +7,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { homeForRole, useConfig, useSession } from '../../lib/session';
 
 type LoginResponse = {
-  user: { id: string; role?: string | null };
+  user: { id: string; role?: string | null; mustChangePassword?: boolean };
 };
 
 export function LoginPage() {
@@ -47,7 +47,10 @@ export function LoginPage() {
       }),
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ['session'] });
-      navigate(homeForRole(data.user.role), { replace: true });
+      navigate(
+        data.user.mustChangePassword ? '/account/password' : homeForRole(data.user.role),
+        { replace: true },
+      );
     },
     onError: (cause) => {
       setError(cause instanceof ApiError ? cause.message : 'Something went wrong');

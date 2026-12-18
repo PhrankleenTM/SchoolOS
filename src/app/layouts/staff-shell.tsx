@@ -8,6 +8,7 @@ import {
   ClipboardList,
   FileText,
   GraduationCap,
+  KeyRound,
   LayoutDashboard,
   Layers,
   LogOut,
@@ -298,6 +299,14 @@ export function StaffShell() {
           <p className="truncate px-1 pb-2 text-xs text-muted-foreground">
             {roleLabel(role)}
           </p>
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => navigate('/account/password')}
+          >
+            <KeyRound className="size-5" aria-hidden="true" />
+            Change password
+          </Button>
           <Button
             variant="ghost"
             className="w-full justify-start"

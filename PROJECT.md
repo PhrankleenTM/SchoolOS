@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Loading states on every async button
+- Last completed step: Change password flow for all signed-in users
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -348,6 +348,8 @@ Health check: `GET http://localhost:3001/api/health`.
   but there is no per-role exemption from the window.
 - Student photo upload is not built yet.
 - Printed slips show the registration number only; passwords are shown once at creation.
+- A temporary password sends the user to the Change password page, but they can still
+  navigate away; there is no server-side block until the password is changed.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
 - New staff roles gate the menu and the API, but only teacher and
@@ -371,6 +373,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Change password flow
+- What changed: Added the Change password page (current, new and confirm fields with an
+  inline mismatch error) using the existing `/api/account/change-password` endpoint,
+  routed for any signed-in user. Login now sends a user with a temporary password to that
+  page, and the staff sidebar and portal header link to it. The page shows a notice while
+  a temporary password is in use.
+- Verified: the session returns `mustChangePassword` (true for the demo student), the
+  route passes in the all-pages sweep, and typecheck, lint and build pass.
+- Files touched: src/features/account/change-password-page.tsx, src/app/router.tsx,
+  src/features/auth/login.tsx, src/app/layouts/staff-shell.tsx,
+  src/app/layouts/portal-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Loading states on async buttons
 - What changed: `Button` now has a `loading` prop that shows a spinning loader,
   disables the control and sets `aria-busy`. Every pending-disabled button in the app

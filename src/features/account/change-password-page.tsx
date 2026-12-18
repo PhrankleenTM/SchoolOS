@@ -12,15 +12,21 @@ export function ChangePasswordPage() {
   const { data: session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  const requiresCurrent = Boolean(session && !session.user.mustChangePassword);
 
   const change = useMutation({
     mutationFn: () =>
       apiFetch('/api/account/change-password', {
         method: 'POST',
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify({
+          newPassword,
+          ...(requiresCurrent ? { currentPassword } : {}),
+        }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['session'] });
@@ -31,7 +37,10 @@ export function ChangePasswordPage() {
   });
 
   const mismatch = confirm.length > 0 && confirm !== newPassword;
-  const valid = newPassword.length >= 8 && !mismatch;
+  const valid =
+    newPassword.length >= 8 &&
+    !mismatch &&
+    (!requiresCurrent || currentPassword.length > 0);
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
@@ -58,6 +67,22 @@ export function ChangePasswordPage() {
                 change.mutate();
               }}
             >
+              {requiresCurrent ? (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium" htmlFor="current-password">
+                    Current password
+                  </label>
+                  <Input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    required
+                  />
+                </div>
+              ) : null}
+
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium" htmlFor="new-password">
                   Enter new password

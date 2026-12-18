@@ -125,6 +125,9 @@ accountRoutes.post('/change-password', loadSession, async (c) => {
   if (body.newPassword.length < 8) {
     return c.json({ error: 'New password must be at least 8 characters' }, 400);
   }
+  if (!body.currentPassword && !session.user.mustChangePassword) {
+    return c.json({ error: 'Enter your current password' }, 400);
+  }
 
   const response = body.currentPassword
     ? await auth.api.changePassword({

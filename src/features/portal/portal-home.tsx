@@ -136,6 +136,12 @@ export function PortalHome() {
           </CardContent>
         </Card>
       ) : null}
+
+      <p className="pb-6 text-center text-xs text-muted-foreground">
+        <Link to="/account/password" className="underline">
+          Change password
+        </Link>
+      </p>
     </div>
   );
 }

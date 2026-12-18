@@ -373,6 +373,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Strict password change and portal link cleanup
+- What changed: Users without a temporary password must now enter their current password
+  again (enforced on the API and shown in the form); the simplified new + confirm form
+  remains only while `mustChangePassword` is set. Removed the key icon from the portal
+  header and added a quiet Change password link at the bottom of the portal home.
+- Verified: the admin session (`mustChangePassword` false) got 400 with no current
+  password and 400 with a wrong one. Typecheck, lint and build pass.
+- Files touched: server/src/routes/account.ts,
+  src/features/account/change-password-page.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Password change without the current password
 - What changed: The Change password page now asks only for the new password and a
   confirmation. The API keeps the current-password check when one is sent, but otherwise

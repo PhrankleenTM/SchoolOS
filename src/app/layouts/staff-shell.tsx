@@ -5,6 +5,7 @@ import {
   Boxes,
   Building2,
   CalendarCheck,
+  ChevronDown,
   ClipboardList,
   FileText,
   GraduationCap,
@@ -21,7 +22,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
@@ -168,6 +169,7 @@ const menuGroups: NavGroup[] = [
 
 export function StaffShell() {
   const [open, setOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [stoppingImpersonation, setStoppingImpersonation] = useState(false);
   const { data: config } = useConfig();
@@ -182,14 +184,37 @@ export function StaffShell() {
   )?.impersonatedBy;
   const role = session?.user.role ?? '';
 
-  const items = menuGroups
-    .flatMap((group) => group.items)
-    .filter(
-      (item) =>
-        (!item.roles || item.roles.includes(role)) &&
-        (!item.saasOnly || showPlatform) &&
-        (!item.feature || config?.features?.[item.feature] !== false),
-    );
+  const groups = menuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          (!item.roles || item.roles.includes(role)) &&
+          (!item.saasOnly || showPlatform) &&
+          (!item.feature || config?.features?.[item.feature] !== false),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const primaryItems = groups.find((group) => group.label === 'Overview')?.items ?? [];
+  const dropdownGroups = groups.filter((group) => group.label !== 'Overview');
+
+  useEffect(() => {
+    if (!openGroup) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('[data-nav-menu]')) setOpenGroup(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenGroup(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openGroup]);
 
   async function stopImpersonating() {
     setStoppingImpersonation(true);
@@ -286,41 +311,114 @@ export function StaffShell() {
           aria-label="Main navigation"
           className="hidden border-t border-border/60 md:block"
         >
-          <ul className="flex items-center gap-1 overflow-x-auto px-3 py-1.5">
-            {items.map((item) => (
+          <ul className="flex flex-wrap items-center gap-1 px-3 py-1.5">
+            {primaryItems.map((item) => (
               <li key={item.to}>
                 <NavLink to={item.to} end={item.end} className={linkClass}>
                   {item.label}
                 </NavLink>
               </li>
             ))}
+
+            {dropdownGroups.map((group) => {
+              const only = group.items[0];
+              if (group.items.length === 1 && only) {
+                return (
+                  <li key={group.label}>
+                    <NavLink to={only.to} end={only.end} className={linkClass}>
+                      {only.label}
+                    </NavLink>
+                  </li>
+                );
+              }
+
+              const isOpen = openGroup === group.label;
+              return (
+                <li key={group.label} className="relative" data-nav-menu>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setOpenGroup(isOpen ? null : group.label)}
+                    className="flex min-h-9 items-center gap-1 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    {group.label}
+                    <ChevronDown
+                      className={cn(
+                        'size-4 transition-transform duration-150',
+                        isOpen && 'rotate-180',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {isOpen ? (
+                    <ul
+                      role="menu"
+                      aria-label={group.label}
+                      className="animate-pop absolute left-0 top-full z-40 mt-1 min-w-52 rounded-md border border-border bg-card p-1 shadow-lg"
+                    >
+                      {group.items.map((item) => (
+                        <li key={item.to}>
+                          <NavLink
+                            role="menuitem"
+                            to={item.to}
+                            end={item.end}
+                            onClick={() => setOpenGroup(null)}
+                            className={({ isActive }) =>
+                              cn(
+                                'flex min-h-9 items-center gap-2 rounded px-3 text-sm font-medium transition-colors',
+                                isActive
+                                  ? 'bg-primary text-on-primary'
+                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                              )
+                            }
+                          >
+                            <item.icon className="size-4" aria-hidden="true" />
+                            {item.label}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </nav>
 
         {open ? (
           <nav aria-label="Mobile navigation" className="border-t border-border md:hidden">
-            <ul className="flex max-h-[70vh] flex-col gap-1 overflow-y-auto p-3">
-              {items.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.end}
-                    onClick={() => setOpen(false)}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-primary text-on-primary'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                      )
-                    }
-                  >
-                    <item.icon className="size-5" aria-hidden="true" />
-                    {item.label}
-                  </NavLink>
-                </li>
+            <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto p-3">
+              {groups.map((group) => (
+                <div key={group.label}>
+                  <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {group.label}
+                  </p>
+                  <ul className="flex flex-col gap-1">
+                    {group.items.map((item) => (
+                      <li key={item.to}>
+                        <NavLink
+                          to={item.to}
+                          end={item.end}
+                          onClick={() => setOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
+                              isActive
+                                ? 'bg-primary text-on-primary'
+                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                            )
+                          }
+                        >
+                          <item.icon className="size-5" aria-hidden="true" />
+                          {item.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
+            </div>
           </nav>
         ) : null}
       </header>

@@ -150,7 +150,7 @@ export function PortalShell() {
         ) : null}
 
         <nav aria-label="Portal navigation" className="border-t border-border/60">
-          <ul className="mx-auto flex max-w-3xl items-center gap-1 overflow-x-auto px-3 py-1.5">
+          <ul className="mx-auto flex max-w-3xl flex-wrap items-center gap-1 px-3 py-1.5">
             {visibleNav.map((item) => (
               <li key={item.to}>
                 <NavLink

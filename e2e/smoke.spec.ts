@@ -6,8 +6,8 @@ test('staff can sign in and see the dashboard', async ({ page }) => {
   await page.getByLabel('Password').fill('Staff@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
-  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Students' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'People', exact: true })).toBeVisible();
 });
 
 test('student can sign in and see the portal', async ({ page }) => {
@@ -16,5 +16,5 @@ test('student can sign in and see the portal', async ({ page }) => {
   await page.getByLabel('Password').fill('Student@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
-  await expect(page.getByRole('heading', { name: /Hello/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Hello/ })).toBeVisible({ timeout: 30_000 });
 });

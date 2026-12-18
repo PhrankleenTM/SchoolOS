@@ -373,6 +373,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Grouped navigation menus
+- What changed: The horizontal staff nav is now grouped dropdowns (People, Academics,
+  Finance, Operations, School), with Dashboard and Analytics as direct links and
+  single-item groups rendered as plain links. The mobile menu is grouped too. The portal
+  nav wraps instead of scrolling. Dropdowns close on outside click, Escape and item
+  selection, with `aria-expanded`, `aria-haspopup` and `role="menu"`. The e2e helpers now
+  open the group first, and login waits have longer dev-latency timeouts.
+- Verified: typecheck, lint, build and all 19 e2e tests pass.
+- Files touched: src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  e2e/flows.spec.ts, e2e/smoke.spec.ts, e2e/a11y.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Horizontal navigation across staff and portal
 - What changed: Replaced the staff vertical sidebar and the portal's mobile-only bottom
   bar with one horizontal top navigation in both shells (role- and feature-filtered,

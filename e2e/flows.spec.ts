@@ -8,9 +8,14 @@ async function staffLogin(page: Page) {
   await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
 }
 
+async function openSection(page: Page, group: string, item: string) {
+  await page.getByRole('button', { name: group, exact: true }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
 test('staff can open a student profile and move through its tabs', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Students' }).click();
+  await openSection(page, 'People', 'Students');
   await expect(page.getByRole('heading', { name: 'Students' })).toBeVisible();
 
   await page.locator('tbody tr').first().getByRole('link').first().click();
@@ -34,7 +39,7 @@ test('staff can open a student profile and move through its tabs', async ({ page
 
 test('staff can preview class promotion', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Academics' }).click();
+  await openSection(page, 'Academics', 'Academics');
 
   await page.getByRole('tab', { name: 'Classes' }).click();
   await page.getByRole('button', { name: 'Subjects' }).first().click();
@@ -48,7 +53,7 @@ test('staff can preview class promotion', async ({ page }) => {
 
 test('staff can open the CBT exam builder and the CSV import', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'CBT exams' }).click();
+  await openSection(page, 'Academics', 'CBT exams');
 
   await expect(page.getByRole('heading', { name: 'CBT exams' })).toBeVisible();
   await expect(page.getByText('Import questions (CSV)')).toBeVisible();
@@ -66,7 +71,7 @@ test('staff can open the CBT exam builder and the CSV import', async ({ page }) 
 
 test('staff can open a staff profile', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Staff' }).click();
+  await openSection(page, 'People', 'Staff');
   await page.locator('tbody tr').first().getByRole('link').first().click();
 
   await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
@@ -81,7 +86,7 @@ test('staff can open a staff profile', async ({ page }) => {
 
 test('staff can open the student edit form', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Students' }).click();
+  await openSection(page, 'People', 'Students');
   await page.locator('tbody tr').first().getByRole('link').first().click();
 
   await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
@@ -93,22 +98,22 @@ test('staff can open the student edit form', async ({ page }) => {
 
 test('staff can open admissions', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Admissions' }).click();
+  await openSection(page, 'People', 'Admissions');
   await expect(page.getByRole('heading', { level: 1, name: 'Admissions' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'New application' })).toBeVisible();
 });
 
 test('staff can open the timetable and assignments', async ({ page }) => {
   await staffLogin(page);
-  await page.getByRole('link', { name: 'Academics' }).click();
+  await openSection(page, 'Academics', 'Academics');
   await page.getByRole('tab', { name: 'Timetable' }).click();
   await expect(page.getByRole('heading', { name: 'Timetable' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Assignments' }).click();
+  await openSection(page, 'Academics', 'Assignments');
   await expect(page.getByRole('heading', { level: 1, name: 'Assignments' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'New assignment' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Communications' }).click();
+  await openSection(page, 'School', 'Communications');
   await expect(page.getByRole('heading', { level: 1, name: 'Communications' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Compose' })).toBeVisible();
 });

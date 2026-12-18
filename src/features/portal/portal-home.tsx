@@ -67,12 +67,12 @@ export function PortalHome() {
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="stagger grid gap-3 sm:grid-cols-2">
         {quickLinks.map((link) => (
           <Link
             key={link.to}
             to={link.to}
-            className="flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-4 text-sm font-medium shadow-sm hover:bg-muted"
+            className="card-lift flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-4 text-sm font-medium shadow-sm hover:bg-muted"
           >
             <link.icon className="size-5 text-primary" aria-hidden="true" />
             {link.label}

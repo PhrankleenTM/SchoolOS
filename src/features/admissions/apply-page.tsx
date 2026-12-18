@@ -73,7 +73,7 @@ export function ApplyPage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
-      <div className="w-full max-w-2xl rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
+      <div className="animate-rise w-full max-w-2xl rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
         <h1 className="font-heading text-2xl font-semibold">Apply for admission</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {config?.school?.name ?? 'Send an application to the school office'}

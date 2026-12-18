@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
 import { ROLE_GROUPS, roleLabel } from '../../lib/roles';
@@ -180,6 +180,7 @@ export function StaffShell() {
   const { data: config } = useConfig();
   const { data: session } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const showPlatform = config?.mode === 'saas' && session?.user.role === 'super_admin';
@@ -229,6 +230,10 @@ export function StaffShell() {
         )}
         aria-label="Main navigation"
       >
+        <div
+          className="h-1 w-full bg-gradient-to-r from-primary via-secondary to-accent"
+          aria-hidden="true"
+        />
         <div className="flex h-14 items-center justify-between border-b border-border px-4">
           <span className="font-heading text-lg font-semibold">
             {config?.appName ?? 'SchoolOS'}
@@ -321,7 +326,9 @@ export function StaffShell() {
         </header>
 
         <main id="main-content" className="flex-1 p-4 sm:p-6 print:p-0">
-          <Outlet />
+          <div key={location.pathname} className="animate-page">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

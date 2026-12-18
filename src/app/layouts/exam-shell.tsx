@@ -39,7 +39,9 @@ export function ExamShell() {
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col p-4 sm:p-6">
-        <Outlet />
+        <div className="animate-page">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

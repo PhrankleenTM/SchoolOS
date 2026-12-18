@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, ClipboardList, FileText, Home, LogOut, Receipt } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
@@ -27,6 +27,7 @@ export function PortalShell() {
     }
   });
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const setChild = (id: string) => {
@@ -73,6 +74,10 @@ export function PortalShell() {
         Skip to content
       </a>
       <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3">
+        <div
+          className="-mx-4 -mt-3 mb-3 h-1 bg-gradient-to-r from-primary via-secondary to-accent"
+          aria-hidden="true"
+        />
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">
@@ -119,9 +124,10 @@ export function PortalShell() {
             guardian record to your child.
           </p>
         ) : null}
-        <Outlet context={context} />
+        <div key={location.pathname} className="animate-page">
+          <Outlet context={context} />
+        </div>
       </main>
-
       <nav
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card md:hidden"
         aria-label="Portal navigation"
@@ -136,7 +142,7 @@ export function PortalShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium',
+                    'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-transform duration-150 active:scale-95',
                     isActive ? 'text-primary' : 'text-muted-foreground',
                   )
                 }

@@ -97,7 +97,7 @@ export function AnalyticsPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Students" value={String(data?.students ?? '...')} />
         <Stat label="Staff" value={String(data?.staff ?? '...')} />
         <Stat

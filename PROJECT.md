@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Portal back links and mobile overflow fixes
+- Last completed step: Motion and interaction polish across the UI
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -371,6 +371,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Motion and interaction polish
+- What changed: Added a small motion system in `index.css` (motion tokens, page,
+  rise, fade and pop keyframes, stagger delays, card lift, and reduced-motion support).
+  Applied page transitions to the staff, portal and exam shells, staggered entrances on
+  the dashboards, analytics and portal links, entrance animations on the login and
+  public form, button hover/press effects, input focus transitions, card shadow
+  transitions, and gradient accent bars in the staff sidebar and portal header.
+- Verified: typecheck, lint, build and all 19 e2e tests pass (including the mobile
+  overflow sweep); `prefers-reduced-motion` disables the movement.
+- Files touched: src/index.css, src/components/ui/button.tsx, input.tsx, card.tsx,
+  src/app/layouts/staff-shell.tsx, portal-shell.tsx, exam-shell.tsx,
+  src/features/dashboard/*, src/features/analytics/analytics-page.tsx,
+  src/features/portal/portal-home.tsx, src/features/auth/login.tsx,
+  src/features/admissions/apply-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Portal back links and mobile responsiveness
 - What changed: Added a "Back to portal" link on every portal subpage (attendance,
   results, fees, assignments, timetable, services), since the portal has no sidebar on

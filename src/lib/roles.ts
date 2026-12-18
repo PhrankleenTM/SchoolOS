@@ -80,6 +80,20 @@ export const ROLE_GROUPS = {
     'vice_principal',
     'dean_of_studies',
     'registrar',
+    'exam_officer',
+    'teacher',
+    'counselor',
+    'nurse',
+    'bursar',
+    'accountant',
+  ],
+  admissions: ['super_admin', 'school_admin', 'principal', 'vice_principal', 'registrar'],
+  analytics: [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+    'dean_of_studies',
   ],
 };
 

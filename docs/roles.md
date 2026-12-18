@@ -1,0 +1,54 @@
+# Roles and access
+
+Each staff role has its own login and its own menu. The menu is filtered in the web app
+and the API enforces the same groups (`server/src/lib/roles.ts` for the API,
+`src/lib/roles.ts` and `src/app/layouts/staff-shell.tsx` for the menu).
+
+## Demo logins
+
+Run `npm --workspace server run db:seed-roles` once to create them. The password for all
+of them is `Staff@123`.
+
+| Role | Login |
+|---|---|
+| Principal | `demo.principal@greenfield.test` |
+| Vice principal | `demo.vice_principal@greenfield.test` |
+| Dean of studies | `demo.dean_of_studies@greenfield.test` |
+| Registrar | `demo.registrar@greenfield.test` |
+| Bursar | `demo.bursar@greenfield.test` |
+| Accountant | `demo.accountant@greenfield.test` |
+| Exam officer | `demo.exam_officer@greenfield.test` |
+| Librarian | `demo.librarian@greenfield.test` |
+| Counselor | `demo.counselor@greenfield.test` |
+| Nurse | `demo.nurse@greenfield.test` |
+
+The existing seed accounts are `principal@greenfield.test` (school admin),
+`ada@greenfield.test`, `tunde@greenfield.test` and `grace@greenfield.test` (teachers),
+and `GRE/2026/0001` / `Student@123` for a student.
+
+## What each role sees
+
+Everyone gets the dashboard and announcements. Beyond that:
+
+| Role | Extra workspace |
+|---|---|
+| School admin | Everything, plus Platform in SaaS mode |
+| Principal / Vice principal | Analytics, People, Academics, Finance, Operations, Settings |
+| Dean of studies | Analytics, People, Academics, Assessments, Results, CBT |
+| Registrar | People, Admissions, Academics, Assessments, Results |
+| Exam officer | People, Academics, Assessments, Results, CBT |
+| Teacher | People, Attendance, Assessments, Assignments, Results, CBT |
+| Bursar / Accountant | People, Fees |
+| Librarian | Operations |
+| Counselor / Nurse | People (open a student profile to record support) |
+
+## Notes
+
+- `Operations` is one page with Library, Transport, Hostel and Inventory tabs. A
+  librarian can write library records; transport, hostel and inventory writes are
+  limited to leadership roles.
+- Support records are written from the student profile's Support tab. Behaviour is
+  open to teachers and counsellors, health to nurses, and counselling/plans to
+  counsellors and the dean.
+- Roles are assigned in Staff -> Add staff or Edit staff. Changing a role takes effect
+  on the next sign-in (the session caches the role).

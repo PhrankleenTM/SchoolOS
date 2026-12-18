@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from './api';
+import { ROLE_GROUPS } from './roles';
 
 export type SessionUser = {
   id: string;
@@ -23,13 +24,7 @@ export type PublicConfig = {
   sso?: { google: boolean; microsoft: boolean };
 };
 
-export const STAFF_ROLES = [
-  'super_admin',
-  'school_admin',
-  'bursar',
-  'exam_officer',
-  'teacher',
-];
+export const STAFF_ROLES = ROLE_GROUPS.all;
 
 export function useSession() {
   return useQuery({

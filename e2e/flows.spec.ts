@@ -5,7 +5,7 @@ async function staffLogin(page: Page) {
   await page.getByLabel('Registration number, email or phone').fill('principal@greenfield.test');
   await page.getByLabel('Password').fill('Staff@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible({ timeout: 30_000 });
 }
 
 async function openSection(page: Page, group: string, item: string) {

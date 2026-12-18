@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Grouped dropdown navigation and the complete role catalog
+- Last completed step: Role logins and the access matrix
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -37,8 +37,8 @@ credentials to activate and be tested. Remaining ideas are under Known Issues.
 SMS/
   .opencode/                  (installed skills)
   design-system/schoolos/     (MASTER.md design tokens, page overrides)
-  docs/                       (design-system, permissions, erd, deployment,
-                               saas-vs-single, competitor-gap-analysis)
+  docs/                       (design-system, permissions, roles, erd, deployment,
+                               saas-vs-single, competitor-gap-analysis, remaining-gaps)
   server/                     (Hono API, npm workspace)
     db/migrations/            (SQL migrations: schema, RLS, app role)
     drizzle.config.ts         (Drizzle Kit config)
@@ -355,7 +355,8 @@ Health check: `GET http://localhost:3001/api/health`.
 - New staff roles gate the menu and the API, but only teacher and
   bursar/accountant have dedicated dashboards; principal, vice principal, dean,
   registrar and the support roles share the school dashboard.
-- The demo seed has no principal or bursar account, only an admin and teachers.
+- The demo role accounts come from `db:seed-roles`, not `db:seed`; run it once to
+  create a login for each staff role.
 - Student documents store a URL; uploading files needs the storage provider.
 - Applications are reviewed by staff; the public form creates them with source
   `online` but there is no email confirmation to the applicant yet.
@@ -373,6 +374,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Role logins and the access matrix
+- What changed: Fixed the staff route guard, which still only accepted the original
+  five roles and sent new roles (principal, dean, nurse, bursar...) into a redirect
+  loop; it now uses the full staff catalog. Refined the menu groups so each role sees
+  its workspace (registrar gets Admissions, the dean gets Analytics, support staff and
+  finance can open Students). Added a committed `db:seed-roles` script that provisions
+  one demo login per staff role, `docs/roles.md` with the matrix and credentials, and a
+  role-menu e2e test.
+- Verified: signed in as the demo principal (People, Academics, Fees, Operations, no
+  Platform), a teacher (no Fees or Operations) and the bursar (Fees, no Academics); the
+  new role spec passes.
+- Files touched: src/lib/session.ts, src/lib/roles.ts, src/app/layouts/staff-shell.tsx,
+  server/src/db/seed-roles.ts, server/package.json, docs/roles.md, e2e/roles.spec.ts,
+  e2e/flows.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Grouped navigation menus
 - What changed: The horizontal staff nav is now grouped dropdowns (People, Academics,
   Finance, Operations, School), with Dashboard and Analytics as direct links and

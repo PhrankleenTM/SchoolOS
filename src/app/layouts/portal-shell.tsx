@@ -26,6 +26,7 @@ export function PortalShell() {
       return '';
     }
   });
+  const [signingOut, setSigningOut] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -60,9 +61,14 @@ export function PortalShell() {
   };
 
   async function signOut() {
-    await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
-    await queryClient.invalidateQueries({ queryKey: ['session'] });
-    navigate('/login', { replace: true });
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      navigate('/login', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -87,8 +93,14 @@ export function PortalShell() {
               {isParent ? 'Parent portal' : 'Student portal'}
             </p>
           </div>
-          <Button variant="ghost" size="icon" aria-label="Sign out" onClick={signOut}>
-            <LogOut className="size-5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Sign out"
+            onClick={signOut}
+            loading={signingOut}
+          >
+            {!signingOut ? <LogOut className="size-5" /> : null}
           </Button>
         </div>
 

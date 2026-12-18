@@ -159,6 +159,7 @@ function SchoolDashboard() {
               variant="ghost"
               onClick={() => readAll.mutate()}
               disabled={!notifications.data?.unread}
+              loading={readAll.isPending}
             >
               Mark all read
             </Button>

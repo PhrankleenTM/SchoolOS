@@ -177,6 +177,8 @@ const menuGroups: NavGroup[] = [
 
 export function StaffShell() {
   const [open, setOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [stoppingImpersonation, setStoppingImpersonation] = useState(false);
   const { data: config } = useConfig();
   const { data: session } = useSession();
   const navigate = useNavigate();
@@ -201,18 +203,28 @@ export function StaffShell() {
     .filter((group) => group.items.length > 0);
 
   async function stopImpersonating() {
-    await fetch('/api/auth/admin/stop-impersonating', {
-      method: 'POST',
-      credentials: 'include',
-    });
-    await queryClient.invalidateQueries({ queryKey: ['session'] });
-    navigate('/admin/platform', { replace: true });
+    setStoppingImpersonation(true);
+    try {
+      await fetch('/api/auth/admin/stop-impersonating', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      navigate('/admin/platform', { replace: true });
+    } finally {
+      setStoppingImpersonation(false);
+    }
   }
 
   async function signOut() {
-    await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
-    await queryClient.invalidateQueries({ queryKey: ['session'] });
-    navigate('/login', { replace: true });
+    setSigningOut(true);
+    try {
+      await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' });
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      navigate('/login', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -286,9 +298,14 @@ export function StaffShell() {
           <p className="truncate px-1 pb-2 text-xs text-muted-foreground">
             {roleLabel(role)}
           </p>
-          <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
-            <LogOut className="size-5" aria-hidden="true" />
-            Sign out
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={signOut}
+            loading={signingOut}
+          >
+            {!signingOut ? <LogOut className="size-5" aria-hidden="true" /> : null}
+            {signingOut ? 'Signing out...' : 'Sign out'}
           </Button>
         </div>
       </aside>
@@ -308,8 +325,12 @@ export function StaffShell() {
             <span>
               You are impersonating <strong>{session?.user.name}</strong>.
             </span>
-            <Button variant="ghost" onClick={stopImpersonating}>
-              Stop impersonating
+            <Button
+              variant="ghost"
+              onClick={stopImpersonating}
+              loading={stoppingImpersonation}
+            >
+              {stoppingImpersonation ? 'Stopping...' : 'Stop impersonating'}
             </Button>
           </div>
         ) : null}

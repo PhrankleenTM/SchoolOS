@@ -457,7 +457,7 @@ export function SetupWizard() {
               {step < steps.length - 1 ? (
                 <Button onClick={next}>Continue</Button>
               ) : (
-                <Button onClick={() => submit.mutate()} disabled={submit.isPending}>
+                <Button onClick={() => submit.mutate()} loading={submit.isPending}>
                   <Check className="size-4" aria-hidden="true" />
                   {submit.isPending ? 'Creating school...' : 'Finish setup'}
                 </Button>

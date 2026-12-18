@@ -261,7 +261,7 @@ function TimetableTab() {
                       ))}
                     </select>
                   </div>
-                  <Button type="submit" disabled={!subjectId || create.isPending}>
+                  <Button type="submit" disabled={!subjectId} loading={create.isPending}>
                     <Plus className="size-4" aria-hidden="true" />
                     Add period
                   </Button>
@@ -460,7 +460,7 @@ function SessionsTermsTab() {
                 onChange={(event) => setSessionName(event.target.value)}
                 required
               />
-              <Button type="submit" disabled={createSession.isPending}>
+              <Button type="submit" loading={createSession.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 Add
               </Button>
@@ -562,7 +562,7 @@ function SessionsTermsTab() {
                 <option value="second">Second</option>
                 <option value="third">Third</option>
               </select>
-              <Button type="submit" disabled={createTerm.isPending || !termSessionId}>
+              <Button type="submit" disabled={!termSessionId} loading={createTerm.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 Add
               </Button>
@@ -736,7 +736,7 @@ function ClassesTab() {
                 onChange={(event) => setLevelName(event.target.value)}
                 required
               />
-              <Button type="submit" disabled={createLevel.isPending}>
+              <Button type="submit" loading={createLevel.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 Add
               </Button>
@@ -804,7 +804,7 @@ function ClassesTab() {
                 onChange={(event) => setArm(event.target.value)}
                 required
               />
-              <Button type="submit" disabled={createClass.isPending || !levelId}>
+              <Button type="submit" disabled={!levelId} loading={createClass.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 Add
               </Button>
@@ -891,7 +891,7 @@ function ClassesTab() {
                 <Button
                   variant="secondary"
                   onClick={() => saveClassSubjects.mutate()}
-                  disabled={saveClassSubjects.isPending}
+                  loading={saveClassSubjects.isPending}
                 >
                   {saveClassSubjects.isPending ? 'Saving...' : 'Save subjects'}
                 </Button>
@@ -988,7 +988,7 @@ function SubjectsTab() {
               onChange={(event) => setCode(event.target.value)}
               required
             />
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" loading={create.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Add
             </Button>
@@ -1034,7 +1034,7 @@ function SubjectsTab() {
                   setImportNotice(null);
                   importSubjects.mutate();
                 }}
-                disabled={!csvText.trim() || importSubjects.isPending}
+                disabled={!csvText.trim()} loading={importSubjects.isPending}
               >
                 {importSubjects.isPending ? 'Importing...' : 'Import subjects'}
               </Button>
@@ -1258,7 +1258,7 @@ function PromotionTab() {
 
             <Button
               onClick={() => apply.mutate()}
-              disabled={!canManage || rows.length === 0 || apply.isPending}
+              disabled={!canManage || rows.length === 0} loading={apply.isPending}
             >
               {apply.isPending ? 'Applying...' : `Apply to ${rows.length} students`}
             </Button>

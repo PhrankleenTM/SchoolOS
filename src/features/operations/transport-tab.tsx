@@ -164,7 +164,7 @@ export function TransportTab() {
               value={driverName}
               onChange={(event) => setDriverName(event.target.value)}
             />
-            <Button type="submit" disabled={addRoute.isPending}>
+            <Button type="submit" loading={addRoute.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Add route
             </Button>
@@ -246,7 +246,7 @@ export function TransportTab() {
                 onChange={(event) => setStopName(event.target.value)}
                 required
               />
-              <Button type="submit" variant="secondary" disabled={addStop.isPending}>
+              <Button type="submit" variant="secondary" loading={addStop.isPending}>
                 Add stop
               </Button>
             </form>
@@ -331,7 +331,7 @@ export function TransportTab() {
                   </option>
                 ))}
             </select>
-            <Button type="submit" disabled={assign.isPending}>
+            <Button type="submit" loading={assign.isPending}>
               Assign
             </Button>
           </form>

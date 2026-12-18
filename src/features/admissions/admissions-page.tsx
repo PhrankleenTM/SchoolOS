@@ -202,7 +202,7 @@ export function AdmissionsPage() {
             <Input aria-label="Guardian relationship" placeholder="Relationship" value={form.guardianRelationship} onChange={(event) => setForm({ ...form, guardianRelationship: event.target.value })} />
             <Input aria-label="Application notes" placeholder="Notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
             <div className="flex items-center gap-2 sm:col-span-2">
-              <Button type="submit" disabled={create.isPending || !form.firstName || !form.lastName}>
+              <Button type="submit" disabled={!form.firstName || !form.lastName} loading={create.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 {create.isPending ? 'Saving...' : 'Add application'}
               </Button>
@@ -280,7 +280,7 @@ export function AdmissionsPage() {
                             <input type="checkbox" checked={enrollInvoice} onChange={(event) => setEnrollInvoice(event.target.checked)} />
                             Invoice
                           </label>
-                          <Button variant="secondary" onClick={() => enroll.mutate(row.id)} disabled={!enrollClassId || enroll.isPending}>
+                          <Button variant="secondary" onClick={() => enroll.mutate(row.id)} disabled={!enrollClassId} loading={enroll.isPending}>
                             {enroll.isPending ? 'Enrolling...' : 'Confirm'}
                           </Button>
                         </div>

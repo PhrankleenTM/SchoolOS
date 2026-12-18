@@ -133,7 +133,7 @@ export function ResultsPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => compute.mutate()}
-              disabled={!ready || !canCompute || compute.isPending}
+              disabled={!ready || !canCompute} loading={compute.isPending}
             >
               <Calculator className="size-4" aria-hidden="true" />
               {compute.isPending ? 'Computing...' : 'Compute results'}
@@ -141,7 +141,7 @@ export function ResultsPage() {
             <Button
               variant="secondary"
               onClick={() => publish.mutate()}
-              disabled={!ready || !canPublish || rows.length === 0 || publish.isPending}
+              disabled={!ready || !canPublish || rows.length === 0} loading={publish.isPending}
             >
               <CheckCircle2 className="size-4" aria-hidden="true" />
               {publish.isPending ? 'Publishing...' : 'Publish all'}

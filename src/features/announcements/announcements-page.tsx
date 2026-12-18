@@ -129,7 +129,7 @@ export function AnnouncementsPage() {
                     ))}
                   </select>
                 ) : null}
-                <Button type="submit" disabled={create.isPending}>
+                <Button type="submit" loading={create.isPending}>
                   <Plus className="size-4" aria-hidden="true" />
                   {create.isPending ? 'Sending...' : 'Publish'}
                 </Button>

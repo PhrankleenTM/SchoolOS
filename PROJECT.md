@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Motion and interaction polish across the UI
+- Last completed step: Loading states on every async button
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -371,6 +371,17 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Loading states on async buttons
+- What changed: `Button` now has a `loading` prop that shows a spinning loader,
+  disables the control and sets `aria-busy`. Every pending-disabled button in the app
+  was swept to use it (26 files), and pending states were added to sign-out in the
+  staff and portal shells, stop impersonating, the SSO buttons and mark-all-read.
+  Existing "Saving..." text is kept where it was already there.
+- Verified: typecheck, lint, build and 19 e2e tests pass.
+- Files touched: src/components/ui/button.tsx, 26 feature files, staff and portal
+  shells, login, admin dashboard, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Motion and interaction polish
 - What changed: Added a small motion system in `index.css` (motion tokens, page,
   rise, fade and pop keyframes, stagger delays, card lift, and reduced-motion support).

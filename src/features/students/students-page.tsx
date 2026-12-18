@@ -310,7 +310,7 @@ export function StudentsPage() {
                   setImportResult(null);
                   importStudents.mutate();
                 }}
-                disabled={!csvText.trim() || importStudents.isPending}
+                disabled={!csvText.trim()} loading={importStudents.isPending}
               >
                 {importStudents.isPending ? 'Importing...' : 'Import students'}
               </Button>
@@ -570,7 +570,7 @@ export function StudentsPage() {
               ) : null}
 
               <div className="flex items-center gap-2 sm:col-span-2">
-                <Button type="submit" disabled={create.isPending || update.isPending}>
+                <Button type="submit" loading={create.isPending || update.isPending}>
                   {editingId ? 'Save changes' : 'Create student'}
                 </Button>
                 <Button

@@ -174,7 +174,7 @@ export function SettingsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button type="submit" disabled={save.isPending}>
+              <Button type="submit" loading={save.isPending}>
                 {save.isPending ? 'Saving...' : 'Save settings'}
               </Button>
               {save.isSuccess ? (

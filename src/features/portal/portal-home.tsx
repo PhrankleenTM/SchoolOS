@@ -121,9 +121,7 @@ export function PortalHome() {
                       ? navigate(`/exam/${exam.activeAttemptId}`)
                       : start.mutate(exam.id)
                   }
-                  disabled={
-                    start.isPending || (exam.attempts >= exam.maxAttempts && !exam.activeAttemptId)
-                  }
+                  disabled={(exam.attempts >= exam.maxAttempts && !exam.activeAttemptId)} loading={start.isPending}
                 >
                   {exam.activeAttemptId ? 'Resume' : 'Start'}
                 </Button>

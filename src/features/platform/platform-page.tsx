@@ -193,7 +193,7 @@ export function PlatformPage() {
               onChange={(event) => setForm({ ...form, adminEmail: event.target.value })}
               required
             />
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" loading={create.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               {create.isPending ? 'Creating...' : 'Create school'}
             </Button>
@@ -239,7 +239,7 @@ export function PlatformPage() {
                   <Button
                     variant="ghost"
                     onClick={() => impersonate.mutate(school.id)}
-                    disabled={impersonate.isPending}
+                    loading={impersonate.isPending}
                   >
                     Impersonate
                   </Button>

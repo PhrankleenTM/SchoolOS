@@ -250,7 +250,7 @@ export function CommunicationsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => send.mutate()} disabled={!canSend || send.isPending}>
+              <Button onClick={() => send.mutate()} disabled={!canSend} loading={send.isPending}>
                 <Send className="size-4" aria-hidden="true" />
                 {send.isPending ? 'Sending...' : 'Send'}
               </Button>
@@ -285,7 +285,7 @@ export function CommunicationsPage() {
               <Button
                 variant="secondary"
                 onClick={() => createTemplate.mutate()}
-                disabled={!templateName || !body.trim() || createTemplate.isPending}
+                disabled={!templateName || !body.trim()} loading={createTemplate.isPending}
               >
                 Save current message
               </Button>

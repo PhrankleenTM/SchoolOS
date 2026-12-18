@@ -211,7 +211,7 @@ export function AttendancePage() {
                   <Download className="size-4" aria-hidden="true" />
                   Export CSV
                 </a>
-                <Button onClick={() => save.mutate()} disabled={markedCount === 0 || save.isPending}>
+                <Button onClick={() => save.mutate()} disabled={markedCount === 0} loading={save.isPending}>
                   <Save className="size-4" aria-hidden="true" />
                   {save.isPending ? 'Saving...' : 'Save register'}
                 </Button>

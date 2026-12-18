@@ -127,7 +127,7 @@ export function PortalAssignmentsPage() {
                           onClick={() =>
                             submit.mutate({ id: row.id, content: content.trim() })
                           }
-                          disabled={!content.trim() || submit.isPending}
+                          disabled={!content.trim()} loading={submit.isPending}
                         >
                           {row.submittedAt ? 'Update submission' : 'Submit'}
                         </Button>

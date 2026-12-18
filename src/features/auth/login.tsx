@@ -111,7 +111,7 @@ export function LoginPage() {
             </p>
           ) : null}
 
-          <Button type="submit" disabled={login.isPending} className="w-full">
+          <Button type="submit" loading={login.isPending} className="w-full">
             {login.isPending ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
@@ -124,9 +124,9 @@ export function LoginPage() {
                 variant="secondary"
                 className="w-full"
                 onClick={() => startSso('google')}
-                disabled={Boolean(ssoPending)}
+                loading={ssoPending === 'google'}
               >
-                {ssoPending === 'google' ? 'Opening Google...' : 'Continue with Google'}
+                Continue with Google
               </Button>
             ) : null}
             {config.sso?.microsoft ? (
@@ -134,11 +134,9 @@ export function LoginPage() {
                 variant="secondary"
                 className="w-full"
                 onClick={() => startSso('microsoft')}
-                disabled={Boolean(ssoPending)}
+                loading={ssoPending === 'microsoft'}
               >
-                {ssoPending === 'microsoft'
-                  ? 'Opening Microsoft...'
-                  : 'Continue with Microsoft'}
+                Continue with Microsoft
               </Button>
             ) : null}
             {ssoError ? (

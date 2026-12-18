@@ -151,7 +151,7 @@ export function HostelTab() {
               <option value="male">Boys</option>
               <option value="female">Girls</option>
             </select>
-            <Button type="submit" disabled={addHostel.isPending}>
+            <Button type="submit" loading={addHostel.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Add hostel
             </Button>
@@ -224,7 +224,7 @@ export function HostelTab() {
                 value={capacity}
                 onChange={(event) => setCapacity(event.target.value)}
               />
-              <Button type="submit" variant="secondary" disabled={addRoom.isPending}>
+              <Button type="submit" variant="secondary" loading={addRoom.isPending}>
                 Add room
               </Button>
             </form>
@@ -303,7 +303,7 @@ export function HostelTab() {
               value={bedNumber}
               onChange={(event) => setBedNumber(event.target.value)}
             />
-            <Button type="submit" disabled={allocate.isPending}>
+            <Button type="submit" loading={allocate.isPending}>
               Allocate
             </Button>
           </form>

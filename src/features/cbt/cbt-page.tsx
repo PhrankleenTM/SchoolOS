@@ -189,7 +189,7 @@ export function CbtPage() {
                 onChange={(event) => setBankName(event.target.value)}
                 required
               />
-              <Button type="submit" disabled={createBank.isPending}>
+              <Button type="submit" loading={createBank.isPending}>
                 <Plus className="size-4" aria-hidden="true" />
                 Create bank
               </Button>
@@ -280,7 +280,7 @@ export function CbtPage() {
                         setBankNotice(null);
                         importQuestions.mutate();
                       }}
-                      disabled={!bankCsv.trim() || importQuestions.isPending}
+                      disabled={!bankCsv.trim()} loading={importQuestions.isPending}
                     >
                       {importQuestions.isPending ? 'Importing...' : 'Import questions'}
                     </Button>
@@ -427,7 +427,7 @@ export function CbtPage() {
                     </div>
                   ) : null}
 
-                  <Button type="submit" disabled={createQuestion.isPending}>
+                  <Button type="submit" loading={createQuestion.isPending}>
                     {createQuestion.isPending ? 'Saving...' : 'Save question'}
                   </Button>
                   <ErrorText error={error ?? createQuestion.error} />
@@ -1007,14 +1007,7 @@ function ExamsCard({ bankId }: { bankId: string }) {
 
           <Button
             type="submit"
-            disabled={
-              createExam.isPending ||
-              !title ||
-              !subjectId ||
-              classLevelIds.length === 0 ||
-              durationInvalid ||
-              (questionIds.length === 0 && !csvText.trim() && manualQuestions.length === 0)
-            }
+            disabled={!title || !subjectId || classLevelIds.length === 0 || durationInvalid || (questionIds.length === 0 && !csvText.trim() && manualQuestions.length === 0)} loading={createExam.isPending}
           >
             <Plus className="size-4" aria-hidden="true" />
             {createExam.isPending ? 'Creating...' : 'Create exam'}

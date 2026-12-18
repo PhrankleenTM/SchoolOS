@@ -302,7 +302,7 @@ export function ExamRoom() {
           <Button
             variant={confirming ? 'destructive' : 'secondary'}
             onClick={() => (confirming ? submit.mutate() : setConfirming(true))}
-            disabled={submit.isPending}
+            loading={submit.isPending}
           >
             <Send className="size-4" aria-hidden="true" />
             {confirming ? 'Confirm submit' : 'Submit'}

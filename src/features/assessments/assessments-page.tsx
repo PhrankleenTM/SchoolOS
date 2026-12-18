@@ -213,7 +213,7 @@ export function AssessmentsPage() {
                 {isLocked ? ' (scores locked)' : ''}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => save.mutate()} disabled={isLocked || save.isPending}>
+                <Button onClick={() => save.mutate()} disabled={isLocked} loading={save.isPending}>
                   <Save className="size-4" aria-hidden="true" />
                   {save.isPending ? 'Saving...' : 'Save scores'}
                 </Button>
@@ -221,14 +221,14 @@ export function AssessmentsPage() {
                   <Button
                     variant="secondary"
                     onClick={() => lock.mutate(false)}
-                    disabled={!canUnlock || lock.isPending}
+                    disabled={!canUnlock} loading={lock.isPending}
                     title={canUnlock ? 'Unlock scores' : 'Only an admin or exam officer can unlock'}
                   >
                     <Unlock className="size-4" aria-hidden="true" />
                     Unlock
                   </Button>
                 ) : (
-                  <Button variant="secondary" onClick={() => lock.mutate(true)} disabled={lock.isPending}>
+                  <Button variant="secondary" onClick={() => lock.mutate(true)} loading={lock.isPending}>
                     <Lock className="size-4" aria-hidden="true" />
                     Lock
                   </Button>

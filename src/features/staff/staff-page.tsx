@@ -263,7 +263,7 @@ export function StaffPage() {
               </div>
 
               <div className="flex items-center gap-2 sm:col-span-2">
-                <Button type="submit" disabled={create.isPending || update.isPending}>
+                <Button type="submit" loading={create.isPending || update.isPending}>
                   {editingId ? 'Save changes' : 'Create staff'}
                 </Button>
                 <Button

@@ -823,7 +823,7 @@ export function StudentProfilePage() {
                     ) : null}
 
                     <div className="flex gap-2 sm:col-span-2">
-                      <Button type="submit" disabled={updateStudent.isPending}>
+                      <Button type="submit" loading={updateStudent.isPending}>
                         {updateStudent.isPending ? 'Saving...' : 'Save changes'}
                       </Button>
                       <Button variant="ghost" onClick={() => setEditForm(null)}>
@@ -902,7 +902,7 @@ export function StudentProfilePage() {
                             <Button
                               variant="ghost"
                               onClick={() => resetGuardianPassword.mutate(guardian.userId!)}
-                              disabled={resetGuardianPassword.isPending}
+                              loading={resetGuardianPassword.isPending}
                             >
                               Reset password
                             </Button>
@@ -964,7 +964,7 @@ export function StudentProfilePage() {
                             <Button
                               type="submit"
                               variant="secondary"
-                              disabled={createGuardianAccount.isPending}
+                              loading={createGuardianAccount.isPending}
                             >
                               {createGuardianAccount.isPending ? 'Creating...' : 'Create login'}
                             </Button>
@@ -1161,12 +1161,7 @@ export function StudentProfilePage() {
                 <Button
                   type="submit"
                   variant="secondary"
-                  disabled={
-                    !statement.data?.term ||
-                    !discountForm.name ||
-                    !discountForm.value ||
-                    addDiscount.isPending
-                  }
+                  disabled={!statement.data?.term || !discountForm.name || !discountForm.value} loading={addDiscount.isPending}
                 >
                   Add discount
                 </Button>
@@ -1180,7 +1175,7 @@ export function StudentProfilePage() {
                 <Button
                   variant="ghost"
                   onClick={() => reapplyDiscounts.mutate()}
-                  disabled={!statement.data?.term || reapplyDiscounts.isPending}
+                  disabled={!statement.data?.term} loading={reapplyDiscounts.isPending}
                 >
                   {reapplyDiscounts.isPending
                     ? 'Reapplying...'
@@ -1553,7 +1548,7 @@ export function StudentProfilePage() {
                 }
               />
               <div className="flex items-center gap-2">
-                <Button type="submit" disabled={addDocument.isPending}>
+                <Button type="submit" loading={addDocument.isPending}>
                   {addDocument.isPending ? 'Saving...' : 'Add document'}
                 </Button>
                 {addDocument.error ? (

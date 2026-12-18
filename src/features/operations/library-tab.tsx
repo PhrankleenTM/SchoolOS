@@ -143,7 +143,7 @@ export function LibraryTab() {
               value={copies}
               onChange={(event) => setCopies(event.target.value)}
             />
-            <Button type="submit" disabled={addBook.isPending}>
+            <Button type="submit" loading={addBook.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Add book
             </Button>
@@ -244,7 +244,7 @@ export function LibraryTab() {
               onChange={(event) => setDueAt(event.target.value)}
               required
             />
-            <Button type="submit" disabled={issue.isPending}>
+            <Button type="submit" loading={issue.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Issue book
             </Button>
@@ -301,7 +301,7 @@ export function LibraryTab() {
                         <Button
                           variant="secondary"
                           onClick={() => returnLoan.mutate(loan.id)}
-                          disabled={returnLoan.isPending}
+                          loading={returnLoan.isPending}
                         >
                           Return
                         </Button>

@@ -232,7 +232,7 @@ export function ApplyPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <Button type="submit" disabled={submit.isPending}>
+            <Button type="submit" loading={submit.isPending}>
               {submit.isPending ? 'Submitting...' : 'Submit application'}
             </Button>
             <Link to="/login" className="text-sm text-muted-foreground underline">

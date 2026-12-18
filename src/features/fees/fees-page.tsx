@@ -216,7 +216,7 @@ export function FeesPage() {
           <Button
             variant="secondary"
             onClick={() => generate.mutate()}
-            disabled={!classId || !effectiveTermId || generate.isPending}
+            disabled={!classId || !effectiveTermId} loading={generate.isPending}
           >
             <Plus className="size-4" aria-hidden="true" />
             {generate.isPending ? 'Generating...' : 'Generate for class'}
@@ -333,7 +333,7 @@ export function FeesPage() {
                   onChange={(event) => setPayReference(event.target.value)}
                 />
               </div>
-              <Button type="submit" disabled={recordPayment.isPending}>
+              <Button type="submit" loading={recordPayment.isPending}>
                 {recordPayment.isPending ? 'Saving...' : 'Save payment'}
               </Button>
               <Button variant="ghost" onClick={() => setPaying(null)}>
@@ -432,7 +432,7 @@ export function FeesPage() {
                 <Plus className="size-4" aria-hidden="true" />
                 Add item
               </Button>
-              <Button type="submit" disabled={createStructure.isPending || !levelId}>
+              <Button type="submit" disabled={!levelId} loading={createStructure.isPending}>
                 {createStructure.isPending ? 'Saving...' : 'Save structure'}
               </Button>
             </div>
@@ -857,7 +857,7 @@ function ExpensesCard() {
             value={spentAt}
             onChange={(event) => setSpentAt(event.target.value)}
           />
-          <Button type="submit" disabled={create.isPending}>
+          <Button type="submit" loading={create.isPending}>
             <Plus className="size-4" aria-hidden="true" />
             Add expense
           </Button>

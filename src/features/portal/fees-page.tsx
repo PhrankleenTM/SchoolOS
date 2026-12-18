@@ -108,7 +108,7 @@ export function PortalFeesPage() {
                       <Button
                         variant="secondary"
                         onClick={() => pay.mutate(invoice.id)}
-                        disabled={pay.isPending}
+                        loading={pay.isPending}
                       >
                         {pay.isPending ? 'Starting...' : 'Pay online'}
                       </Button>

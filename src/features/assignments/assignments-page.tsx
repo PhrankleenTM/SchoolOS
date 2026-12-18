@@ -261,9 +261,7 @@ export function AssignmentsPage() {
             <div className="flex items-center gap-2 sm:col-span-2">
               <Button
                 type="submit"
-                disabled={
-                  create.isPending || !classId || !subjectId || !title || !effectiveTermId
-                }
+                disabled={!classId || !subjectId || !title || !effectiveTermId} loading={create.isPending}
               >
                 <Plus className="size-4" aria-hidden="true" />
                 {create.isPending ? 'Creating...' : 'Create assignment'}
@@ -393,7 +391,7 @@ export function AssignmentsPage() {
                                   {submission && draft ? (
                                     <Button
                                       variant="secondary"
-                                      disabled={grade.isPending || draft.score === ''}
+                                      disabled={draft.score === ''} loading={grade.isPending}
                                       onClick={() =>
                                         grade.mutate({
                                           id: submission.id,

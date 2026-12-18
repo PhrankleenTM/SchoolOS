@@ -161,7 +161,7 @@ export function InventoryTab() {
               value={reorderLevel}
               onChange={(event) => setReorderLevel(event.target.value)}
             />
-            <Button type="submit" disabled={addItem.isPending}>
+            <Button type="submit" loading={addItem.isPending}>
               <Plus className="size-4" aria-hidden="true" />
               Add item
             </Button>
@@ -265,7 +265,7 @@ export function InventoryTab() {
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
-              <Button type="submit" variant="secondary" disabled={move.isPending || !moveQuantity}>
+              <Button type="submit" variant="secondary" disabled={!moveQuantity} loading={move.isPending}>
                 Save movement
               </Button>
             </form>

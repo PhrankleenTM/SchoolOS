@@ -1,7 +1,8 @@
+import argon2 from 'argon2';
 import { and, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { auth, authDb } from '../auth.js';
-import { auditLogs, users } from '../db/schema/index.js';
+import { accounts, auditLogs, users } from '../db/schema/index.js';
 import { withTenant } from '../lib/tenant.js';
 import { loadSession } from '../middleware/session.js';
 import type { AppEnv } from '../types.js';
@@ -118,32 +119,76 @@ accountRoutes.post('/change-password', loadSession, async (c) => {
     newPassword?: string;
   } | null;
 
-  if (!body?.currentPassword || !body.newPassword) {
-    return c.json({ error: 'Current and new password are required' }, 400);
+  if (!body?.newPassword) {
+    return c.json({ error: 'A new password is required' }, 400);
   }
   if (body.newPassword.length < 8) {
     return c.json({ error: 'New password must be at least 8 characters' }, 400);
   }
 
-  const response = await auth.api.changePassword({
-    body: { currentPassword: body.currentPassword, newPassword: body.newPassword },
-    headers: c.req.raw.headers,
-    asResponse: true,
-  });
+  const response = body.currentPassword
+    ? await auth.api.changePassword({
+        body: { currentPassword: body.currentPassword, newPassword: body.newPassword },
+        headers: c.req.raw.headers,
+        asResponse: true,
+      })
+    : null;
 
-  if (response.ok) {
-    await authDb
-      .update(users)
-      .set({ mustChangePassword: false })
-      .where(eq(users.id, session.user.id));
-    if (schoolId) {
-      await withTenant({ schoolId, userId: session.user.id, role: 'super_admin' }, async (tx) => {
-        await tx
-          .insert(auditLogs)
-          .values({ schoolId, userId: session.user.id, action: 'password_changed' });
-      });
+  if (response) {
+    if (response.ok) {
+      await authDb
+        .update(users)
+        .set({ mustChangePassword: false })
+        .where(eq(users.id, session.user.id));
+      if (schoolId) {
+        await withTenant(
+          { schoolId, userId: session.user.id, role: 'super_admin' },
+          async (tx) => {
+            await tx
+              .insert(auditLogs)
+              .values({ schoolId, userId: session.user.id, action: 'password_changed' });
+          },
+        );
+      }
     }
+    return response;
   }
 
-  return response;
+  // No current password supplied: the active session authorizes the change.
+  const hash = await argon2.hash(body.newPassword, { type: argon2.argon2id });
+  const [account] = await authDb
+    .select()
+    .from(accounts)
+    .where(eq(accounts.userId, session.user.id))
+    .limit(1);
+
+  if (account) {
+    await authDb
+      .update(accounts)
+      .set({ password: hash, ...(schoolId ? { schoolId } : {}) })
+      .where(eq(accounts.id, account.id));
+  } else {
+    await authDb.insert(accounts).values({
+      userId: session.user.id,
+      accountId: session.user.id,
+      providerId: 'credential',
+      password: hash,
+      ...(schoolId ? { schoolId } : {}),
+    });
+  }
+
+  await authDb
+    .update(users)
+    .set({ mustChangePassword: false, failedLoginAttempts: 0, lockedUntil: null })
+    .where(eq(users.id, session.user.id));
+
+  if (schoolId) {
+    await withTenant({ schoolId, userId: session.user.id, role: 'super_admin' }, async (tx) => {
+      await tx
+        .insert(auditLogs)
+        .values({ schoolId, userId: session.user.id, action: 'password_changed' });
+    });
+  }
+
+  return c.json({ ok: true });
 });

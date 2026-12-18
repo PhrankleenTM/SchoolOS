@@ -12,7 +12,6 @@ export function ChangePasswordPage() {
   const { data: session } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +20,7 @@ export function ChangePasswordPage() {
     mutationFn: () =>
       apiFetch('/api/account/change-password', {
         method: 'POST',
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify({ newPassword }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['session'] });
@@ -32,7 +31,7 @@ export function ChangePasswordPage() {
   });
 
   const mismatch = confirm.length > 0 && confirm !== newPassword;
-  const valid = currentPassword.length > 0 && newPassword.length >= 8 && !mismatch;
+  const valid = newPassword.length >= 8 && !mismatch;
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
@@ -60,22 +59,8 @@ export function ChangePasswordPage() {
               }}
             >
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium" htmlFor="current-password">
-                  Current password
-                </label>
-                <Input
-                  id="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium" htmlFor="new-password">
-                  New password
+                  Enter new password
                 </label>
                 <Input
                   id="new-password"
@@ -94,7 +79,7 @@ export function ChangePasswordPage() {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-medium" htmlFor="confirm-password">
-                  Confirm new password
+                  Confirm password
                 </label>
                 <Input
                   id="confirm-password"

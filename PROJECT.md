@@ -373,6 +373,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Password change without the current password
+- What changed: The Change password page now asks only for the new password and a
+  confirmation. The API keeps the current-password check when one is sent, but otherwise
+  updates the credential hash from the authenticated session, clears
+  `mustChangePassword` and the lockout counters, and writes an audit entry.
+- Verified: with a throwaway user, changing TempPass@123 to FreshPass@456 returned ok,
+  the session flag cleared, the new password logged in and the old one returned 401. The
+  test user was removed. Typecheck, lint and build pass.
+- Files touched: server/src/routes/account.ts,
+  src/features/account/change-password-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Change password flow
 - What changed: Added the Change password page (current, new and confirm fields with an
   inline mismatch error) using the existing `/api/account/change-password` endpoint,

@@ -193,4 +193,10 @@
   .card-lift:hover {
     transform: none;
   }
+
+  /* A loading spinner is essential feedback, so it keeps turning. */
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
 }

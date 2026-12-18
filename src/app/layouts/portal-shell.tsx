@@ -1,5 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, ClipboardList, FileText, Home, LogOut, Receipt } from 'lucide-react';
+import {
+  Bus,
+  CalendarCheck,
+  ClipboardList,
+  Clock,
+  FileText,
+  Home,
+  KeyRound,
+  LogOut,
+  Receipt,
+} from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
@@ -12,8 +22,10 @@ const navItems = [
   { to: '/portal', label: 'Home', icon: Home, end: true },
   { to: '/portal/assignments', label: 'Work', icon: ClipboardList, feature: 'assignments' },
   { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
+  { to: '/portal/timetable', label: 'Timetable', icon: Clock },
   { to: '/portal/results', label: 'Results', icon: FileText },
   { to: '/portal/fees', label: 'Fees', icon: Receipt, feature: 'fees' },
+  { to: '/portal/services', label: 'Services', icon: Bus },
 ];
 
 export function PortalShell() {
@@ -71,20 +83,25 @@ export function PortalShell() {
     }
   }
 
+  const visibleNav = navItems.filter(
+    (item) => !item.feature || config?.features?.[item.feature] !== false,
+  );
+
   return (
-    <div className="min-h-screen bg-background pb-20 text-foreground md:pb-0">
+    <div className="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-20 border-b border-border bg-card px-4 py-3">
+
+      <header className="sticky top-0 z-20 border-b border-border bg-card">
         <div
-          className="-mx-4 -mt-3 mb-3 h-1 bg-gradient-to-r from-primary via-secondary to-accent"
+          className="h-1 bg-gradient-to-r from-primary via-secondary to-accent"
           aria-hidden="true"
         />
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2">
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">
               {config?.school?.name ?? 'School'}
@@ -93,19 +110,23 @@ export function PortalShell() {
               {isParent ? 'Parent portal' : 'Student portal'}
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Sign out"
-            onClick={signOut}
-            loading={signingOut}
-          >
-            {!signingOut ? <LogOut className="size-5" /> : null}
-          </Button>
+
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" onClick={() => navigate('/account/password')}>
+              <KeyRound className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Change password</span>
+            </Button>
+            <Button variant="ghost" onClick={signOut} loading={signingOut}>
+              {!signingOut ? <LogOut className="size-4" aria-hidden="true" /> : null}
+              <span className="hidden sm:inline">
+                {signingOut ? 'Signing out...' : 'Sign out'}
+              </span>
+            </Button>
+          </div>
         </div>
 
         {children.length > 1 ? (
-          <div className="mx-auto mt-2 max-w-2xl">
+          <div className="mx-auto max-w-3xl px-4 pb-2">
             <label className="sr-only" htmlFor="portal-child">
               Select child
             </label>
@@ -123,13 +144,36 @@ export function PortalShell() {
             </select>
           </div>
         ) : activeChild ? (
-          <p className="mx-auto mt-1 max-w-2xl truncate text-xs text-muted-foreground">
+          <p className="mx-auto max-w-3xl truncate px-4 pb-2 text-xs text-muted-foreground">
             {activeChild.name} · {childClass(activeChild)}
           </p>
         ) : null}
+
+        <nav aria-label="Portal navigation" className="border-t border-border/60">
+          <ul className="mx-auto flex max-w-3xl items-center gap-1 overflow-x-auto px-3 py-1.5">
+            {visibleNav.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex min-h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-primary text-on-primary'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    )
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-2xl p-4">
+      <main id="main-content" className="mx-auto max-w-3xl p-4 sm:p-6">
         {childrenQuery.isSuccess && children.length === 0 ? (
           <p className="mb-4 rounded-md border border-border bg-muted px-4 py-3 text-sm">
             No student is linked to this account yet. Ask the school office to link your
@@ -140,32 +184,6 @@ export function PortalShell() {
           <Outlet context={context} />
         </div>
       </main>
-      <nav
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card md:hidden"
-        aria-label="Portal navigation"
-      >
-        <ul className="grid grid-cols-5">
-          {navItems
-            .filter((item) => !item.feature || config?.features?.[item.feature] !== false)
-            .map((item) => (
-            <li key={item.to}>
-              <NavLink
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-transform duration-150 active:scale-95',
-                    isActive ? 'text-primary' : 'text-muted-foreground',
-                  )
-                }
-              >
-                <item.icon className="size-5" aria-hidden="true" />
-                {item.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
     </div>
   );
 }

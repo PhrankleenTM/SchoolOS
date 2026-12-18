@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Change password flow for all signed-in users
+- Last completed step: Grouped dropdown navigation and the complete role catalog
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 

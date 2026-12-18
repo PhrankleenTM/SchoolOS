@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { PortalBack } from '../../components/portal-back';
 import { apiFetch } from '../../lib/api';
 import { usePortalContext } from '../../lib/portal';
 import { useState } from 'react';
@@ -54,6 +55,7 @@ export function PortalAssignmentsPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PortalBack />
       <h1 className="font-heading text-xl font-semibold">
         {activeChild?.isSelf ? 'My assignments' : `${activeChild?.name ?? 'Student'} — assignments`}
       </h1>

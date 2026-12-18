@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '../../components/ui/card';
+import { PortalBack } from '../../components/portal-back';
 import { apiFetch } from '../../lib/api';
 import { usePortalContext } from '../../lib/portal';
 
@@ -35,6 +36,7 @@ export function PortalResultsPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PortalBack />
       <h1 className="font-heading text-xl font-semibold">
         {activeChild?.isSelf
           ? 'My results'

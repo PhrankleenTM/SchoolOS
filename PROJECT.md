@@ -11,8 +11,8 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 
 ## 2. Current Status
 - Stage: Testing
-- Last updated: 2026-12-17
-- Last completed step: Student online payment entry point
+- Last updated: 2026-12-18
+- Last completed step: Portal back links and mobile overflow fixes
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -371,6 +371,20 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Portal back links and mobile responsiveness
+- What changed: Added a "Back to portal" link on every portal subpage (attendance,
+  results, fees, assignments, timetable, services), since the portal has no sidebar on
+  desktop. Fixed horizontal overflow by giving grids that only had large-screen columns
+  an explicit `grid-cols-1` (Academics, fee reports), and made the portal fee cards stack
+  below 360px with wrapping money text and a wrapping invoice row.
+- Verified: a new Playwright mobile sweep at 375x667 checks every staff and portal page
+  for horizontal overflow (document and body scroll width). All 19 e2e tests pass and
+  the build passes.
+- Files touched: src/components/portal-back.tsx, src/features/portal/*,
+  src/features/academics/academics-page.tsx, src/features/fees/fees-page.tsx,
+  e2e/mobile.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-17 Student online payment entry point
 - What changed: The portal fees page now has a Pay online action on each unpaid
   invoice that starts checkout and redirects to the provider. The portal role gate now

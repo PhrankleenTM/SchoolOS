@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { PortalBack } from '../../components/portal-back';
 import { apiFetch } from '../../lib/api';
 import { usePortalContext } from '../../lib/portal';
 
@@ -43,6 +44,7 @@ export function PortalTimetablePage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PortalBack />
       <div>
         <h1 className="font-heading text-xl font-semibold">
           {activeChild?.isSelf

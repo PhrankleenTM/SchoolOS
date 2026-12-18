@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
+import { PortalBack } from '../../components/portal-back';
 import { ApiError, apiFetch } from '../../lib/api';
 import { usePortalContext } from '../../lib/portal';
 
@@ -52,11 +53,12 @@ export function PortalFeesPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PortalBack />
       <h1 className="font-heading text-xl font-semibold">
         {activeChild?.isSelf ? 'My fees' : `${activeChild?.name ?? 'Student'} — fees`}
       </h1>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-3">
         {[
           { label: 'Billed', value: summary.expected },
           { label: 'Paid', value: summary.paid },
@@ -67,7 +69,9 @@ export function PortalFeesPage() {
               <CardTitle className="text-xs text-muted-foreground">{card.label}</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="font-heading text-lg font-semibold">{naira(card.value)}</p>
+              <p className="break-words font-heading text-base font-semibold sm:text-lg">
+                {naira(card.value)}
+              </p>
             </CardContent>
           </Card>
         ))}
@@ -90,7 +94,7 @@ export function PortalFeesPage() {
           {data?.invoices.map((invoice) => (
             <li key={invoice.id}>
               <Card>
-                <CardContent className="flex items-center justify-between gap-3 pt-6">
+                <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
                   <div>
                     <p className="font-medium">{invoice.invoiceNumber}</p>
                     <p className="text-xs text-muted-foreground">

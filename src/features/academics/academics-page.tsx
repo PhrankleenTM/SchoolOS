@@ -439,7 +439,7 @@ function SessionsTermsTab() {
   const sessionNames = new Map((sessions.data ?? []).map((row) => [row.id, row.name]));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>Sessions</CardTitle>
@@ -715,7 +715,7 @@ function ClassesTab() {
   });
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>Class levels</CardTitle>

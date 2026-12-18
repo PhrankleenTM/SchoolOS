@@ -577,7 +577,7 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
   });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <CardTitle>Collection report</CardTitle>

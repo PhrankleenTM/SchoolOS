@@ -373,6 +373,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-18 Horizontal navigation across staff and portal
+- What changed: Replaced the staff vertical sidebar and the portal's mobile-only bottom
+  bar with one horizontal top navigation in both shells (role- and feature-filtered,
+  scrollable on small screens, with a mobile menu in the staff app). The portal nav now
+  includes every portal page. Change password and Sign out sit together in the header
+  account cluster on both, with loading states.
+- Verified: typecheck, lint, build and all 19 e2e tests (including the mobile overflow
+  sweep) pass.
+- Files touched: src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Strict password change and portal link cleanup
 - What changed: Users without a temporary password must now enter their current password
   again (enforced on the API and shown in the form); the simplified new + confirm form

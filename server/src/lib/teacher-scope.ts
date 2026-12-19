@@ -1,16 +1,21 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { classes, teacherAssignments } from '../db/schema/index.js';
 import type { TenantDb } from './tenant.js';
 
 /**
- * The classes a teacher is responsible for: every class they have a subject
- * assignment in, plus any class where they are the class teacher.
+ * The classes a teacher is responsible for: every class with an approved
+ * subject assignment, plus any class where they are the form teacher.
  */
 export async function teacherClassIds(tx: TenantDb, teacherId: string): Promise<string[]> {
   const assigned = await tx
     .select({ classId: teacherAssignments.classId })
     .from(teacherAssignments)
-    .where(eq(teacherAssignments.teacherId, teacherId));
+    .where(
+      and(
+        eq(teacherAssignments.teacherId, teacherId),
+        eq(teacherAssignments.status, 'approved'),
+      ),
+    );
   const homeroom = await tx
     .select({ id: classes.id })
     .from(classes)

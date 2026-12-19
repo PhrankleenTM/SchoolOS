@@ -23,6 +23,7 @@ import {
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { ROLE_LABELS } from '../../lib/roles';
+import { useSession } from '../../lib/session';
 
 type Statement = {
   profile: {
@@ -54,6 +55,7 @@ type Statement = {
     subjectName: string;
     termName: string;
     termIsCurrent: boolean;
+    status: string;
   }[];
   activity: { id: string; action: string; entity: string | null; createdAt: string }[];
 };
@@ -87,6 +89,15 @@ function Stat({
 export function StaffProfilePage() {
   const { id } = useParams();
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
+  const role = session?.user.role ?? '';
+  const canAssign = [
+    'dean_of_studies',
+    'principal',
+    'school_admin',
+    'super_admin',
+  ].includes(role);
+  const canApprove = ['principal', 'school_admin', 'super_admin'].includes(role);
   const [tab, setTab] = useState<Tab>('Overview');
   const [assignClassId, setAssignClassId] = useState('');
   const [assignSubjectId, setAssignSubjectId] = useState('');
@@ -131,6 +142,15 @@ export function StaffProfilePage() {
   const removeAssignment = useMutation({
     mutationFn: (assignmentId: string) =>
       apiFetch(`/api/staff/assignments/${assignmentId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff-statement', id] }),
+  });
+
+  const decideAssignment = useMutation({
+    mutationFn: ({ assignmentId, status }: { assignmentId: string; status: string }) =>
+      apiFetch(`/api/staff/assignments/${assignmentId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff-statement', id] }),
   });
 
@@ -271,6 +291,7 @@ export function StaffProfilePage() {
             <CardTitle>Class and subject assignments</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {canAssign ? (
             <form
               className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"
               onSubmit={(event) => {
@@ -349,6 +370,7 @@ export function StaffProfilePage() {
                 </p>
               ) : null}
             </form>
+            ) : null}
 
             <Table>
               <TableHeader>
@@ -356,6 +378,7 @@ export function StaffProfilePage() {
                   <TableHead>Term</TableHead>
                   <TableHead>Class</TableHead>
                   <TableHead>Subject</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -381,7 +404,47 @@ export function StaffProfilePage() {
                         {row.levelName} {row.className}
                       </TableCell>
                       <TableCell>{row.subjectName}</TableCell>
+                      <TableCell>
+                        <span
+                          className={cn(
+                            'rounded-full px-2 py-0.5 text-xs capitalize',
+                            row.status === 'approved'
+                              ? 'bg-primary/10 text-primary'
+                              : row.status === 'rejected'
+                                ? 'bg-destructive/10 text-destructive'
+                                : 'bg-muted text-muted-foreground',
+                          )}
+                        >
+                          {row.status}
+                        </span>
+                      </TableCell>
                       <TableCell className="text-right">
+                        {canApprove && row.status === 'pending' ? (
+                          <>
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                decideAssignment.mutate({
+                                  assignmentId: row.id,
+                                  status: 'approved',
+                                })
+                              }
+                            >
+                              Approve
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                decideAssignment.mutate({
+                                  assignmentId: row.id,
+                                  status: 'rejected',
+                                })
+                              }
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="icon"

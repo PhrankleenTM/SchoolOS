@@ -255,7 +255,10 @@ academicsRoutes.delete('/classes/:id', admin, async (c) => {
   return c.json({ ok: true });
 });
 
-academicsRoutes.patch('/classes/:id', admin, async (c) => {
+academicsRoutes.patch(
+  '/classes/:id',
+  requireRole('principal', 'school_admin', 'super_admin'),
+  async (c) => {
   const parsed = z
     .object({
       classTeacherId: z.string().uuid().nullable().optional(),

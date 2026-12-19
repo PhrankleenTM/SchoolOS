@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Attendance limited to the form class
+- Last completed step: Assignment approval workflow (dean proposes, principal approves)
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,26 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Assignment approval workflow
+- What changed: `teacher_assignments` gained a status (approved, pending, rejected) with
+  requester/approver fields (migration 0016). The dean of studies creates pending subject
+  assignments; the principal approves or rejects them, and only approved assignments
+  grant a teacher access. Form-teacher assignment is limited to the principal (or school
+  admin). The staff profile shows status badges with approve/reject, the Classes
+  form-teacher control is read-only for other roles, and the Attendance picker explains
+  when no form class is assigned.
+- Verified live: a dean-created assignment was pending and invisible to the teacher; the
+  dean could not set a form teacher (403); the principal approved it (the teacher saw the
+  class), rejected it (the teacher lost it), and set a form teacher. Everything was
+  cleaned up.
+- Files touched: server/src/db/schema/people.ts,
+  server/db/migrations/0016_pink_blazing_skull.sql, server/src/lib/teacher-scope.ts,
+  server/src/routes/staff.ts, server/src/routes/academics.ts,
+  src/features/staff/staff-profile-page.tsx,
+  src/features/academics/academics-page.tsx,
+  src/features/attendance/attendance-page.tsx, docs/roles.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Attendance limited to the form class
 - What changed: The Attendance page now lists only classes where a teacher is the form
   teacher, and the teacher dashboard's "Attendance today" uses homeroom classes (with

@@ -127,6 +127,9 @@ export function AttendancePage() {
   });
 
   const rows = roster.data?.rows ?? [];
+  const formClasses = (classes.data ?? []).filter(
+    (row) => !isTeacher || row.classTeacherId === session?.user.id,
+  );
   const markedCount = rows.filter((row) => effective(row.studentId)).length;
   const localCounts = rows.reduce<Record<string, number>>((accumulator, row) => {
     const status = effective(row.studentId);
@@ -166,6 +169,11 @@ export function AttendancePage() {
                   </option>
                 ))}
             </select>
+            {isTeacher && formClasses.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No form class is assigned to you. Ask the principal to assign one.
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground" htmlFor="att-date">

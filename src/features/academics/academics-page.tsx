@@ -635,6 +635,10 @@ function SessionsTermsTab() {
 
 function ClassesTab() {
   const canManage = useCanManage();
+  const { data: session } = useSession();
+  const canAssignFormTeacher = ['principal', 'school_admin', 'super_admin'].includes(
+    session?.user.role ?? '',
+  );
   const queryClient = useQueryClient();
   const [levelName, setLevelName] = useState('');
   const [levelId, setLevelId] = useState('');
@@ -850,24 +854,28 @@ function ClassesTab() {
                       {row.levelName} {row.name}
                     </TableCell>
                     <TableCell>
-                      <select
-                        aria-label={`Form teacher for ${row.levelName} ${row.name}`}
-                        className="h-11 w-full min-w-40 rounded-md border border-border bg-card px-2 text-sm"
-                        value={row.classTeacherId ?? ''}
-                        onChange={(event) =>
-                          setFormTeacher.mutate({
-                            id: row.id,
-                            classTeacherId: event.target.value || null,
-                          })
-                        }
-                      >
-                        <option value="">None</option>
-                        {(staffOptions.data?.rows ?? []).map((member) => (
-                          <option key={member.userId} value={member.userId}>
-                            {member.name}
-                          </option>
-                        ))}
-                      </select>
+                      {canAssignFormTeacher ? (
+                        <select
+                          aria-label={`Form teacher for ${row.levelName} ${row.name}`}
+                          className="h-11 w-full min-w-40 rounded-md border border-border bg-card px-2 text-sm"
+                          value={row.classTeacherId ?? ''}
+                          onChange={(event) =>
+                            setFormTeacher.mutate({
+                              id: row.id,
+                              classTeacherId: event.target.value || null,
+                            })
+                          }
+                        >
+                          <option value="">None</option>
+                          {(staffOptions.data?.rows ?? []).map((member) => (
+                            <option key={member.userId} value={member.userId}>
+                              {member.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-sm">{row.classTeacherName ?? 'None'}</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       {canManage ? (

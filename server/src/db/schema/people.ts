@@ -111,6 +111,10 @@ export const teacherAssignments = pgTable(
     termId: uuid('term_id')
       .notNull()
       .references(() => terms.id, { onDelete: 'cascade' }),
+    status: text('status').notNull().default('approved'),
+    requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedBy: uuid('approved_by').references(() => users.id, { onDelete: 'set null' }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
     ...timestamps(),
   },
   (t) => [

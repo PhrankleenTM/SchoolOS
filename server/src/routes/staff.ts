@@ -132,6 +132,7 @@ staffRoutes.get('/:id/statement', async (c) => {
       subjectName: subjects.name,
       termName: terms.name,
       termIsCurrent: terms.isCurrent,
+      status: teacherAssignments.status,
     })
     .from(teacherAssignments)
     .innerJoin(classes, eq(teacherAssignments.classId, classes.id))
@@ -302,38 +303,107 @@ staffRoutes.delete('/assignments/:id', admin, async (c) => {
   return c.json({ ok: true });
 });
 
-staffRoutes.post('/:id/assignments', admin, async (c) => {
-  const parsed = z
-    .object({
-      classId: z.string().uuid(),
-      subjectId: z.string().uuid(),
-      termId: z.string().uuid(),
-    })
-    .safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+staffRoutes.post(
+  '/:id/assignments',
+  requireRole('dean_of_studies', 'principal', 'school_admin', 'super_admin'),
+  async (c) => {
+    const parsed = z
+      .object({
+        classId: z.string().uuid(),
+        subjectId: z.string().uuid(),
+        termId: z.string().uuid(),
+      })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
-  const tx = c.get('db');
-  const [profile] = await tx
-    .select()
-    .from(staff)
-    .where(eq(staff.id, c.req.param('id')))
-    .limit(1);
-  if (!profile) return c.json({ error: 'Not found' }, 404);
+    const tx = c.get('db');
+    const [profile] = await tx
+      .select()
+      .from(staff)
+      .where(eq(staff.id, c.req.param('id')))
+      .limit(1);
+    if (!profile) return c.json({ error: 'Not found' }, 404);
 
-  try {
+    const input = parsed.data;
+    const [klass] = await tx
+      .select({ id: classes.id })
+      .from(classes)
+      .where(eq(classes.id, input.classId))
+      .limit(1);
+    if (!klass) return c.json({ error: 'Class not found' }, 404);
+
+    const [term] = await tx
+      .select({ id: terms.id })
+      .from(terms)
+      .where(eq(terms.id, input.termId))
+      .limit(1);
+    if (!term) return c.json({ error: 'Term not found' }, 404);
+
+    const [subject] = await tx
+      .select({ id: subjects.id })
+      .from(subjects)
+      .where(eq(subjects.id, input.subjectId))
+      .limit(1);
+    if (!subject) return c.json({ error: 'Subject not found' }, 404);
+
+    const [existing] = await tx
+      .select({ id: teacherAssignments.id })
+      .from(teacherAssignments)
+      .where(
+        and(
+          eq(teacherAssignments.teacherId, profile.userId),
+          eq(teacherAssignments.classId, input.classId),
+          eq(teacherAssignments.subjectId, input.subjectId),
+          eq(teacherAssignments.termId, input.termId),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      return c.json({ error: 'That class, subject and term is already assigned' }, 409);
+    }
+
+    const role = c.get('session')!.user.role ?? '';
+    const status = role === 'dean_of_studies' ? 'pending' : 'approved';
     const [row] = await tx
       .insert(teacherAssignments)
       .values({
         schoolId: c.get('schoolId')!,
         teacherId: profile.userId,
-        ...parsed.data,
+        ...input,
+        status,
+        requestedBy: c.get('session')!.user.id,
+        ...(status === 'approved'
+          ? { approvedBy: c.get('session')!.user.id, approvedAt: new Date() }
+          : {}),
       })
       .returning();
     return c.json(row, 201);
-  } catch {
-    return c.json({ error: 'That class, subject and term is already assigned' }, 409);
-  }
-});
+  },
+);
+
+staffRoutes.patch(
+  '/assignments/:id',
+  requireRole('principal', 'school_admin', 'super_admin'),
+  async (c) => {
+    const parsed = z
+      .object({ status: z.enum(['approved', 'rejected']) })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+    const [row] = await c
+      .get('db')
+      .update(teacherAssignments)
+      .set({
+        status: parsed.data.status,
+        approvedBy: c.get('session')!.user.id,
+        approvedAt: new Date(),
+      })
+      .where(eq(teacherAssignments.id, c.req.param('id')))
+      .returning();
+    if (!row) return c.json({ error: 'Not found' }, 404);
+    return c.json(row);
+  },
+);
 
 staffRoutes.delete('/:id', admin, async (c) => {
   const tx = c.get('db');

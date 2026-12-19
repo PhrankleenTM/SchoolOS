@@ -48,6 +48,10 @@ Everyone gets the dashboard and announcements. Beyond that:
   Teaching tab. They teach and score that subject.
 - A **form teacher** (class teacher) is set per class in Academics -> Classes. They own
   attendance and student affairs for that class.
+- **Who does what:** the dean of studies proposes subject-teacher assignments. They stay
+  `pending` until the principal (or a school admin) approves or rejects them, and only
+  approved assignments give the teacher access. The principal or school admin can also
+  assign directly. Only the principal (or school admin) can set a form teacher.
 - A person can be both, in the same class or different ones. Form-teacher status does
   not grant subject-score entry, and subject teaching does not grant attendance writes.
 - Any teacher assigned to the class can read it, but only the form teacher (or academic

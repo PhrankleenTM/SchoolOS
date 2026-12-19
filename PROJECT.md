@@ -353,8 +353,10 @@ Health check: `GET http://localhost:3001/api/health`.
   navigate away; there is no server-side block until the password is changed.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
-- CBT exam lists and analytics are not yet scoped for teachers; CBT creation and
-  student access are.
+- CBT management (exam list, analytics, status/result release, adding questions) is
+  still school-wide for teachers. This is intentional for now so a teacher covering
+  another class's exam can use it; a per-exam invigilator grant is the planned
+  least-privilege alternative. CBT creation and student access are class-scoped.
 - A teacher with no class assignment sees no students (by design).
 - Principal, vice principal and dean share a leadership dashboard; the librarian still
   sees the school dashboard.

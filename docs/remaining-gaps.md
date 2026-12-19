@@ -50,6 +50,11 @@ product decision · **Open** can be built now · **Fixed** done in this round ·
 
 ## Needs a design decision
 
+- **Per-exam invigilator grant for CBT.** CBT management is currently school-wide for
+  teachers so covering a class works. The planned design is an `exam_invigilators` table
+  (exam, user, read-only or full) checked on the exam list, analytics, status/release and
+  add-question routes.
+
 - **Super admin school context.** A super admin has no school, so tenant routes are
   closed to them. Plan: an explicit "viewing school" context (cookie or header) that the
   platform page sets, and an impersonation entry point (already exists).

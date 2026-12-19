@@ -64,5 +64,10 @@ with no assignment sees no students.
 - Support records are written from the student profile's Support tab. Behaviour is
   open to teachers and counsellors, health to nurses, and counselling/plans to
   counsellors and the dean.
+- CBT management (the exam list, analytics, releasing results and adding questions) is
+  open to all teaching staff on purpose for now, so a teacher covering another class's
+  exam can work. A per-exam invigilator grant is the planned tighter option. Creating an
+  exam is still limited to the teacher's own class levels, and students only see exams
+  for their class.
 - Roles are assigned in Staff -> Add staff or Edit staff. Changing a role takes effect
   on the next sign-in (the session caches the role).

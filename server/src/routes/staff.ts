@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { and, asc, count, desc, eq, ilike, isNull, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -16,9 +16,11 @@ import {
   teacherAssignments,
   terms,
   users,
+  userRoles,
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { hasRole } from '../lib/roles.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -66,7 +68,12 @@ staffRoutes.get('/', async (c) => {
     filters.push(or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))!);
   }
   if (role && (staffRoles as readonly string[]).includes(role)) {
-    filters.push(eq(users.role, role as (typeof staffRoles)[number]));
+    filters.push(
+      sql`(${users.role} = ${role} or exists (
+        select 1 from ${userRoles} ur
+        where ur.user_id = ${users.id} and ur.role = ${role}
+      ))`,
+    );
   }
   const where = and(...filters)!;
 
@@ -123,6 +130,13 @@ staffRoutes.get('/:id/statement', async (c) => {
 
   if (!profile) return c.json({ error: 'Not found' }, 404);
 
+  const extraRoles = await tx
+    .select({ id: userRoles.id, role: userRoles.role })
+    .from(userRoles)
+    .where(eq(userRoles.userId, profile.userId))
+    .orderBy(asc(userRoles.role));
+  const roles = [...new Set([profile.role, ...extraRoles.map((row) => row.role)])];
+
   const assignments = await tx
     .select({
       id: teacherAssignments.id,
@@ -176,6 +190,8 @@ staffRoutes.get('/:id/statement', async (c) => {
 
   return c.json({
     profile,
+    roles,
+    extraRoles,
     stats: {
       assignments: currentAssignments.length,
       classes: new Set(currentAssignments.map((row) => row.classId)).size,
@@ -293,6 +309,67 @@ staffRoutes.patch('/:id', admin, async (c) => {
   return c.json(updated);
 });
 
+staffRoutes.post('/:id/roles', admin, async (c) => {
+  const parsed = z
+    .object({ role: z.enum(staffRoles) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid role' }, 400);
+
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+  const [profile] = await tx
+    .select()
+    .from(staff)
+    .where(eq(staff.id, c.req.param('id')))
+    .limit(1);
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const [user] = await tx
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, profile.userId))
+    .limit(1);
+  if (!user) return c.json({ error: 'Not found' }, 404);
+  if (user.role === parsed.data.role) {
+    return c.json({ error: 'That is already the primary role' }, 409);
+  }
+
+  const [row] = await tx
+    .insert(userRoles)
+    .values({ schoolId, userId: profile.userId, role: parsed.data.role })
+    .onConflictDoNothing()
+    .returning();
+  if (!row) return c.json({ error: 'That role is already assigned' }, 409);
+  return c.json(row, 201);
+});
+
+staffRoutes.delete('/:id/roles/:role', admin, async (c) => {
+  const role = c.req.param('role');
+  if (!(staffRoles as readonly string[]).includes(role)) {
+    return c.json({ error: 'Invalid role' }, 400);
+  }
+
+  const tx = c.get('db');
+  const [profile] = await tx
+    .select()
+    .from(staff)
+    .where(eq(staff.id, c.req.param('id')))
+    .limit(1);
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const [row] = await tx
+    .delete(userRoles)
+    .where(and(eq(userRoles.userId, profile.userId), eq(userRoles.role, role)))
+    .returning();
+  if (!row) {
+    return c.json(
+      { error: 'That role is not assigned here (the primary role is changed above)' },
+      404,
+    );
+  }
+  return c.json({ ok: true });
+});
+
 staffRoutes.delete('/assignments/:id', admin, async (c) => {
   const [row] = await c
     .get('db')
@@ -362,8 +439,12 @@ staffRoutes.post(
       return c.json({ error: 'That class, subject and term is already assigned' }, 409);
     }
 
-    const role = c.get('session')!.user.role ?? '';
-    const status = role === 'dean_of_studies' ? 'pending' : 'approved';
+    const roles = c.get('roles') ?? c.get('session')!.user.role ?? '';
+    const status = hasRole(roles, ['principal', 'school_admin', 'super_admin'])
+      ? 'approved'
+      : hasRole(roles, ['dean_of_studies'])
+        ? 'pending'
+        : 'approved';
     const [row] = await tx
       .insert(teacherAssignments)
       .values({

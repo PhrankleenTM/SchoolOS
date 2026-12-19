@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { hasAnyRole, useSession } from '../../lib/session';
 
 type Announcement = {
   id: string;
@@ -23,7 +23,7 @@ const audiences = ['all', 'class', 'staff', 'parents', 'students'] as const;
 
 export function AnnouncementsPage() {
   const { data: session } = useSession();
-  const canManage = session?.user.role === 'school_admin' || session?.user.role === 'teacher';
+  const canManage = hasAnyRole(session?.user, ['school_admin', 'teacher']);
   const queryClient = useQueryClient();
 
   const [title, setTitle] = useState('');
@@ -162,7 +162,7 @@ export function AnnouncementsPage() {
                       {new Date(row.createdAt).toLocaleDateString()}
                     </p>
                   </div>
-                  {session?.user.role === 'school_admin' ? (
+                  {hasAnyRole(session?.user, ['school_admin']) ? (
                     <Button
                       variant="ghost"
                       size="icon"

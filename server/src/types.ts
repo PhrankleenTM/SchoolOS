@@ -7,6 +7,8 @@ export type AppEnv = {
     school?: typeof schools.$inferSelect;
     schoolId?: string;
     session?: typeof auth.$Infer.Session;
+    /** Every role on the account: the primary users.role plus any user_roles rows. */
+    roles?: string[];
     db: TenantDb;
   };
 };

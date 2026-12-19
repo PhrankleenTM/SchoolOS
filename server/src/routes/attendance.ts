@@ -14,6 +14,7 @@ import { loadSession } from '../middleware/session.js';
 import { tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { schoolDate } from '../lib/date.js';
+import { isTeacherScoped, type RoleInput } from '../lib/roles.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
@@ -24,11 +25,11 @@ attendanceRoutes.use('*', loadSession, tenantDb);
 
 async function teacherCanAccessClass(
   tx: TenantDb,
-  role: string,
+  roles: RoleInput,
   userId: string,
   classId: string,
 ): Promise<boolean> {
-  if (role !== 'teacher') return true;
+  if (!isTeacherScoped(roles)) return true;
   const classIds = await teacherClassIds(tx, userId);
   return classIds.includes(classId);
 }
@@ -68,7 +69,7 @@ attendanceRoutes.get('/roster', async (c) => {
   if (
     !(await teacherCanAccessClass(
       c.get('db'),
-      session.user.role ?? '',
+      c.get('roles') ?? session.user.role,
       session.user.id,
       classId,
     ))
@@ -115,12 +116,12 @@ attendanceRoutes.post('/', async (c) => {
   const period = parsed.data.period ?? '';
 
   if (
-    !(await teacherCanAccessClass(tx, session.user.role ?? '', session.user.id, classId))
+    !(await teacherCanAccessClass(tx, c.get('roles') ?? session.user.role, session.user.id, classId))
   ) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  if (session.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? session.user.role)) {
     const [homeroom] = await tx
       .select({ id: classes.id })
       .from(classes)
@@ -225,7 +226,7 @@ attendanceRoutes.get('/summary', async (c) => {
   if (
     !(await teacherCanAccessClass(
       c.get('db'),
-      session.user.role ?? '',
+      c.get('roles') ?? session.user.role,
       session.user.id,
       classId,
     ))
@@ -274,7 +275,7 @@ attendanceRoutes.get('/export', async (c) => {
   if (
     !(await teacherCanAccessClass(
       c.get('db'),
-      session.user.role ?? '',
+      c.get('roles') ?? session.user.role,
       session.user.id,
       classId,
     ))

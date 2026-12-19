@@ -17,7 +17,7 @@ import {
 import { ensureTermInvoice } from '../lib/billing.js';
 import { naturalCompare } from '../lib/sort.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
-import { ADMIN_ROLES } from '../lib/roles.js';
+import { ADMIN_ROLES, isTeacherScoped } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import type { AppEnv } from '../types.js';
@@ -222,7 +222,7 @@ academicsRoutes.get('/classes', async (c) => {
   );
 
   const session = c.get('session');
-  if (session?.user.role === 'teacher') {
+  if (session && isTeacherScoped(c.get('roles') ?? session.user.role)) {
     const classIds = await teacherClassIds(c.get('db'), session.user.id);
     return c.json(rows.filter((row) => classIds.includes(row.id)));
   }

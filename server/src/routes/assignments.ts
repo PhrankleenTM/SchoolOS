@@ -16,7 +16,7 @@ import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { requireFeature } from '../lib/features.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
-import { TEACHING_ROLES } from '../lib/roles.js';
+import { hasRole, isTeacherScoped, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const assignmentsRoutes = new Hono<AppEnv>();
@@ -64,7 +64,7 @@ assignmentsRoutes.get('/', async (c) => {
     .innerJoin(subjects, eq(assignments.subjectId, subjects.id))
     .innerJoin(terms, eq(assignments.termId, terms.id))
     .where(
-      session.user.role === 'teacher'
+      isTeacherScoped(c.get('roles') ?? session.user.role)
         ? and(
             ...(classId ? [eq(assignments.classId, classId)] : []),
             ...(termId ? [eq(assignments.termId, termId)] : []),
@@ -99,7 +99,7 @@ assignmentsRoutes.post('/', requireRole(...TEACHING_ROLES), async (c) => {
   const parsed = assignmentInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
-  if (c.get('session')!.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? c.get('session')!.user.role)) {
     const classIds = await teacherClassIds(c.get('db'), c.get('session')!.user.id);
     if (!classIds.includes(parsed.data.classId)) {
       return c.json({ error: 'Forbidden' }, 403);
@@ -141,7 +141,7 @@ assignmentsRoutes.get('/:id/submissions', requireRole(...TEACHING_ROLES), async 
     .limit(1);
   if (!assignment) return c.json({ error: 'Not found' }, 404);
 
-  if (c.get('session')!.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? c.get('session')!.user.role)) {
     const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
     if (!classIds.includes(assignment.classId)) {
       return c.json({ error: 'Forbidden' }, 403);
@@ -195,7 +195,7 @@ assignmentsRoutes.patch(
       .limit(1);
     if (!row) return c.json({ error: 'Not found' }, 404);
 
-    if (c.get('session')!.user.role === 'teacher') {
+    if (isTeacherScoped(c.get('roles') ?? c.get('session')!.user.role)) {
       const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
       if (!classIds.includes(row.classId)) {
         return c.json({ error: 'Forbidden' }, 403);
@@ -230,7 +230,7 @@ assignmentsRoutes.delete('/:id', requireRole(...TEACHING_ROLES), async (c) => {
     .limit(1);
   if (!assignment) return c.json({ error: 'Not found' }, 404);
 
-  if (c.get('session')!.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? c.get('session')!.user.role)) {
     const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
     if (!classIds.includes(assignment.classId)) {
       return c.json({ error: 'Forbidden' }, 403);
@@ -294,7 +294,7 @@ assignmentsRoutes.post('/:id/submit', async (c) => {
   const tx = c.get('db');
   const session = c.get('session')!;
 
-  if (session.user.role !== 'student') {
+  if (!hasRole(c.get('roles') ?? session.user.role, ['student'])) {
     return c.json({ error: 'Only a student can submit an assignment' }, 403);
   }
   const resolved = await resolveChild(tx, session.user, undefined);

@@ -2,6 +2,7 @@ import { count } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { students } from '../db/schema/index.js';
 import { listChildren } from '../lib/portal.js';
+import { rlsRole, roleList } from '../lib/roles.js';
 import { withTenant } from '../lib/tenant.js';
 import { loadSession } from '../middleware/session.js';
 import type { AppEnv } from '../types.js';
@@ -9,6 +10,13 @@ import type { AppEnv } from '../types.js';
 export const meRoutes = new Hono<AppEnv>();
 
 meRoutes.use('*', loadSession);
+
+meRoutes.get('/session', (c) => {
+  const session = c.get('session');
+  if (!session) return c.json(null);
+  const roles = roleList(c.get('roles') ?? session.user.role);
+  return c.json({ ...session, user: { ...session.user, roles } });
+});
 
 meRoutes.get('/', async (c) => {
   const session = c.get('session');
@@ -21,8 +29,13 @@ meRoutes.get('/', async (c) => {
     return c.json({ error: 'School not resolved' }, 400);
   }
 
+  const roles = roleList(c.get('roles') ?? session.user.role);
   const studentCount = await withTenant(
-    { schoolId, userId: session.user.id, role: session.user.role ?? 'student' },
+    {
+      schoolId,
+      userId: session.user.id,
+      role: rlsRole(roles, session.user.role),
+    },
     async (tx) => {
       const [row] = await tx.select({ value: count() }).from(students);
       return row?.value ?? 0;
@@ -35,6 +48,7 @@ meRoutes.get('/', async (c) => {
       name: session.user.name,
       email: session.user.email,
       role: session.user.role,
+      roles,
       regNumber: session.user.regNumber,
     },
     schoolId,
@@ -50,7 +64,11 @@ meRoutes.get('/children', async (c) => {
   if (!schoolId) return c.json({ error: 'School not resolved' }, 400);
 
   const children = await withTenant(
-    { schoolId, userId: session.user.id, role: session.user.role ?? 'student' },
+    {
+      schoolId,
+      userId: session.user.id,
+      role: rlsRole(c.get('roles') ?? session.user.role, session.user.role),
+    },
     (tx) => listChildren(tx, session.user),
   );
 

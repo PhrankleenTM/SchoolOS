@@ -11,7 +11,7 @@ import {
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
-import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole } from '../lib/roles.js';
+import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole, isTeacherScoped } from '../lib/roles.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
@@ -124,7 +124,7 @@ assessmentsRoutes.get('/scores', async (c) => {
   }
 
   const session = c.get('session')!;
-  if (session.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? session.user.role)) {
     const classIds = await teacherClassIds(c.get('db'), session.user.id);
     if (!classIds.includes(classId)) {
       return c.json({ error: 'Forbidden' }, 403);
@@ -200,12 +200,12 @@ assessmentsRoutes.post('/scores', async (c) => {
   const session = c.get('session')!;
   const schoolId = c.get('schoolId')!;
   const { classId, subjectId, termId, entries } = parsed.data;
-  const role = session.user.role ?? '';
+  const roles = c.get('roles') ?? session.user.role ?? '';
 
-  if (role === 'teacher') {
+  if (isTeacherScoped(roles)) {
     const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
     if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
-  } else if (!hasRole(role, ACADEMIC_ROLES)) {
+  } else if (!hasRole(roles, ACADEMIC_ROLES)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -264,7 +264,7 @@ assessmentsRoutes.post('/scores', async (c) => {
     if (current?.locked) {
       errors.push('One or more scores are locked');
     }
-    if (current?.source === 'cbt' && !hasRole(role, ADMIN_ROLES)) {
+    if (current?.source === 'cbt' && !hasRole(roles, ADMIN_ROLES)) {
       errors.push('One or more scores came from a CBT exam and cannot be edited by hand');
     }
   }
@@ -306,17 +306,17 @@ assessmentsRoutes.post('/scores/lock', async (c) => {
 
   const tx = c.get('db');
   const session = c.get('session')!;
-  const role = session.user.role ?? '';
+  const roles = c.get('roles') ?? session.user.role ?? '';
   const { classId, subjectId, termId, locked } = parsed.data;
 
   if (locked) {
-    if (role === 'teacher') {
+    if (isTeacherScoped(roles)) {
       const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
       if (!allowed) return c.json({ error: 'Not assigned to this class and subject' }, 403);
-    } else if (!hasRole(role, ACADEMIC_ROLES)) {
+    } else if (!hasRole(roles, ACADEMIC_ROLES)) {
       return c.json({ error: 'Forbidden' }, 403);
     }
-  } else if (!hasRole(role, ACADEMIC_ROLES)) {
+  } else if (!hasRole(roles, ACADEMIC_ROLES)) {
     return c.json({ error: 'Only an academic staff member can unlock scores' }, 403);
   }
 

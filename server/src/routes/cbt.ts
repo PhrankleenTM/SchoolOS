@@ -22,7 +22,7 @@ import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { seededShuffle } from '../lib/shuffle.js';
 import { requireFeature } from '../lib/features.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
-import { TEACHING_ROLES } from '../lib/roles.js';
+import { isTeacherScoped, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const cbtRoutes = new Hono<AppEnv>();
@@ -218,7 +218,7 @@ cbtRoutes.post('/exams', author, async (c) => {
     return c.json({ error: 'No classes exist for the selected class levels' }, 400);
   }
 
-  if (c.get('session')!.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? c.get('session')!.user.role)) {
     const myClasses = await teacherClassIds(tx, c.get('session')!.user.id);
     const myLevels = new Set(
       myClasses.length === 0

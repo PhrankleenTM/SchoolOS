@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { createMiddleware } from 'hono/factory';
 import { db } from '../db/client.js';
+import { rlsRole, roleList } from '../lib/roles.js';
 import { withTenant } from '../lib/tenant.js';
 import type { AppEnv } from '../types.js';
 
@@ -35,16 +36,18 @@ export const tenantDb = createMiddleware<AppEnv>(async (c, next) => {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
-  const role = session.user.role ?? '';
-  if (
-    (role === 'student' || role === 'parent') &&
-    !PORTAL_ALLOWED.some((pattern) => pattern.test(c.req.path))
-  ) {
+  const roles = roleList(c.get('roles') ?? session.user.role);
+  const isPortalOnly = roles.every((role) => role === 'student' || role === 'parent');
+  if (isPortalOnly && !PORTAL_ALLOWED.some((pattern) => pattern.test(c.req.path))) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
   await withTenant(
-    { schoolId, userId: session.user.id, role: session.user.role ?? '' },
+    {
+      schoolId,
+      userId: session.user.id,
+      role: rlsRole(roles, session.user.role),
+    },
     async (tx) => {
       c.set('db', tx);
       await next();
@@ -54,8 +57,8 @@ export const tenantDb = createMiddleware<AppEnv>(async (c, next) => {
 
 export function requireRole(...roles: string[]) {
   return createMiddleware<AppEnv>(async (c, next) => {
-    const role = c.get('session')?.user.role ?? '';
-    if (!roles.includes(role)) {
+    const current = c.get('roles') ?? c.get('session')?.user.role ?? '';
+    if (!roles.some((role) => roleList(current).includes(role))) {
       return c.json({ error: 'Forbidden' }, 403);
     }
     await next();

@@ -13,7 +13,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useConfig, useSession } from '../../lib/session';
+import { hasAnyRole, useConfig, useSession } from '../../lib/session';
 
 type ClassRow = { id: string; name: string; levelName: string };
 type TermRow = { id: string; name: string; isCurrent: boolean };
@@ -85,8 +85,8 @@ export function ResultsPage() {
     onSuccess: refresh,
   });
 
-  const canCompute = session?.user.role === 'school_admin' || session?.user.role === 'exam_officer';
-  const canPublish = session?.user.role === 'school_admin';
+  const canCompute = hasAnyRole(session?.user, ['school_admin', 'exam_officer']);
+  const canPublish = hasAnyRole(session?.user, ['school_admin']);
   const error = compute.error ?? publish.error;
   const rows = results.data ?? [];
   const publishedCount = rows.filter((row) => row.status === 'published').length;

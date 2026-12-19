@@ -27,7 +27,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
 import { ROLE_GROUPS, roleLabel } from '../../lib/roles';
-import { useConfig, useSession } from '../../lib/session';
+import { effectiveRoles, hasAnyRole, useConfig, useSession } from '../../lib/session';
 
 type NavItem = {
   to: string;
@@ -178,18 +178,18 @@ export function StaffShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
 
-  const showPlatform = config?.mode === 'saas' && session?.user.role === 'super_admin';
+  const showPlatform = config?.mode === 'saas' && hasAnyRole(session?.user, ['super_admin']);
   const impersonatedBy = (
     session?.session as { impersonatedBy?: string | null } | undefined
   )?.impersonatedBy;
-  const role = session?.user.role ?? '';
+  const roles = effectiveRoles(session?.user);
 
   const groups = menuGroups
     .map((group) => ({
       ...group,
       items: group.items.filter(
         (item) =>
-          (!item.roles || item.roles.includes(role)) &&
+          (!item.roles || item.roles.some((allowed) => roles.includes(allowed))) &&
           (!item.saasOnly || showPlatform) &&
           (!item.feature || config?.features?.[item.feature] !== false),
       ),
@@ -280,7 +280,7 @@ export function StaffShell() {
               {config?.appName ?? 'SchoolOS'}
             </p>
             <p className="truncate text-xs text-muted-foreground">
-              {session?.user.name} · {roleLabel(role)}
+              {session?.user.name} · {roles.map((value) => roleLabel(value)).join(' · ')}
             </p>
           </div>
 

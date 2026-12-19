@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (66 tables in domain files)
+    src/db/schema/            (67 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -129,7 +129,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-66 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+67 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -379,6 +379,30 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Multiple roles per staff account
+- What changed: A staff account can now hold several roles. Added the `user_roles`
+  table (migration 0018, RLS and app-role grants) while `users.role` stays the primary
+  role that decides the home dashboard. The session middleware loads every role, and
+  the API authorization checks (route guards, teacher class scoping, attendance,
+  assessments, assignments, CBT, results, announcements, students, users) now match
+  against all of them instead of one. New `POST /api/staff/:id/roles` and
+  `DELETE /api/staff/:id/roles/:role` endpoints, the staff statement returns the full
+  role list, the staff list role filter matches extra roles, and `/api/me` returns
+  `roles`. The staff profile's Role and access card lists each role with add/remove
+  (primary is changed with the selector), and the web menus, guards and dashboards use
+  the full role set.
+- Verified: typecheck, lint and the production build pass; 15 unit tests and all 21
+  Playwright e2e tests pass; the migration was applied to Neon. Exercised live: the
+  principal's `/api/me` returned `school_admin`, Ada Nwosu (`teacher`) gained the
+  accountant role through the API (`statement` returned `teacher, accountant`), a
+  duplicate was rejected with 409, and removing it returned her to `teacher`.
+- Files touched: server/src/db/schema/auth.ts, server/db/migrations/0018_bumpy_millenium_guard.sql,
+  server/src/lib/roles.ts, server/src/middleware/session.ts, server/src/middleware/tenant.ts,
+  server/src/types.ts, server/src/routes/*, server/src/routes/me.ts, src/lib/session.ts,
+  src/lib/roles.ts, src/app/guards.tsx, src/app/layouts/staff-shell.tsx,
+  src/features/*, docs/roles.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Fee structure list and invoice deletion
 - What changed: The Fees page now lists saved fee structures (scope, term, total) and
   lets finance roles delete them, which resolves conflicts when both a level and a

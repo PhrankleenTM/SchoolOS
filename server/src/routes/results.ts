@@ -25,7 +25,7 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { requireFeature } from '../lib/features.js';
-import { ACADEMIC_ROLES, ADMIN_ROLES, STAFF_ROLES as ALL_STAFF_ROLES, TEACHING_ROLES } from '../lib/roles.js';
+import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole, STAFF_ROLES as ALL_STAFF_ROLES, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 const STAFF_ROLES: string[] = [...ALL_STAFF_ROLES];
@@ -470,7 +470,7 @@ resultsRoutes.get('/export', requireRole(...TEACHING_ROLES), async (c) => {
 resultsRoutes.get('/:id/report', requireFeature('report_cards'), async (c) => {
   const session = c.get('session')!;
   const tx = c.get('db');
-  const role = session.user.role ?? '';
+  const roles = c.get('roles') ?? session.user.role ?? '';
 
   const [row] = await tx
     .select({
@@ -506,9 +506,9 @@ resultsRoutes.get('/:id/report', requireFeature('report_cards'), async (c) => {
 
   if (!row) return c.json({ error: 'Not found' }, 404);
 
-  if (!STAFF_ROLES.includes(role)) {
+  if (!hasRole(roles, STAFF_ROLES)) {
     let allowed = row.userId === session.user.id;
-    if (!allowed && role === 'parent') {
+    if (!allowed && hasRole(roles, ['parent'])) {
       const [link] = await tx
         .select({ id: studentGuardians.id })
         .from(studentGuardians)

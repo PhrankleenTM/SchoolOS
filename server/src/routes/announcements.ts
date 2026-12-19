@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { announcements, notifications, students, users } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
-import { ADMIN_ROLES, TEACHING_ROLES } from '../lib/roles.js';
+import { ADMIN_ROLES, roleList, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const announcementsRoutes = new Hono<AppEnv>();
@@ -39,15 +39,15 @@ announcementsRoutes.get('/', async (c) => {
 
 announcementsRoutes.get('/feed', async (c) => {
   const session = c.get('session')!;
-  const role = session.user.role ?? 'student';
+  const roles = roleList(c.get('roles') ?? session.user.role);
   const tx = c.get('db');
 
-  const audiences: Array<'all' | 'class' | 'staff' | 'parents' | 'students'> =
-    role === 'student'
-      ? ['all', 'students']
-      : role === 'parent'
-        ? ['all', 'parents']
-        : ['all', 'staff'];
+  const isStaff = roles.some((role) => role !== 'student' && role !== 'parent');
+  const audiences: Array<'all' | 'class' | 'staff' | 'parents' | 'students'> = isStaff
+    ? ['all', 'staff']
+    : roles.includes('parent')
+      ? ['all', 'parents']
+      : ['all', 'students'];
 
   const [student] = await tx
     .select({ classId: students.classId })

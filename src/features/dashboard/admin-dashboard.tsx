@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { apiFetch } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { effectiveRoles, useSession } from '../../lib/session';
 import { BursarDashboard } from './bursar-dashboard';
 import {
   LeadershipDashboard,
@@ -42,7 +42,23 @@ const naira = (kobo: number) =>
 
 export function AdminDashboard() {
   const { data: session } = useSession();
-  const role = session?.user.role ?? '';
+  const roles = effectiveRoles(session?.user);
+  const role =
+    [
+      'super_admin',
+      'school_admin',
+      'principal',
+      'vice_principal',
+      'dean_of_studies',
+      'registrar',
+      'counselor',
+      'nurse',
+      'bursar',
+      'accountant',
+      'teacher',
+    ].find((candidate) => roles.includes(candidate)) ??
+    session?.user.role ??
+    '';
 
   if (role === 'teacher') return <TeacherDashboard />;
   if (role === 'bursar' || role === 'accountant') return <BursarDashboard />;

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { authDb } from '../auth.js';
 import { accounts, auditLogs, users } from '../db/schema/index.js';
 import { withTenant } from '../lib/tenant.js';
-import { ADMIN_ROLES, hasRole } from '../lib/roles.js';
+import { ADMIN_ROLES, hasRole, rlsRole } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import type { AppEnv } from '../types.js';
 
@@ -16,7 +16,7 @@ usersRoutes.use('*', loadSession);
 usersRoutes.post('/:id/reset-password', async (c) => {
   const session = c.get('session');
   const schoolId = c.get('schoolId');
-  const role = session?.user.role ?? '';
+  const roles = c.get('roles') ?? session?.user.role ?? '';
 
   if (!session) {
     return c.json({ error: 'Unauthorized' }, 401);
@@ -24,7 +24,7 @@ usersRoutes.post('/:id/reset-password', async (c) => {
   if (!schoolId) {
     return c.json({ error: 'School not resolved' }, 400);
   }
-  if (!hasRole(role, [...ADMIN_ROLES, 'teacher'])) {
+  if (!hasRole(roles, [...ADMIN_ROLES, 'teacher'])) {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
@@ -38,7 +38,7 @@ usersRoutes.post('/:id/reset-password', async (c) => {
   if (!target) {
     return c.json({ error: 'User not found' }, 404);
   }
-  if (target.role !== 'student' && !(target.role === 'parent' && hasRole(role, ADMIN_ROLES))) {
+  if (target.role !== 'student' && !(target.role === 'parent' && hasRole(roles, ADMIN_ROLES))) {
     return c.json({ error: 'Only student or parent passwords can be reset here' }, 403);
   }
 
@@ -71,7 +71,7 @@ usersRoutes.post('/:id/reset-password', async (c) => {
     .set({ mustChangePassword: true, failedLoginAttempts: 0, lockedUntil: null })
     .where(eq(users.id, targetId));
 
-  await withTenant({ schoolId, userId: session.user.id, role }, async (tx) => {
+  await withTenant({ schoolId, userId: session.user.id, role: rlsRole(roles, session.user.role) }, async (tx) => {
     await tx
       .insert(auditLogs)
       .values({ schoolId, userId: session.user.id, action: 'password_reset', entityId: targetId });

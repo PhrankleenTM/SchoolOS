@@ -34,7 +34,7 @@ import { enrollStudent, nextRegNumber } from '../lib/enrollment.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
-import { STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
+import { hasRole, isTeacherScoped, STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const studentsRoutes = new Hono<AppEnv>();
@@ -107,7 +107,7 @@ studentsRoutes.get('/', async (c) => {
     );
   }
   if (classId) filters.push(eq(students.classId, classId));
-  if (session.user.role === 'teacher') {
+  if (isTeacherScoped(c.get('roles') ?? session.user.role)) {
     const classIds = await teacherClassIds(tx, session.user.id);
     if (classIds.length === 0) {
       return c.json({ rows: [], total: 0, page, pageSize });
@@ -574,16 +574,16 @@ studentsRoutes.get('/:id/statement', async (c) => {
 
   if (!profile) return c.json({ error: 'Not found' }, 404);
 
-  const role = session.user.role ?? '';
-  if (role === 'teacher') {
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  if (isTeacherScoped(roles)) {
     const classIds = await teacherClassIds(tx, session.user.id);
     if (!profile.classId || !classIds.includes(profile.classId)) {
       return c.json({ error: 'Forbidden' }, 403);
     }
   }
-  if (!STAFF_ROLES.includes(role)) {
+  if (!hasRole(roles, STAFF_ROLES)) {
     let allowed = profile.userId === session.user.id;
-    if (!allowed && role === 'parent') {
+    if (!allowed && hasRole(roles, ['parent'])) {
       const [link] = await tx
         .select({ id: studentGuardians.id })
         .from(studentGuardians)

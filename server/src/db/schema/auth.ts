@@ -45,6 +45,29 @@ export const users = pgTable(
   ],
 );
 
+/**
+ * Extra roles for a staff account. `users.role` stays the primary role; the
+ * effective roles are the primary one plus every row here.
+ */
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    id: idColumn(),
+    schoolId: uuid('school_id')
+      .notNull()
+      .references(() => schools.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('user_roles_user_role_idx').on(t.userId, t.role),
+    index('user_roles_school_idx').on(t.schoolId),
+  ],
+);
+
 export const sessions = pgTable(
   'sessions',
   {

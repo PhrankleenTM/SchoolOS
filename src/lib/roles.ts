@@ -101,3 +101,16 @@ export function roleLabel(role?: string | null): string {
   if (!role) return 'Staff';
   return ROLE_LABELS[role] ?? role;
 }
+
+/** Roles that are not limited to their own class scope, mirroring the API. */
+export const ACADEMIC_ROLES = [
+  ...ROLE_GROUPS.admin,
+  'dean_of_studies',
+  'registrar',
+  'exam_officer',
+];
+
+/** A teacher-only account is scoped to its assigned classes. */
+export function isTeacherScoped(roles: string[]): boolean {
+  return roles.includes('teacher') && !roles.some((role) => ACADEMIC_ROLES.includes(role));
+}

@@ -73,6 +73,13 @@ with no assignment sees no students.
 
 ## Notes
 
+- An account can hold several roles. `users.role` is the **primary** role (it
+  decides the home dashboard) and `user_roles` holds the additional ones. Add or
+  remove roles on the staff profile's Overview tab (school admin, principal, vice
+  principal or super admin). Menus and API access follow every role, so a teacher
+  who is also an accountant sees both workspaces. Changes apply on the next
+  sign-in.
+
 - `Operations` is one page with Library, Transport, Hostel and Inventory tabs. A
   librarian can write library records; transport, hostel and inventory writes are
   limited to leadership roles.

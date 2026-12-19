@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { homeForRole, useSession } from '../lib/session';
+import { homeForRole, hasAnyRole, useSession } from '../lib/session';
 
 export function LoadingScreen() {
   return (
@@ -31,7 +31,7 @@ export function RequireAuth({
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 
-  if (roles && !roles.includes(data.user.role ?? '')) {
+  if (roles && !hasAnyRole(data.user, roles)) {
     return <Navigate to={homeForRole(data.user.role)} replace />;
   }
 

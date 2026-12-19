@@ -14,7 +14,7 @@ import {
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { useSession } from '../../lib/session';
+import { hasAnyRole, useSession } from '../../lib/session';
 
 type Session = { id: string; name: string; isCurrent: boolean };
 type Term = { id: string; sessionId: string; name: string; isCurrent: boolean };
@@ -41,7 +41,7 @@ type TabId = (typeof tabs)[number]['id'];
 
 function useCanManage() {
   const { data } = useSession();
-  return data?.user.role === 'school_admin';
+  return hasAnyRole(data?.user, ['school_admin']);
 }
 
 function ErrorText({ error }: { error: unknown }) {
@@ -636,9 +636,11 @@ function SessionsTermsTab() {
 function ClassesTab() {
   const canManage = useCanManage();
   const { data: session } = useSession();
-  const canAssignFormTeacher = ['principal', 'school_admin', 'super_admin'].includes(
-    session?.user.role ?? '',
-  );
+  const canAssignFormTeacher = hasAnyRole(session?.user, [
+    'principal',
+    'school_admin',
+    'super_admin',
+  ]);
   const queryClient = useQueryClient();
   const [levelName, setLevelName] = useState('');
   const [levelId, setLevelId] = useState('');

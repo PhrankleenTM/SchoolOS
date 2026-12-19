@@ -7,7 +7,7 @@ import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { useSession } from '../../lib/session';
+import { hasAnyRole, useSession } from '../../lib/session';
 
 type TypeRow = { id: string; name: string; maxScore: number; isExam: boolean };
 type GridRow = {
@@ -73,11 +73,13 @@ export function AssessmentsPage() {
   };
 
   const isLocked = grid.data?.locked ?? false;
-  const canUnlock =
-    session?.user.role === 'school_admin' || session?.user.role === 'exam_officer';
-  const canOverride = ['super_admin', 'school_admin', 'principal', 'vice_principal'].includes(
-    session?.user.role ?? '',
-  );
+  const canUnlock = hasAnyRole(session?.user, ['school_admin', 'exam_officer']);
+  const canOverride = hasAnyRole(session?.user, [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+  ]);
 
   const save = useMutation({
     mutationFn: () => {

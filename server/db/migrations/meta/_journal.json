@@ -127,6 +127,13 @@
       "when": 1797670436422,
       "tag": "0017_lucky_squadron_supreme",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797684997963,
+      "tag": "0018_bumpy_millenium_guard",
+      "breakpoints": true
     }
   ]
 }

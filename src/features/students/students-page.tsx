@@ -14,7 +14,8 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { effectiveRoles, hasAnyRole, useSession } from '../../lib/session';
+import { isTeacherScoped } from '../../lib/roles';
 import { useDebounced } from '../../lib/use-debounced';
 
 type StudentRow = {
@@ -114,8 +115,8 @@ type CreateResult = {
 
 export function StudentsPage() {
   const { data: session } = useSession();
-  const canManage = session?.user.role === 'school_admin';
-  const isTeacher = session?.user.role === 'teacher';
+  const canManage = hasAnyRole(session?.user, ['school_admin']);
+  const isTeacher = isTeacherScoped(effectiveRoles(session?.user));
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 

@@ -15,7 +15,7 @@ import {
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
 import { ROLE_LABELS, STAFF_ROLE_OPTIONS } from '../../lib/roles';
-import { useSession } from '../../lib/session';
+import { hasAnyRole, useSession } from '../../lib/session';
 import { useDebounced } from '../../lib/use-debounced';
 
 type StaffRow = {
@@ -67,7 +67,7 @@ function toPayload(form: StaffForm) {
 
 export function StaffPage() {
   const { data: session } = useSession();
-  const canManage = session?.user.role === 'school_admin';
+  const canManage = hasAnyRole(session?.user, ['school_admin']);
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');

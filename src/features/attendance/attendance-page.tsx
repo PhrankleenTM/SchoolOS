@@ -13,7 +13,8 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useSession } from '../../lib/session';
+import { effectiveRoles, useSession } from '../../lib/session';
+import { isTeacherScoped } from '../../lib/roles';
 import { cn } from '../../lib/cn';
 
 type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
@@ -50,7 +51,7 @@ function today(): string {
 
 export function AttendancePage() {
   const { data: session } = useSession();
-  const isTeacher = session?.user.role === 'teacher';
+  const isTeacher = isTeacherScoped(effectiveRoles(session?.user));
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
   const [date, setDate] = useState(today());

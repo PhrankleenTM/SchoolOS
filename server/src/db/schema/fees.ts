@@ -26,7 +26,7 @@ export const feeStructures = pgTable(
   {
     id: idColumn(),
     schoolId: schoolIdColumn(),
-    classLevelId: uuid('class_level_id').notNull(),
+    classLevelId: uuid('class_level_id'),
     termId: uuid('term_id')
       .notNull()
       .references(() => terms.id, { onDelete: 'cascade' }),

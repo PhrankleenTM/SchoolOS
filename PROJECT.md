@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Invoice generation and fee filters by class level
+- Last completed step: School-wide fee structures and clearer invoice generation feedback
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 School-wide fee structures
+- What changed: A fee structure can now be school-wide (`classLevelId` null,
+  migration 0017). Invoice resolution prefers a class-level structure and falls back to
+  the school-wide one, generation reports how many students were skipped for having no
+  structure, and the Fees structure form offers "All classes (whole school)".
+- Verified live: a school-wide structure for the second term let whole-school generation
+  create 25 invoices with 0 skipped for missing structure, and a student saw the new
+  invoice in the portal. The invoices and structure were removed afterwards.
+- Files touched: server/src/db/schema/fees.ts,
+  server/db/migrations/0017_lucky_squadron_supreme.sql, server/src/lib/billing.ts,
+  server/src/routes/fees.ts, src/features/fees/fees-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Invoice generation and fee filters by class level
 - What changed: Invoice generation now selects a class level (or the whole school)
   instead of an arm, since fee structures are per level. The invoices list and the

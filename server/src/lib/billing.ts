@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import {
   classes,
   discounts,
@@ -76,12 +76,21 @@ export async function ensureTermInvoice(
       ),
     )
     .limit(1);
-  if (!structure) return null;
+
+  let resolved = structure;
+  if (!resolved) {
+    [resolved] = await tx
+      .select()
+      .from(feeStructures)
+      .where(and(isNull(feeStructures.classLevelId), eq(feeStructures.termId, input.termId)))
+      .limit(1);
+  }
+  if (!resolved) return null;
 
   const items = await tx
     .select()
     .from(feeItems)
-    .where(eq(feeItems.feeStructureId, structure.id));
+    .where(eq(feeItems.feeStructureId, resolved.id));
   if (items.length === 0) return null;
 
   const gross = items.reduce((sum, item) => sum + item.amountKobo, 0);

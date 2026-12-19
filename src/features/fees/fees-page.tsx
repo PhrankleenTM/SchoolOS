@@ -87,7 +87,7 @@ export function FeesPage() {
       apiFetch('/api/fees/structures', {
         method: 'POST',
         body: JSON.stringify({
-          classLevelId: levelId,
+          classLevelId: levelId || null,
           termId: effectiveTermId,
           name: structureName,
           items: items.map((item) => ({
@@ -104,7 +104,9 @@ export function FeesPage() {
 
   const generate = useMutation({
     mutationFn: () =>
-      apiFetch<{ created: number; skipped: number }>('/api/fees/invoices/generate', {
+      apiFetch<{ created: number; skipped: number; noStructure: number }>(
+        '/api/fees/invoices/generate',
+        {
         method: 'POST',
         body: JSON.stringify({
           termId: effectiveTermId,
@@ -227,7 +229,12 @@ export function FeesPage() {
         <CardContent className="flex flex-col gap-4">
           {generate.data ? (
             <p className="text-sm text-muted-foreground">
-              {generate.data.created} invoices created, {generate.data.skipped} already existed.
+              {generate.data.created} invoices created, {generate.data.skipped} already
+              existed
+              {generate.data.noStructure
+                ? `, ${generate.data.noStructure} skipped (no fee structure for that class level)`
+                : ''}
+              .
             </p>
           ) : null}
 
@@ -370,7 +377,7 @@ export function FeesPage() {
                 onChange={(event) => setLevelId(event.target.value)}
                 required
               >
-                <option value="">Select class level</option>
+                <option value="">All classes (whole school)</option>
                 {(levels.data ?? []).map((row) => (
                   <option key={row.id} value={row.id}>
                     {row.name}
@@ -434,7 +441,7 @@ export function FeesPage() {
                 <Plus className="size-4" aria-hidden="true" />
                 Add item
               </Button>
-              <Button type="submit" disabled={!levelId} loading={createStructure.isPending}>
+              <Button type="submit" disabled={!effectiveTermId} loading={createStructure.isPending}>
                 {createStructure.isPending ? 'Saving...' : 'Save structure'}
               </Button>
             </div>

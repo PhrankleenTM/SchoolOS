@@ -120,6 +120,13 @@
       "when": 1797667703612,
       "tag": "0016_pink_blazing_skull",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797670436422,
+      "tag": "0017_lucky_squadron_supreme",
+      "breakpoints": true
     }
   ]
 }

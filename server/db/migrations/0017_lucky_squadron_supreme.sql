@@ -1,0 +1,1 @@
+ALTER TABLE "fee_structures" ALTER COLUMN "class_level_id" DROP NOT NULL;

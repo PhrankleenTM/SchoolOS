@@ -38,7 +38,7 @@ feesRoutes.use('*', requireFeature('fees'));
 const money = requireRole(...FINANCE_ROLES);
 
 const structureInput = z.object({
-  classLevelId: z.string().uuid(),
+  classLevelId: z.string().uuid().nullable().optional(),
   termId: z.string().uuid(),
   name: z.string().min(2).max(120),
   items: z
@@ -89,6 +89,22 @@ feesRoutes.post('/structures', money, async (c) => {
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
   const input = parsed.data;
+
+  const [existing] = await tx
+    .select({ id: feeStructures.id })
+    .from(feeStructures)
+    .where(
+      and(
+        input.classLevelId
+          ? eq(feeStructures.classLevelId, input.classLevelId)
+          : isNull(feeStructures.classLevelId),
+        eq(feeStructures.termId, input.termId),
+      ),
+    )
+    .limit(1);
+  if (existing) {
+    return c.json({ error: 'A fee structure for this class level and term exists' }, 409);
+  }
 
   try {
     const result = await tx.transaction(async (nested) => {
@@ -156,6 +172,7 @@ feesRoutes.post('/invoices/generate', money, async (c) => {
 
   let created = 0;
   let skipped = 0;
+  let noStructure = 0;
 
   for (const student of roster) {
     const invoice = await ensureTermInvoice(tx, {
@@ -165,10 +182,11 @@ feesRoutes.post('/invoices/generate', money, async (c) => {
       termId,
     });
     if (invoice?.created) created += 1;
-    else skipped += 1;
+    else if (invoice) skipped += 1;
+    else noStructure += 1;
   }
 
-  return c.json({ created, skipped, students: roster.length });
+  return c.json({ created, skipped, noStructure, students: roster.length });
 });
 
 feesRoutes.get('/invoices', async (c) => {

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Teacher-scoped class filters
+- Last completed step: Form teacher vs subject teacher roles
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,20 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Form teachers and subject teachers
+- What changed: Added `PATCH /api/academics/classes/:id` (form teacher, capacity) and a
+  Form teacher selector on each class in Academics, exposing the existing
+  `classTeacherId`. Attendance writes are now limited to the class's form teacher (plus
+  academic leadership); subject teachers keep read access. The two relationships stay
+  independent, matching Nigerian schools where every form teacher is a subject teacher
+  somewhere but not every subject teacher is a form teacher.
+- Verified live: with ada made form teacher of JSS1 A while remaining only a subject
+  teacher in JSS1 B, she could read both rosters, marked JSS1 A attendance (200) and got
+  403 for JSS1 B. The form teacher was restored to none.
+- Files touched: server/src/routes/academics.ts, server/src/routes/attendance.ts,
+  src/features/academics/academics-page.tsx, docs/roles.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Teacher-scoped class filters
 - What changed: `/api/academics/classes` now returns only a teacher's assigned
   classes (plus homeroom), so every class filter follows the same scope. The Students

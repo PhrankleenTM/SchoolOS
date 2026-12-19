@@ -120,6 +120,20 @@ attendanceRoutes.post('/', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
+  if (session.user.role === 'teacher') {
+    const [homeroom] = await tx
+      .select({ id: classes.id })
+      .from(classes)
+      .where(and(eq(classes.id, classId), eq(classes.classTeacherId, session.user.id)))
+      .limit(1);
+    if (!homeroom) {
+      return c.json(
+        { error: 'Only the form teacher can mark attendance for this class' },
+        403,
+      );
+    }
+  }
+
   if (date > today()) {
     return c.json({ error: 'Attendance cannot be marked for a future date' }, 400);
   }

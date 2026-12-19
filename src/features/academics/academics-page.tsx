@@ -19,7 +19,14 @@ import { useSession } from '../../lib/session';
 type Session = { id: string; name: string; isCurrent: boolean };
 type Term = { id: string; sessionId: string; name: string; isCurrent: boolean };
 type ClassLevel = { id: string; name: string };
-type ClassRow = { id: string; name: string; levelName: string; classLevelId: string };
+type ClassRow = {
+  id: string;
+  name: string;
+  levelName: string;
+  classLevelId: string;
+  classTeacherId: string | null;
+  classTeacherName: string | null;
+};
 type Subject = { id: string; name: string; code: string };
 
 const tabs = [
@@ -680,6 +687,20 @@ function ClassesTab() {
 
   const mappedClass = (classRows.data ?? []).find((row) => row.id === mappedClassId);
 
+  const staffOptions = useQuery({
+    queryKey: ['staff-options'],
+    queryFn: () => apiFetch<{ rows: StaffOption[] }>('/api/staff?pageSize=50'),
+  });
+
+  const setFormTeacher = useMutation({
+    mutationFn: ({ id, classTeacherId }: { id: string; classTeacherId: string | null }) =>
+      apiFetch(`/api/academics/classes/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ classTeacherId }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['classes'] }),
+  });
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['class-levels'] });
     queryClient.invalidateQueries({ queryKey: ['classes'] });
@@ -815,17 +836,38 @@ function ClassesTab() {
             <TableHeader>
               <TableRow>
                 <TableHead>Class</TableHead>
+                <TableHead>Form teacher</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(classRows.data ?? []).length === 0 ? (
-                <EmptyRow colSpan={2} label="No classes yet" />
+                <EmptyRow colSpan={3} label="No classes yet" />
               ) : (
                 classRows.data?.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell className="font-medium">
                       {row.levelName} {row.name}
+                    </TableCell>
+                    <TableCell>
+                      <select
+                        aria-label={`Form teacher for ${row.levelName} ${row.name}`}
+                        className="h-11 w-full min-w-40 rounded-md border border-border bg-card px-2 text-sm"
+                        value={row.classTeacherId ?? ''}
+                        onChange={(event) =>
+                          setFormTeacher.mutate({
+                            id: row.id,
+                            classTeacherId: event.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">None</option>
+                        {(staffOptions.data?.rows ?? []).map((member) => (
+                          <option key={member.userId} value={member.userId}>
+                            {member.name}
+                          </option>
+                        ))}
+                      </select>
                     </TableCell>
                     <TableCell className="text-right">
                       {canManage ? (

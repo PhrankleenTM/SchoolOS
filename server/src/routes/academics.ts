@@ -211,9 +211,12 @@ academicsRoutes.get('/classes', async (c) => {
       capacity: classes.capacity,
       classLevelId: classes.classLevelId,
       levelName: classLevels.name,
+      classTeacherId: classes.classTeacherId,
+      classTeacherName: users.name,
     })
     .from(classes)
-    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id));
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .leftJoin(users, eq(classes.classTeacherId, users.id));
   rows.sort(
     (a, b) => naturalCompare(a.levelName, b.levelName) || naturalCompare(a.name, b.name),
   );
@@ -250,6 +253,28 @@ academicsRoutes.delete('/classes/:id', admin, async (c) => {
     .returning();
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
+});
+
+academicsRoutes.patch('/classes/:id', admin, async (c) => {
+  const parsed = z
+    .object({
+      classTeacherId: z.string().uuid().nullable().optional(),
+      capacity: z.number().int().positive().nullable().optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+  if (Object.keys(parsed.data).length === 0) {
+    return c.json({ error: 'Nothing to update' }, 400);
+  }
+
+  const [row] = await c
+    .get('db')
+    .update(classes)
+    .set(parsed.data)
+    .where(eq(classes.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
 });
 
 academicsRoutes.get('/subjects/import/template', admin, (c) => {

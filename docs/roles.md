@@ -42,6 +42,17 @@ Everyone gets the dashboard and announcements. Beyond that:
 | Librarian | Operations |
 | Counselor / Nurse | People (open a student profile to record support) |
 
+## Form teachers and subject teachers
+
+- A **subject teacher** is assigned per class, subject and term on the staff profile's
+  Teaching tab. They teach and score that subject.
+- A **form teacher** (class teacher) is set per class in Academics -> Classes. They own
+  attendance and student affairs for that class.
+- A person can be both, in the same class or different ones. Form-teacher status does
+  not grant subject-score entry, and subject teaching does not grant attendance writes.
+- Any teacher assigned to the class can read it, but only the form teacher (or academic
+  leadership) can mark attendance.
+
 ## Adding staff and assigning classes
 
 1. **Staff → Add staff**: enter name, email, role, designation, employee number and

@@ -16,7 +16,6 @@ of them is `Staff@123`.
 | Dean of studies | `demo.dean_of_studies@greenfield.test` |
 | Registrar | `demo.registrar@greenfield.test` |
 | Bursar | `demo.bursar@greenfield.test` |
-| Accountant | `demo.accountant@greenfield.test` |
 | Exam officer | `demo.exam_officer@greenfield.test` |
 | Librarian | `demo.librarian@greenfield.test` |
 | Counselor | `demo.counselor@greenfield.test` |
@@ -38,7 +37,7 @@ Everyone gets the dashboard and announcements. Beyond that:
 | Registrar | People, Admissions, Academics, Assessments, Results |
 | Exam officer | People, Academics, Assessments, Results, CBT |
 | Teacher | People, Attendance, Assessments, Assignments, Results, CBT |
-| Bursar / Accountant | People, Fees |
+| Bursar | People, Fees |
 | Librarian | Operations |
 | Counselor / Nurse | People (open a student profile to record support) |
 
@@ -77,7 +76,7 @@ with no assignment sees no students.
   decides the home dashboard) and `user_roles` holds the additional ones. Add or
   remove roles on the staff profile's Overview tab (school admin, principal, vice
   principal or super admin). Menus and API access follow every role, so a teacher
-  who is also an accountant sees both workspaces. Changes apply on the next
+  who is also a bursar sees both workspaces. Changes apply on the next
   sign-in.
 
 - `Operations` is one page with Library, Transport, Hostel and Inventory tabs. A

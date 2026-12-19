@@ -134,6 +134,13 @@
       "when": 1797684997963,
       "tag": "0018_bumpy_millenium_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797688037373,
+      "tag": "0019_brief_blue_shield",
+      "breakpoints": true
     }
   ]
 }

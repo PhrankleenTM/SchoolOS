@@ -30,7 +30,6 @@ const ROLES = [
   'dean_of_studies',
   'registrar',
   'bursar',
-  'accountant',
   'exam_officer',
   'teacher',
   'librarian',

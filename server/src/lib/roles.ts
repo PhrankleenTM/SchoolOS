@@ -7,7 +7,6 @@ export const STAFF_ROLES = [
   'dean_of_studies',
   'registrar',
   'bursar',
-  'accountant',
   'exam_officer',
   'teacher',
   'librarian',
@@ -27,7 +26,7 @@ export const ACADEMIC_ROLES = [
 ];
 
 /** Money: fees, invoices, payments, reports. */
-export const FINANCE_ROLES = ['super_admin', 'school_admin', 'principal', 'bursar', 'accountant'];
+export const FINANCE_ROLES = ['super_admin', 'school_admin', 'principal', 'bursar'];
 
 /** Can author questions and exams. */
 export const TEACHING_ROLES = [...ACADEMIC_ROLES, 'teacher'];

@@ -379,6 +379,23 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Accountant role removed
+- What changed: The `accountant` role was merged into `bursar`. Migration 0019 moves any
+  users and user_roles rows from accountant to bursar, then recreates the `user_role`
+  Postgres enum without accountant. Removed accountant from the server and web role
+  lists, staff creation, communications, the demo role seed, the web role labels and
+  menu groups, and the bursar dashboard condition. The role e2e test now signs in as a
+  plain teacher (`grace@greenfield.test`) because the Ada demo account can carry extra
+  roles.
+- Verified: typecheck, lint, the production build and all 21 Playwright e2e tests pass;
+  the migration was applied to Neon.
+- Files touched: server/src/db/schema/enums.ts, server/src/lib/roles.ts,
+  server/src/routes/staff.ts, server/src/routes/communications.ts,
+  server/src/db/seed-roles.ts, server/db/migrations/0019_brief_blue_shield.sql,
+  src/lib/roles.ts, src/features/dashboard/admin-dashboard.tsx, e2e/roles.spec.ts,
+  docs/roles.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Multiple roles per staff account
 - What changed: A staff account can now hold several roles. Added the `user_roles`
   table (migration 0018, RLS and app-role grants) while `users.role` stays the primary

@@ -54,14 +54,13 @@ export function AdminDashboard() {
       'counselor',
       'nurse',
       'bursar',
-      'accountant',
       'teacher',
     ].find((candidate) => roles.includes(candidate)) ??
     session?.user.role ??
     '';
 
   if (role === 'teacher') return <TeacherDashboard />;
-  if (role === 'bursar' || role === 'accountant') return <BursarDashboard />;
+  if (role === 'bursar') return <BursarDashboard />;
   if (role === 'registrar') return <RegistrarDashboard />;
   if (role === 'counselor' || role === 'nurse') return <SupportDashboard />;
   if (role === 'principal' || role === 'vice_principal' || role === 'dean_of_studies') {

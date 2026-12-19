@@ -16,7 +16,7 @@ test('each role only sees its own workspace', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Platform', exact: true })).toHaveCount(0);
   await expect(page.getByText(/Principal overview/)).toBeVisible();
 
-  await login(page, 'ada@greenfield.test');
+  await login(page, 'grace@greenfield.test');
   await expect(page.getByRole('button', { name: 'Academics', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Fees', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Operations', exact: true })).toHaveCount(0);

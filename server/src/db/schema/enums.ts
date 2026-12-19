@@ -8,7 +8,6 @@ export const userRole = pgEnum('user_role', [
   'dean_of_studies',
   'registrar',
   'bursar',
-  'accountant',
   'exam_officer',
   'teacher',
   'librarian',

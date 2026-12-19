@@ -381,6 +381,15 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 Top spacing for headerless card content
+- What changed: `CardContent` now keeps its top padding when it is the first child of
+  a card, and drops it only when something (a header) sits above it. Empty states and
+  helper text like "Select a class, subject and term..." no longer sit against the top
+  border.
+- Verified: typecheck, lint and the production build pass.
+- Files touched: src/components/ui/card.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 Animated loading mark
 - What changed: The loading screen now uses the animated `splash-mark-light.svg` (the
   spinning ring from the brand library) instead of the static mark with a CSS pulse.

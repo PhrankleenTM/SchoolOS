@@ -349,11 +349,13 @@ export function StaffProfilePage() {
                         ) : (
                           <button
                             type="button"
-                            className="text-xs text-muted-foreground underline hover:text-destructive"
+                            className="text-muted-foreground transition-colors hover:text-destructive"
+                            aria-label={`Remove ${ROLE_LABELS[value] ?? value} role`}
+                            title="Remove role"
                             onClick={() => removeRole.mutate(value)}
                             disabled={removeRole.isPending}
                           >
-                            Remove
+                            <Trash2 className="size-3.5" aria-hidden="true" />
                           </button>
                         )}
                       </span>

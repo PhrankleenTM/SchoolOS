@@ -103,7 +103,13 @@ feesRoutes.post('/structures', money, async (c) => {
     )
     .limit(1);
   if (existing) {
-    return c.json({ error: 'A fee structure for this class level and term exists' }, 409);
+    return c.json(
+      {
+        error:
+          'A fee structure already exists for this class level and term. Delete it in Saved fee structures before saving another.',
+      },
+      409,
+    );
   }
 
   try {
@@ -271,6 +277,25 @@ feesRoutes.get('/invoices/:id', async (c) => {
       paymentRows.some((payment) => payment.id === receipt.paymentId),
     ),
   });
+});
+
+feesRoutes.delete('/invoices/:id', money, async (c) => {
+  const tx = c.get('db');
+  const [invoice] = await tx
+    .select()
+    .from(invoices)
+    .where(eq(invoices.id, c.req.param('id')))
+    .limit(1);
+  if (!invoice) return c.json({ error: 'Not found' }, 404);
+  if (invoice.paidKobo > 0) {
+    return c.json({ error: 'This invoice has payments and cannot be deleted' }, 400);
+  }
+
+  await tx.delete(payments).where(eq(payments.invoiceId, invoice.id));
+  await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, invoice.id));
+  await tx.delete(invoices).where(eq(invoices.id, invoice.id));
+
+  return c.json({ ok: true });
 });
 
 feesRoutes.post('/payments/manual', money, async (c) => {

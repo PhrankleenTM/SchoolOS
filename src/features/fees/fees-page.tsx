@@ -29,6 +29,14 @@ type InvoiceRow = {
   status: string;
 };
 
+type StructureRow = {
+  id: string;
+  classLevelId: string | null;
+  termId: string;
+  name: string;
+  items: { id: string; name: string; amountKobo: number }[];
+};
+
 const naira = (kobo: number) =>
   `₦${(kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
 
@@ -52,6 +60,10 @@ export function FeesPage() {
   const levels = useQuery({
     queryKey: ['class-levels'],
     queryFn: () => apiFetch<LevelRow[]>('/api/academics/class-levels'),
+  });
+  const structures = useQuery({
+    queryKey: ['fee-structures'],
+    queryFn: () => apiFetch<StructureRow[]>('/api/fees/structures'),
   });
 
   const effectiveTermId =
@@ -102,6 +114,11 @@ export function FeesPage() {
     },
   });
 
+  const removeStructure = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/fees/structures/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['fee-structures'] }),
+  });
+
   const generate = useMutation({
     mutationFn: () =>
       apiFetch<{ created: number; skipped: number; noStructure: number }>(
@@ -134,6 +151,11 @@ export function FeesPage() {
       setPayReference('');
       refresh();
     },
+  });
+
+  const removeInvoice = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/fees/invoices/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
   });
 
   const error =
@@ -280,6 +302,16 @@ export function FeesPage() {
                       >
                         Record payment
                       </Button>
+                      {row.paidKobo === 0 ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete invoice ${row.invoiceNumber}`}
+                          onClick={() => removeInvoice.mutate(row.id)}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))
@@ -445,6 +477,60 @@ export function FeesPage() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Saved fee structures</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {(structures.data ?? []).length === 0 ? (
+            <p className="text-sm text-muted-foreground">No fee structures yet.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border text-sm">
+              {structures.data?.map((row) => {
+                const total = row.items.reduce((sum, item) => sum + item.amountKobo, 0);
+                const levelName = row.classLevelId
+                  ? ((levels.data ?? []).find((level) => level.id === row.classLevelId)?.name ??
+                    'Class level')
+                  : 'All classes';
+                const termName =
+                  (terms.data ?? []).find((term) => term.id === row.termId)?.name ?? '';
+                return (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-start justify-between gap-2 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {row.name} · {naira(total)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {levelName}
+                        {termName ? ` · ${termName} term` : ''} · {row.items.length} item(s)
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete structure ${row.name}`}
+                      onClick={() => removeStructure.mutate(row.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {removeStructure.error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {removeStructure.error instanceof ApiError
+                ? removeStructure.error.message
+                : 'Could not delete the structure'}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -379,6 +379,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Fee structure list and invoice deletion
+- What changed: The Fees page now lists saved fee structures (scope, term, total) and
+  lets finance roles delete them, which resolves conflicts when both a level and a
+  school-wide structure exist. Level-specific structures still take precedence over
+  school-wide ones. Added `DELETE /api/fees/invoices/:id` for invoices without payments,
+  with a delete action in the invoice table.
+- Verified live: structures listed (a ₦100,000 school-wide and a ₦200,000 JSS1 one), a
+  temporary structure was created and deleted, and an unpaid invoice was deleted
+  through the API.
+- Files touched: server/src/routes/fees.ts, src/features/fees/fees-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 School-wide fee structures
 - What changed: A fee structure can now be school-wide (`classLevelId` null,
   migration 0017). Invoice resolution prefers a class-level structure and falls back to

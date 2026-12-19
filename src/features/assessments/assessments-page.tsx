@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Lock, Save, Unlock } from 'lucide-react';
+import { Lock, Save, Trash2, Unlock } from 'lucide-react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
@@ -10,7 +10,13 @@ import { cn } from '../../lib/cn';
 import { hasAnyRole, effectiveRoles, useSession } from '../../lib/session';
 import { isTeacherScoped } from '../../lib/roles';
 
-type TypeRow = { id: string; name: string; maxScore: number; isExam: boolean };
+type TypeRow = {
+  id: string;
+  name: string;
+  maxScore: number;
+  isExam: boolean;
+  assignmentId?: string | null;
+};
 type GridRow = {
   studentId: string;
   name: string;
@@ -44,6 +50,7 @@ export function AssessmentsPage() {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [caName, setCaName] = useState('');
   const [caMax, setCaMax] = useState('');
+  const [confirmingCaId, setConfirmingCaId] = useState<string | null>(null);
   const scoped = isTeacherScoped(effectiveRoles(session?.user));
 
   const classes = useQuery({
@@ -195,6 +202,16 @@ export function AssessmentsPage() {
     },
   });
 
+  const removeCa = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/assessments/manual-ca/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setConfirmingCaId(null);
+      queryClient.invalidateQueries({ queryKey: ['assessment-types'] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid'] });
+    },
+  });
+
   const rows = grid.data?.rows ?? [];
   const types = grid.data?.types ?? [];
   const completeStudents = rows.filter((row) =>
@@ -326,6 +343,64 @@ export function AssessmentsPage() {
               </p>
             ) : null}
           </div>
+
+          {(assessmentTypes.data ?? []).some((type) => !type.isExam) ? (
+            <div className="flex w-full flex-wrap items-center gap-2 border-t border-border pt-3">
+              <span className="text-xs font-medium text-muted-foreground">
+                CA components:
+              </span>
+              {(assessmentTypes.data ?? [])
+                .filter((type) => !type.isExam)
+                .map((type) =>
+                  confirmingCaId === type.id ? (
+                    <span
+                      key={type.id}
+                      className="inline-flex items-center gap-2 rounded-full border border-destructive/40 bg-card px-3 py-1 text-xs"
+                    >
+                      Remove {type.name} ({type.maxScore}) and its scores?
+                      <button
+                        type="button"
+                        className="font-medium text-destructive"
+                        onClick={() => removeCa.mutate(type.id)}
+                        disabled={removeCa.isPending}
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        className="text-muted-foreground"
+                        onClick={() => setConfirmingCaId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <span
+                      key={type.id}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs"
+                    >
+                      {type.name} · {type.maxScore}
+                      {type.assignmentId ? ' · assignment' : ''}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${type.name}`}
+                        className="text-muted-foreground transition-colors hover:text-destructive"
+                        onClick={() => setConfirmingCaId(type.id)}
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    </span>
+                  ),
+                )}
+            </div>
+          ) : null}
+          {removeCa.error ? (
+            <p role="alert" className="w-full text-sm text-destructive">
+              {removeCa.error instanceof ApiError
+                ? removeCa.error.message
+                : 'Could not remove the CA'}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -393,7 +393,9 @@ Health check: `GET http://localhost:3001/api/health`.
   Exam. `CA_TOTAL_MAX = 40` is enforced when posting and when an admin adds a type.
   The Assessments page also has a Manual CA control (name + max) for teaching staff,
   backed by `POST /api/assessments/manual-ca`, so CA scores can be entered without an
-  assignment.
+  assignment. Each CA component is listed with a remove action (confirm first); the
+  `DELETE /api/assessments/manual-ca/:id` endpoint refuses the exam component and
+  cascades the component's scores.
 - Verified live: a graded 7/10 assignment posted at weight 5 created CA1 (5), updating it
   to 10 gave the student 7.00 in the grid with source `assignment`, and a second post
   past 40 returned "CA is capped at 40. Only 0 point(s) left." Test rows were removed.

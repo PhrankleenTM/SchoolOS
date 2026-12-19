@@ -216,6 +216,22 @@ assessmentsRoutes.post('/manual-ca', requireRole(...TEACHING_ROLES), async (c) =
   return c.json(row, 201);
 });
 
+assessmentsRoutes.delete('/manual-ca/:id', requireRole(...TEACHING_ROLES), async (c) => {
+  const tx = c.get('db');
+  const [row] = await tx
+    .select()
+    .from(assessmentTypes)
+    .where(eq(assessmentTypes.id, c.req.param('id')))
+    .limit(1);
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  if (row.isExam) {
+    return c.json({ error: 'The exam component cannot be removed here' }, 400);
+  }
+
+  await tx.delete(assessmentTypes).where(eq(assessmentTypes.id, row.id));
+  return c.json({ ok: true });
+});
+
 assessmentsRoutes.get('/scores', async (c) => {
   const classId = c.req.query('classId');
   const subjectId = c.req.query('subjectId');

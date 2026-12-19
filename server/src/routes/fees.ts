@@ -52,7 +52,11 @@ const structureInput = z.object({
     .min(1),
 });
 
-const generateInput = z.object({ classId: z.string().uuid(), termId: z.string().uuid() });
+const generateInput = z.object({
+  termId: z.string().uuid(),
+  classLevelId: z.string().uuid().optional(),
+  wholeSchool: z.boolean().optional(),
+});
 
 const manualPaymentInput = z.object({
   invoiceId: z.string().uuid(),
@@ -133,34 +137,22 @@ feesRoutes.post('/invoices/generate', money, async (c) => {
 
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
-  const { classId, termId } = parsed.data;
+  const { termId, classLevelId, wholeSchool } = parsed.data;
 
-  const [klass] = await tx
-    .select()
-    .from(classes)
-    .where(eq(classes.id, classId))
-    .limit(1);
-  if (!klass) return c.json({ error: 'Class not found' }, 404);
-
-  const [structure] = await tx
-    .select()
-    .from(feeStructures)
-    .where(and(eq(feeStructures.classLevelId, klass.classLevelId), eq(feeStructures.termId, termId)))
-    .limit(1);
-  if (!structure) {
-    return c.json({ error: 'No fee structure for this class level and term' }, 400);
+  if (!classLevelId && !wholeSchool) {
+    return c.json({ error: 'Select a class level or the whole school' }, 400);
   }
 
-  const items = await tx
-    .select()
-    .from(feeItems)
-    .where(eq(feeItems.feeStructureId, structure.id));
-  const total = items.reduce((sum, item) => sum + item.amountKobo, 0);
-
   const roster = await tx
-    .select({ studentId: students.id })
+    .select({ studentId: students.id, classId: students.classId })
     .from(students)
-    .where(and(eq(students.classId, classId), isNull(students.deletedAt)));
+    .innerJoin(classes, eq(students.classId, classes.id))
+    .where(
+      and(
+        isNull(students.deletedAt),
+        classLevelId ? eq(classes.classLevelId, classLevelId) : undefined,
+      ),
+    );
 
   let created = 0;
   let skipped = 0;
@@ -169,20 +161,21 @@ feesRoutes.post('/invoices/generate', money, async (c) => {
     const invoice = await ensureTermInvoice(tx, {
       schoolId,
       studentId: student.studentId,
-      classId,
+      classId: student.classId ?? undefined,
       termId,
     });
     if (invoice?.created) created += 1;
     else skipped += 1;
   }
 
-  return c.json({ created, skipped, totalKobo: total });
+  return c.json({ created, skipped, students: roster.length });
 });
 
 feesRoutes.get('/invoices', async (c) => {
   const tx = c.get('db');
   const termId = c.req.query('termId');
   const classId = c.req.query('classId');
+  const classLevelId = c.req.query('classLevelId');
   const status = c.req.query('status');
   const page = Math.max(1, Number(c.req.query('page') ?? 1));
   const pageSize = Math.min(50, Math.max(5, Number(c.req.query('pageSize') ?? 10)));
@@ -190,6 +183,7 @@ feesRoutes.get('/invoices', async (c) => {
   const filters = [];
   if (termId) filters.push(eq(invoices.termId, termId));
   if (classId) filters.push(eq(students.classId, classId));
+  if (classLevelId) filters.push(eq(classes.classLevelId, classLevelId));
   if (status === 'unpaid' || status === 'partial' || status === 'paid' || status === 'cancelled') {
     filters.push(eq(invoices.status, status));
   }
@@ -212,6 +206,7 @@ feesRoutes.get('/invoices', async (c) => {
     .from(invoices)
     .innerJoin(students, eq(invoices.studentId, students.id))
     .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
     .where(where)
     .orderBy(asc(users.name))
     .limit(pageSize)
@@ -221,6 +216,7 @@ feesRoutes.get('/invoices', async (c) => {
     .select({ value: count() })
     .from(invoices)
     .innerJoin(students, eq(invoices.studentId, students.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
     .where(where);
 
   return c.json({ rows, total: total.value, page, pageSize });
@@ -373,10 +369,16 @@ async function collectionByClass(tx: TenantDb, termId?: string) {
     .orderBy(asc(classLevels.name), asc(classes.name));
 }
 
-async function debtorReportRows(tx: TenantDb, termId?: string, classId?: string) {
+async function debtorReportRows(
+  tx: TenantDb,
+  termId?: string,
+  classId?: string,
+  classLevelId?: string,
+) {
   const filters = [gt(invoices.balanceKobo, 0)];
   if (termId) filters.push(eq(invoices.termId, termId));
   if (classId) filters.push(eq(students.classId, classId));
+  if (classLevelId) filters.push(eq(classes.classLevelId, classLevelId));
 
   return tx
     .select({
@@ -465,7 +467,12 @@ feesRoutes.get('/reports/debtors', money, async (c) => {
   const termId = c.req.query('termId');
   const classId = c.req.query('classId');
 
-  const rows = await debtorReportRows(c.get('db'), termId, classId);
+  const rows = await debtorReportRows(
+    c.get('db'),
+    termId,
+    classId,
+    c.req.query('classLevelId'),
+  );
 
   const totals = rows.reduce(
     (sum, row) => ({
@@ -484,6 +491,7 @@ feesRoutes.get('/reports/debtors/export', money, async (c) => {
     c.get('db'),
     c.req.query('termId'),
     c.req.query('classId'),
+    c.req.query('classLevelId'),
   );
   const csv = toCsv([
     [

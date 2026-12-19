@@ -15,7 +15,6 @@ import {
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
 
-type ClassRow = { id: string; name: string; levelName: string; classLevelId: string };
 type TermRow = { id: string; name: string; isCurrent: boolean };
 type LevelRow = { id: string; name: string };
 type Summary = { expected: number; collected: number; outstanding: number; invoices: number };
@@ -35,7 +34,7 @@ const naira = (kobo: number) =>
 
 export function FeesPage() {
   const queryClient = useQueryClient();
-  const [classId, setClassId] = useState('');
+  const [classLevelId, setClassLevelId] = useState('');
   const [termId, setTermId] = useState('');
   const [levelId, setLevelId] = useState('');
   const [structureName, setStructureName] = useState('Term fees');
@@ -46,10 +45,6 @@ export function FeesPage() {
   const [payReference, setPayReference] = useState('');
   const [receipt, setReceipt] = useState<string | null>(null);
 
-  const classes = useQuery({
-    queryKey: ['classes'],
-    queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
-  });
   const terms = useQuery({
     queryKey: ['terms'],
     queryFn: () => apiFetch<TermRow[]>('/api/academics/terms'),
@@ -63,10 +58,10 @@ export function FeesPage() {
     termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
 
   const invoices = useQuery({
-    queryKey: ['fees-invoices', classId, effectiveTermId],
+    queryKey: ['fees-invoices', classLevelId, effectiveTermId],
     queryFn: () => {
       const params = new URLSearchParams({ pageSize: '50' });
-      if (classId) params.set('classId', classId);
+      if (classLevelId) params.set('classLevelId', classLevelId);
       if (effectiveTermId) params.set('termId', effectiveTermId);
       return apiFetch<{ rows: InvoiceRow[]; total: number }>(
         `/api/fees/invoices?${params.toString()}`,
@@ -111,7 +106,10 @@ export function FeesPage() {
     mutationFn: () =>
       apiFetch<{ created: number; skipped: number }>('/api/fees/invoices/generate', {
         method: 'POST',
-        body: JSON.stringify({ classId, termId: effectiveTermId }),
+        body: JSON.stringify({
+          termId: effectiveTermId,
+          ...(classLevelId ? { classLevelId } : { wholeSchool: true }),
+        }),
       }),
     onSuccess: refresh,
   });
@@ -162,15 +160,15 @@ export function FeesPage() {
             ))}
           </select>
           <select
-            aria-label="Class"
+            aria-label="Class level"
             className="h-11 rounded-md border border-border bg-card px-3 text-sm"
-            value={classId}
-            onChange={(event) => setClassId(event.target.value)}
+            value={classLevelId}
+            onChange={(event) => setClassLevelId(event.target.value)}
           >
-            <option value="">All classes</option>
-            {(classes.data ?? []).map((row) => (
+            <option value="">All classes (whole school)</option>
+            {(levels.data ?? []).map((row) => (
               <option key={row.id} value={row.id}>
-                {row.levelName} {row.name}
+                {row.name}
               </option>
             ))}
           </select>
@@ -216,10 +214,14 @@ export function FeesPage() {
           <Button
             variant="secondary"
             onClick={() => generate.mutate()}
-            disabled={!classId || !effectiveTermId} loading={generate.isPending}
+            disabled={!effectiveTermId} loading={generate.isPending}
           >
             <Plus className="size-4" aria-hidden="true" />
-            {generate.isPending ? 'Generating...' : 'Generate for class'}
+            {generate.isPending
+              ? 'Generating...'
+              : classLevelId
+                ? 'Generate for level'
+                : 'Generate for whole school'}
           </Button>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -344,7 +346,7 @@ export function FeesPage() {
         </CardContent>
       </Card>
 
-      <FeeReports termId={effectiveTermId} classId={classId} />
+      <FeeReports termId={effectiveTermId} classLevelId={classLevelId} />
 
       <ExpensesCard />
 
@@ -559,18 +561,18 @@ type Debtors = {
   totals: { students: number; expected: number; paid: number; balance: number };
 };
 
-function FeeReports({ termId, classId }: { termId: string; classId: string }) {
+function FeeReports({ termId, classLevelId }: { termId: string; classLevelId: string }) {
   const summary = useQuery({
     queryKey: ['fee-report-summary', termId],
     queryFn: () => apiFetch<ReportSummary>(`/api/fees/reports/summary?termId=${termId}`),
     enabled: Boolean(termId),
   });
   const debtors = useQuery({
-    queryKey: ['fee-report-debtors', termId, classId],
+    queryKey: ['fee-report-debtors', termId, classLevelId],
     queryFn: () => {
       const params = new URLSearchParams();
       if (termId) params.set('termId', termId);
-      if (classId) params.set('classId', classId);
+      if (classLevelId) params.set('classLevelId', classLevelId);
       return apiFetch<Debtors>(`/api/fees/reports/debtors?${params.toString()}`);
     },
     enabled: Boolean(termId),
@@ -656,7 +658,7 @@ function FeeReports({ termId, classId }: { termId: string; classId: string }) {
               onClick={() => {
                 const params = new URLSearchParams();
                 if (termId) params.set('termId', termId);
-                if (classId) params.set('classId', classId);
+                if (classLevelId) params.set('classLevelId', classLevelId);
                 window.location.href = `/api/fees/reports/debtors/export?${params.toString()}`;
               }}
               disabled={(debtors.data?.rows ?? []).length === 0}

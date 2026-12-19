@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Assignment approval workflow (dean proposes, principal approves)
+- Last completed step: Invoice generation and fee filters by class level
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Invoice generation and fee filters by class level
+- What changed: Invoice generation now selects a class level (or the whole school)
+  instead of an arm, since fee structures are per level. The invoices list and the
+  debtor report/export also accept a class level filter. The Fees page selector lists
+  levels (JSS1, JSS2...) with an "All classes (whole school)" option, and the generate
+  button says what it will do.
+- Verified live: generating for JSS1 covered 21 students (11 created, 10 skipped), a
+  second run created 0 and skipped 21, and the level filter and debtor export returned
+  21. The generated invoices were removed afterwards.
+- Files touched: server/src/routes/fees.ts, src/features/fees/fees-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Assignment approval workflow
 - What changed: `teacher_assignments` gained a status (approved, pending, rejected) with
   requester/approver fields (migration 0016). The dean of studies creates pending subject

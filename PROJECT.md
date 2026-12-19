@@ -381,6 +381,13 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 Animated loading mark
+- What changed: The loading screen now uses the animated `splash-mark-light.svg` (the
+  spinning ring from the brand library) instead of the static mark with a CSS pulse.
+- Verified: typecheck, lint and the production build pass.
+- Files touched: src/app/guards.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Assignment-driven CA
 - What changed: Continuous assessment is now built from posted assignments. CA is a pool
   of 40 points; each posted assignment becomes (or updates) its own CA component, named

@@ -10,9 +10,9 @@ export function LoadingScreen() {
     >
       <div className="flex flex-col items-center gap-3">
         <img
-          src="/brand/product/splash-mark-static-light.svg"
+          src="/brand/product/splash-mark-light.svg"
           alt=""
-          className="size-16 animate-pulse"
+          className="size-16"
         />
         Loading...
       </div>

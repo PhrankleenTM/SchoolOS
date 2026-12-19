@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
+import { SchoolCrest } from '../../components/brand';
 import { apiFetch } from '../../lib/api';
 
 type Statement = {
@@ -116,17 +117,20 @@ export function DebtorStatementPage() {
 
       <article className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-6 text-foreground shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none">
         <header className="flex items-start justify-between gap-4 border-b border-border pb-4">
-          <div>
-            <h1 className="font-heading text-2xl font-semibold">{school.name ?? 'School'}</h1>
-            {school.motto ? (
-              <p className="text-sm text-muted-foreground">{school.motto}</p>
-            ) : null}
-            {school.address ? (
-              <p className="text-xs text-muted-foreground">{school.address}</p>
-            ) : null}
-            <p className="text-xs text-muted-foreground">
-              {[school.phone, school.email].filter(Boolean).join(' · ')}
-            </p>
+          <div className="flex items-start gap-3">
+            <SchoolCrest name={school.name} logoUrl={school.logoUrl} className="size-12" />
+            <div>
+              <h1 className="font-heading text-2xl font-semibold">{school.name ?? 'School'}</h1>
+              {school.motto ? (
+                <p className="text-sm text-muted-foreground">{school.motto}</p>
+              ) : null}
+              {school.address ? (
+                <p className="text-xs text-muted-foreground">{school.address}</p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">
+                {[school.phone, school.email].filter(Boolean).join(' · ')}
+              </p>
+            </div>
           </div>
           <div className="text-right">
             <p className="text-sm font-medium">Fee Statement</p>
@@ -271,6 +275,12 @@ export function DebtorStatementPage() {
           <span>This statement reflects payments recorded up to {day(new Date().toISOString())}.</span>
           <span className="border-t border-border pt-1">Bursar's signature</span>
         </footer>
+        <img
+          src="/brand/print/report-card-footer-mono.svg"
+          alt=""
+          aria-hidden="true"
+          className="mt-6 w-full"
+        />
       </article>
     </main>
   );

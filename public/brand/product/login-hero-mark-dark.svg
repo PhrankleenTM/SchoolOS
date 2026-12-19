@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-labelledby="login-hero-mark-dark-t login-hero-mark-dark-d">
+<title id="login-hero-mark-dark-t">SchoolOS login hero mark</title>
+<desc id="login-hero-mark-dark-d">SchoolOS login hero: large shield symbol inside soft concentric rings with one amber dot (for dark backgrounds)</desc>
+<defs><radialGradient id="herodark-r"><stop offset="0" stop-color="#1E3A8A" stop-opacity="0.55"/><stop offset="1" stop-color="#1E3A8A" stop-opacity="0"/></radialGradient></defs>
+<circle cx="160" cy="160" r="140" fill="url(#herodark-r)"/><circle cx="160" cy="160" r="150" fill="none" stroke="#1E3A8A" stroke-width="1.5"/><circle cx="160" cy="160" r="118" fill="none" stroke="#1E3A8A" stroke-width="1.5" stroke-dasharray="3 7" stroke-linecap="round"/><circle cx="250.39" cy="84.15" r="6" fill="#F59E0B"/><g transform="translate(160 160) scale(2.9) translate(-32 -32)"><path fill="#2563EB" d="M32 4L53.1 11.3Q55 12 55 14V30C55 45 45 55 32 60C19 55 9 45 9 30V14Q9 12 10.9 11.3Z"/><path fill="#FFFFFF" d="M30.8 22C26 18.6 20.5 17.8 15.5 18.8V36.8C20.5 35.8 26 36.4 30.8 39.8ZM33.2 22C38 18.6 43.5 17.8 48.5 18.8V36.8C43.5 35.8 38 36.4 33.2 39.8Z"/><path fill="#F59E0B" d="M24.7 49.39L30.52 54.82L40.82 44.87L38.18 42.13L30.48 49.58L27.3 46.61Z"/></g>
+</svg>

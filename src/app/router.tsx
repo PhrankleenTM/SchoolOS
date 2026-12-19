@@ -161,6 +161,11 @@ function NotFound() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-6 text-center">
       <div>
+        <img
+          src="/brand/product/not-found-404-mark-light.svg"
+          alt=""
+          className="mx-auto mb-4 h-32 w-auto"
+        />
         <h1 className="font-heading text-2xl font-semibold">Page not found</h1>
         <Link className="mt-4 inline-block text-primary underline" to="/">
           Go home

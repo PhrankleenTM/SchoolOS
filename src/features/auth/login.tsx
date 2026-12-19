@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Navigate, Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
+import { BrandLogo } from '../../components/brand';
 import { Input } from '../../components/ui/input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { homeForRole, useConfig, useSession } from '../../lib/session';
@@ -65,10 +66,10 @@ export function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <div className="animate-rise w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="mb-6">
-          <h1 className="font-heading text-2xl font-semibold">
-            {config?.appName ?? 'SchoolOS'}
+          <h1 className="mb-2">
+            <BrandLogo variant="stacked" className="h-20 w-auto" />
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {config?.school?.name ?? 'Sign in to continue'}
           </p>
         </div>

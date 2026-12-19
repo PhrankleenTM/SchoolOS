@@ -1,0 +1,3 @@
+Wordmark and social text are outlined from Fira Sans (Carlo Giordano, Mozilla, bBox Type), SIL Open Font License 1.1.
+Outlining is permitted by the OFL. Letter-spacing and weights (School SemiBold, OS Bold) were set for this lockup.
+Replace with a hand-drawn alphabet if the name changes and a permanent brand is commissioned.

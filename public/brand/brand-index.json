@@ -1,0 +1,1544 @@
+{
+ "brand": "SchoolOS",
+ "version": "1.0.0",
+ "tokens": {
+  "primary": "#1E40AF",
+  "primary_dark": "#2563EB",
+  "secondary": "#3B82F6",
+  "amber": "#D97706",
+  "amber_dark": "#F59E0B",
+  "background": "#F8FAFC",
+  "text": "#1E3A8A",
+  "border": "#DBEAFE"
+ },
+ "assets": [
+  {
+   "path": "logo/schoolos-symbol-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-light@1x.png",
+   "kind": "png",
+   "size": "53x64",
+   "source": "logo/schoolos-symbol-light.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-light@2x.png",
+   "kind": "png",
+   "size": "106x128",
+   "source": "logo/schoolos-symbol-light.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-light@3x.png",
+   "kind": "png",
+   "size": "158x192",
+   "source": "logo/schoolos-symbol-light.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-dark@1x.png",
+   "kind": "png",
+   "size": "53x64",
+   "source": "logo/schoolos-symbol-dark.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-dark@2x.png",
+   "kind": "png",
+   "size": "106x128",
+   "source": "logo/schoolos-symbol-dark.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-dark@3x.png",
+   "kind": "png",
+   "size": "158x192",
+   "source": "logo/schoolos-symbol-dark.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-blue@1x.png",
+   "kind": "png",
+   "size": "53x64",
+   "source": "logo/schoolos-symbol-mono-blue.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-blue@2x.png",
+   "kind": "png",
+   "size": "106x128",
+   "source": "logo/schoolos-symbol-mono-blue.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-blue@3x.png",
+   "kind": "png",
+   "size": "158x192",
+   "source": "logo/schoolos-symbol-mono-blue.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-white@1x.png",
+   "kind": "png",
+   "size": "53x64",
+   "source": "logo/schoolos-symbol-mono-white.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-white@2x.png",
+   "kind": "png",
+   "size": "106x128",
+   "source": "logo/schoolos-symbol-mono-white.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-white@3x.png",
+   "kind": "png",
+   "size": "158x192",
+   "source": "logo/schoolos-symbol-mono-white.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-black@1x.png",
+   "kind": "png",
+   "size": "53x64",
+   "source": "logo/schoolos-symbol-mono-black.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-black@2x.png",
+   "kind": "png",
+   "size": "106x128",
+   "source": "logo/schoolos-symbol-mono-black.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-symbol-mono-black@3x.png",
+   "kind": "png",
+   "size": "158x192",
+   "source": "logo/schoolos-symbol-mono-black.svg",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-symbol-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Avatars, loading states, tight spaces, favicon source (use favicon variant at 24px and below)",
+   "alt": "SchoolOS symbol: a shield holding an open book, with a check mark below the book (one color, inherits CSS color)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-light@1x.png",
+   "kind": "png",
+   "size": "181x32",
+   "source": "logo/schoolos-wordmark-light.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-light@2x.png",
+   "kind": "png",
+   "size": "361x64",
+   "source": "logo/schoolos-wordmark-light.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-light@3x.png",
+   "kind": "png",
+   "size": "542x96",
+   "source": "logo/schoolos-wordmark-light.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-dark@1x.png",
+   "kind": "png",
+   "size": "181x32",
+   "source": "logo/schoolos-wordmark-dark.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-dark@2x.png",
+   "kind": "png",
+   "size": "361x64",
+   "source": "logo/schoolos-wordmark-dark.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-dark@3x.png",
+   "kind": "png",
+   "size": "542x96",
+   "source": "logo/schoolos-wordmark-dark.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-blue@1x.png",
+   "kind": "png",
+   "size": "181x32",
+   "source": "logo/schoolos-wordmark-mono-blue.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-blue@2x.png",
+   "kind": "png",
+   "size": "361x64",
+   "source": "logo/schoolos-wordmark-mono-blue.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-blue@3x.png",
+   "kind": "png",
+   "size": "542x96",
+   "source": "logo/schoolos-wordmark-mono-blue.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-white@1x.png",
+   "kind": "png",
+   "size": "181x32",
+   "source": "logo/schoolos-wordmark-mono-white.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-white@2x.png",
+   "kind": "png",
+   "size": "361x64",
+   "source": "logo/schoolos-wordmark-mono-white.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-white@3x.png",
+   "kind": "png",
+   "size": "542x96",
+   "source": "logo/schoolos-wordmark-mono-white.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-black@1x.png",
+   "kind": "png",
+   "size": "181x32",
+   "source": "logo/schoolos-wordmark-mono-black.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-black@2x.png",
+   "kind": "png",
+   "size": "361x64",
+   "source": "logo/schoolos-wordmark-mono-black.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-mono-black@3x.png",
+   "kind": "png",
+   "size": "542x96",
+   "source": "logo/schoolos-wordmark-mono-black.svg",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-wordmark-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 147.99x26.25",
+   "source": "-",
+   "use": "Text-only contexts, footers, partner lines",
+   "alt": "SchoolOS wordmark in custom outlined lettering (one color, inherits CSS color)"
+  },
+  {
+   "path": "logo/schoolos-primary-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-light@1x.png",
+   "kind": "png",
+   "size": "180x48",
+   "source": "logo/schoolos-primary-light.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-light@2x.png",
+   "kind": "png",
+   "size": "360x96",
+   "source": "logo/schoolos-primary-light.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-light@3x.png",
+   "kind": "png",
+   "size": "540x144",
+   "source": "logo/schoolos-primary-light.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-dark@1x.png",
+   "kind": "png",
+   "size": "180x48",
+   "source": "logo/schoolos-primary-dark.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-dark@2x.png",
+   "kind": "png",
+   "size": "360x96",
+   "source": "logo/schoolos-primary-dark.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-dark@3x.png",
+   "kind": "png",
+   "size": "540x144",
+   "source": "logo/schoolos-primary-dark.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-blue@1x.png",
+   "kind": "png",
+   "size": "180x48",
+   "source": "logo/schoolos-primary-mono-blue.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-blue@2x.png",
+   "kind": "png",
+   "size": "360x96",
+   "source": "logo/schoolos-primary-mono-blue.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-blue@3x.png",
+   "kind": "png",
+   "size": "540x144",
+   "source": "logo/schoolos-primary-mono-blue.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-white@1x.png",
+   "kind": "png",
+   "size": "180x48",
+   "source": "logo/schoolos-primary-mono-white.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-white@2x.png",
+   "kind": "png",
+   "size": "360x96",
+   "source": "logo/schoolos-primary-mono-white.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-white@3x.png",
+   "kind": "png",
+   "size": "540x144",
+   "source": "logo/schoolos-primary-mono-white.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-black@1x.png",
+   "kind": "png",
+   "size": "180x48",
+   "source": "logo/schoolos-primary-mono-black.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-black@2x.png",
+   "kind": "png",
+   "size": "360x96",
+   "source": "logo/schoolos-primary-mono-black.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-primary-mono-black@3x.png",
+   "kind": "png",
+   "size": "540x144",
+   "source": "logo/schoolos-primary-mono-black.svg",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-primary-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Default logo: app header, website nav, documents, email",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark, beside the word SchoolOS (one color, inherits CSS color)"
+  },
+  {
+   "path": "logo/schoolos-stacked-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-light@1x.png",
+   "kind": "png",
+   "size": "146x120",
+   "source": "logo/schoolos-stacked-light.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-light@2x.png",
+   "kind": "png",
+   "size": "291x240",
+   "source": "logo/schoolos-stacked-light.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-light@3x.png",
+   "kind": "png",
+   "size": "436x360",
+   "source": "logo/schoolos-stacked-light.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-dark@1x.png",
+   "kind": "png",
+   "size": "146x120",
+   "source": "logo/schoolos-stacked-dark.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-dark@2x.png",
+   "kind": "png",
+   "size": "291x240",
+   "source": "logo/schoolos-stacked-dark.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-dark@3x.png",
+   "kind": "png",
+   "size": "436x360",
+   "source": "logo/schoolos-stacked-dark.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-blue@1x.png",
+   "kind": "png",
+   "size": "146x120",
+   "source": "logo/schoolos-stacked-mono-blue.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-blue@2x.png",
+   "kind": "png",
+   "size": "291x240",
+   "source": "logo/schoolos-stacked-mono-blue.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-blue@3x.png",
+   "kind": "png",
+   "size": "436x360",
+   "source": "logo/schoolos-stacked-mono-blue.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-white@1x.png",
+   "kind": "png",
+   "size": "146x120",
+   "source": "logo/schoolos-stacked-mono-white.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-white@2x.png",
+   "kind": "png",
+   "size": "291x240",
+   "source": "logo/schoolos-stacked-mono-white.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-white@3x.png",
+   "kind": "png",
+   "size": "436x360",
+   "source": "logo/schoolos-stacked-mono-white.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-black@1x.png",
+   "kind": "png",
+   "size": "146x120",
+   "source": "logo/schoolos-stacked-mono-black.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-black@2x.png",
+   "kind": "png",
+   "size": "291x240",
+   "source": "logo/schoolos-stacked-mono-black.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-stacked-mono-black@3x.png",
+   "kind": "png",
+   "size": "436x360",
+   "source": "logo/schoolos-stacked-mono-black.svg",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-stacked-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 135.66x112.07",
+   "source": "-",
+   "use": "Square or centered spaces: login card, splash, covers, slide titles",
+   "alt": "SchoolOS logo: shield symbol with open book and check mark above the word SchoolOS (one color, inherits CSS color)"
+  },
+  {
+   "path": "logo/schoolos-monogram-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-light@1x.png",
+   "kind": "png",
+   "size": "64x64",
+   "source": "logo/schoolos-monogram-light.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-light@2x.png",
+   "kind": "png",
+   "size": "128x128",
+   "source": "logo/schoolos-monogram-light.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-light@3x.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "logo/schoolos-monogram-light.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for light backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-dark@1x.png",
+   "kind": "png",
+   "size": "64x64",
+   "source": "logo/schoolos-monogram-dark.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-dark@2x.png",
+   "kind": "png",
+   "size": "128x128",
+   "source": "logo/schoolos-monogram-dark.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-dark@3x.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "logo/schoolos-monogram-dark.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (for dark backgrounds)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-blue@1x.png",
+   "kind": "png",
+   "size": "64x64",
+   "source": "logo/schoolos-monogram-mono-blue.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-blue@2x.png",
+   "kind": "png",
+   "size": "128x128",
+   "source": "logo/schoolos-monogram-mono-blue.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-blue@3x.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "logo/schoolos-monogram-mono-blue.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, brand blue)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-white@1x.png",
+   "kind": "png",
+   "size": "64x64",
+   "source": "logo/schoolos-monogram-mono-white.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-white@2x.png",
+   "kind": "png",
+   "size": "128x128",
+   "source": "logo/schoolos-monogram-mono-white.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-white@3x.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "logo/schoolos-monogram-mono-white.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, white)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-black@1x.png",
+   "kind": "png",
+   "size": "64x64",
+   "source": "logo/schoolos-monogram-mono-black.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-black@2x.png",
+   "kind": "png",
+   "size": "128x128",
+   "source": "logo/schoolos-monogram-mono-black.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-monogram-mono-black@3x.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "logo/schoolos-monogram-mono-black.svg",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, black)"
+  },
+  {
+   "path": "logo/schoolos-monogram-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Alternative app icon, small round avatars, notification badges",
+   "alt": "SchoolOS monogram: the letter S followed by a dot, inside a rounded square (one color, inherits CSS color)"
+  },
+  {
+   "path": "favicons/favicon.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "<link rel=\"icon\" type=\"image/svg+xml\">; adapts to dark browser UI",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-mono-blue.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-mono-white.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-mono-black.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "logo/schoolos-symbol-favicon-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 52x61",
+   "source": "-",
+   "use": "Simplified mark for 16 to 32 px UI use (no check, thicker book)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "source/favicon-raster-source.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Source for favicon PNG/ICO (uses #2563EB)",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "favicons/favicon-16x16.png",
+   "kind": "png",
+   "size": "16x16",
+   "source": "source/favicon-raster-source.svg",
+   "use": "Browser tab icon 16px",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "favicons/favicon-32x32.png",
+   "kind": "png",
+   "size": "32x32",
+   "source": "source/favicon-raster-source.svg",
+   "use": "Browser tab icon 32px",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "favicons/favicon-48x48.png",
+   "kind": "png",
+   "size": "48x48",
+   "source": "source/favicon-raster-source.svg",
+   "use": "Browser tab icon 48px",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "favicons/favicon.ico",
+   "kind": "ico",
+   "size": "16, 32, 48",
+   "source": "source/favicon-raster-source.svg",
+   "use": "Legacy and default /favicon.ico",
+   "alt": "SchoolOS favicon: a bold blue shield holding a simplified open book"
+  },
+  {
+   "path": "source/app-icon-master-1024.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source art for app-icon-master-1024",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "source/apple-touch-icon.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source art for apple-touch-icon",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "favicons/apple-touch-icon.png",
+   "kind": "png",
+   "size": "180x180",
+   "source": "source/apple-touch-icon.svg",
+   "use": "iOS home screen, 180px, full bleed, no transparency",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "source/android-chrome-192x192.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source art for android-chrome-192x192",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "favicons/android-chrome-192x192.png",
+   "kind": "png",
+   "size": "192x192",
+   "source": "source/android-chrome-192x192.svg",
+   "use": "Android/PWA icon, purpose any",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "source/android-chrome-512x512.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source art for android-chrome-512x512",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "favicons/android-chrome-512x512.png",
+   "kind": "png",
+   "size": "512x512",
+   "source": "source/android-chrome-512x512.svg",
+   "use": "Android/PWA icon, purpose any (splash)",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "source/maskable-512x512.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source art for maskable-512x512",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "favicons/maskable-512x512.png",
+   "kind": "png",
+   "size": "512x512",
+   "source": "source/maskable-512x512.svg",
+   "use": "PWA maskable icon, art inside central 80% circle",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "favicons/schoolos-app-icon-1024.png",
+   "kind": "png",
+   "size": "1024x1024",
+   "source": "source/app-icon-master-1024.svg",
+   "use": "1024 master app icon (store listings, source for all exports)",
+   "alt": "SchoolOS app icon"
+  },
+  {
+   "path": "source/app-icon-monogram-1024.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source for alt monogram app icon",
+   "alt": "SchoolOS alternative app icon: white letter S and amber dot on a deep blue square"
+  },
+  {
+   "path": "favicons/schoolos-app-icon-monogram-1024.png",
+   "kind": "png",
+   "size": "1024x1024",
+   "source": "source/app-icon-monogram-1024.svg",
+   "use": "Optional alternative app icon using the S monogram",
+   "alt": "SchoolOS alternative app icon: white letter S and amber dot on a deep blue square"
+  },
+  {
+   "path": "favicons/safari-pinned-tab.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 64x64",
+   "source": "-",
+   "use": "Safari pinned tab (mask-icon color #1E40AF)",
+   "alt": "SchoolOS monochrome pinned tab icon: shield with open book cut out"
+  },
+  {
+   "path": "source/mstile-150x150.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 150x150",
+   "source": "-",
+   "use": "Source for mstile",
+   "alt": "SchoolOS Windows tile: white shield with open book cut out"
+  },
+  {
+   "path": "favicons/mstile-150x150.png",
+   "kind": "png",
+   "size": "150x150",
+   "source": "source/mstile-150x150.svg",
+   "use": "Windows tile (TileColor #1E40AF set in browserconfig.xml)",
+   "alt": "SchoolOS Windows tile: white shield with open book cut out"
+  },
+  {
+   "path": "favicons/site.webmanifest",
+   "kind": "json",
+   "size": "-",
+   "source": "-",
+   "use": "PWA manifest; generate name/short_name from the brand config constant per tenant",
+   "alt": "n/a"
+  },
+  {
+   "path": "favicons/browserconfig.xml",
+   "kind": "xml",
+   "size": "-",
+   "source": "-",
+   "use": "Windows/Edge legacy tile config",
+   "alt": "n/a"
+  },
+  {
+   "path": "social/og-image.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1200x630",
+   "source": "-",
+   "use": "Open Graph (og:image), Facebook, Slack, Discord",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/og-image.png",
+   "kind": "png",
+   "size": "1200x630",
+   "source": "social/og-image.svg",
+   "use": "Open Graph (og:image), Facebook, Slack, Discord",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/twitter-card.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1200x600",
+   "source": "-",
+   "use": "twitter:image, summary_large_image",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/twitter-card.png",
+   "kind": "png",
+   "size": "1200x600",
+   "source": "social/twitter-card.svg",
+   "use": "twitter:image, summary_large_image",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/linkedin-share.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1200x627",
+   "source": "-",
+   "use": "LinkedIn link preview",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/linkedin-share.png",
+   "kind": "png",
+   "size": "1200x627",
+   "source": "social/linkedin-share.svg",
+   "use": "LinkedIn link preview",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/whatsapp-telegram-1080.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1080x1080",
+   "source": "-",
+   "use": "WhatsApp / Telegram square share",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/whatsapp-telegram-1080.png",
+   "kind": "png",
+   "size": "1080x1080",
+   "source": "social/whatsapp-telegram-1080.svg",
+   "use": "WhatsApp / Telegram square share",
+   "alt": "SchoolOS share image: logo, the line \"Run your whole school from one calm app.\" and a dashboard preview with attendance and results"
+  },
+  {
+   "path": "social/og-template.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1200x630",
+   "source": "-",
+   "use": "Reusable OG template, live text (needs Fira Sans or fallback); toggle #guides to show margins",
+   "alt": "SchoolOS Open Graph template"
+  },
+  {
+   "path": "source/social-avatar.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1024x1024",
+   "source": "-",
+   "use": "Source for all profile avatars",
+   "alt": "SchoolOS app icon: white shield with an open book and amber check on a deep blue square"
+  },
+  {
+   "path": "social/avatar-x-twitter-400.png",
+   "kind": "png",
+   "size": "400x400",
+   "source": "source/social-avatar.svg",
+   "use": "x-twitter profile image, 400x400; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/avatar-linkedin-400.png",
+   "kind": "png",
+   "size": "400x400",
+   "source": "source/social-avatar.svg",
+   "use": "linkedin profile image, 400x400; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/avatar-facebook-400.png",
+   "kind": "png",
+   "size": "400x400",
+   "source": "source/social-avatar.svg",
+   "use": "facebook profile image, 400x400; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/avatar-instagram-400.png",
+   "kind": "png",
+   "size": "400x400",
+   "source": "source/social-avatar.svg",
+   "use": "instagram profile image, 400x400; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/avatar-whatsapp-business-400.png",
+   "kind": "png",
+   "size": "400x400",
+   "source": "source/social-avatar.svg",
+   "use": "whatsapp-business profile image, 400x400; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/avatar-youtube-800.png",
+   "kind": "png",
+   "size": "800x800",
+   "source": "source/social-avatar.svg",
+   "use": "youtube profile image, 800x800; platform crops to a circle, art sits in central 70%",
+   "alt": "SchoolOS avatar: white shield with open book and amber check on deep blue"
+  },
+  {
+   "path": "social/youtube-banner-2560x1440.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 2560x1440",
+   "source": "-",
+   "use": "YouTube channel art; TV shows whole image, desktop crops to 2560x423, mobile to 1546x423",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/youtube-banner-2560x1440.png",
+   "kind": "png",
+   "size": "2560x1440",
+   "source": "social/youtube-banner-2560x1440.svg",
+   "use": "YouTube channel art; TV shows whole image, desktop crops to 2560x423, mobile to 1546x423",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/x-header-1500x500.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1500x500",
+   "source": "-",
+   "use": "X/Twitter header; avatar overlaps bottom-left, content centered right of it",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/x-header-1500x500.png",
+   "kind": "png",
+   "size": "1500x500",
+   "source": "social/x-header-1500x500.svg",
+   "use": "X/Twitter header; avatar overlaps bottom-left, content centered right of it",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/linkedin-company-banner-1128x191.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 1128x191",
+   "source": "-",
+   "use": "LinkedIn company page banner; logo overlaps left ~270px",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/linkedin-company-banner-1128x191.png",
+   "kind": "png",
+   "size": "1128x191",
+   "source": "social/linkedin-company-banner-1128x191.svg",
+   "use": "LinkedIn company page banner; logo overlaps left ~270px",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/facebook-cover-820x312.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 820x312",
+   "source": "-",
+   "use": "Facebook page cover; mobile crops to central 640x312",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "social/facebook-cover-820x312.png",
+   "kind": "png",
+   "size": "820x312",
+   "source": "social/facebook-cover-820x312.svg",
+   "use": "Facebook page cover; mobile crops to central 640x312",
+   "alt": "SchoolOS banner: logo and the line \"Your whole school, one calm app.\" on a deep blue background"
+  },
+  {
+   "path": "product/schoolos-app-header-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Sidebar/header logo, render at 28 to 36 px tall",
+   "alt": "SchoolOS logo for the app header and sidebar (for light backgrounds)"
+  },
+  {
+   "path": "product/schoolos-sidebar-collapsed-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Collapsed sidebar, 28 to 32 px",
+   "alt": "SchoolOS symbol for a collapsed sidebar (for light backgrounds)"
+  },
+  {
+   "path": "product/login-hero-mark-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 320x320",
+   "source": "-",
+   "use": "Login page hero, 200 to 320 px",
+   "alt": "SchoolOS login hero: large shield symbol inside soft concentric rings with one amber dot (for light backgrounds)"
+  },
+  {
+   "path": "product/splash-mark-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 160x160",
+   "source": "-",
+   "use": "Splash and loading screen (animated). Use the static file when prefers-reduced-motion is set",
+   "alt": "SchoolOS loading mark: shield symbol inside a spinning ring (for light backgrounds)"
+  },
+  {
+   "path": "product/splash-mark-static-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 160x160",
+   "source": "-",
+   "use": "Reduced-motion fallback for the splash mark",
+   "alt": "SchoolOS loading mark: shield symbol inside a spinning ring (for light backgrounds)"
+  },
+  {
+   "path": "product/empty-state-mark-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 152x144",
+   "source": "-",
+   "use": "Empty tables, lists and inboxes",
+   "alt": "Empty state illustration: dashed shield outline holding an empty open book, with an amber dot (for light backgrounds)"
+  },
+  {
+   "path": "product/not-found-404-mark-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 152x144",
+   "source": "-",
+   "use": "404 and access-error pages",
+   "alt": "404 illustration: dashed shield outline with one book page in place and the other page drifting away (for light backgrounds)"
+  },
+  {
+   "path": "product/schoolos-app-header-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 209.99x56",
+   "source": "-",
+   "use": "Sidebar/header logo, render at 28 to 36 px tall",
+   "alt": "SchoolOS logo for the app header and sidebar (for dark backgrounds)"
+  },
+  {
+   "path": "product/schoolos-sidebar-collapsed-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 46x56",
+   "source": "-",
+   "use": "Collapsed sidebar, 28 to 32 px",
+   "alt": "SchoolOS symbol for a collapsed sidebar (for dark backgrounds)"
+  },
+  {
+   "path": "product/login-hero-mark-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 320x320",
+   "source": "-",
+   "use": "Login page hero, 200 to 320 px",
+   "alt": "SchoolOS login hero: large shield symbol inside soft concentric rings with one amber dot (for dark backgrounds)"
+  },
+  {
+   "path": "product/splash-mark-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 160x160",
+   "source": "-",
+   "use": "Splash and loading screen (animated). Use the static file when prefers-reduced-motion is set",
+   "alt": "SchoolOS loading mark: shield symbol inside a spinning ring (for dark backgrounds)"
+  },
+  {
+   "path": "product/splash-mark-static-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 160x160",
+   "source": "-",
+   "use": "Reduced-motion fallback for the splash mark",
+   "alt": "SchoolOS loading mark: shield symbol inside a spinning ring (for dark backgrounds)"
+  },
+  {
+   "path": "product/empty-state-mark-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 152x144",
+   "source": "-",
+   "use": "Empty tables, lists and inboxes",
+   "alt": "Empty state illustration: dashed shield outline holding an empty open book, with an amber dot (for dark backgrounds)"
+  },
+  {
+   "path": "product/not-found-404-mark-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 152x144",
+   "source": "-",
+   "use": "404 and access-error pages",
+   "alt": "404 illustration: dashed shield outline with one book page in place and the other page drifting away (for dark backgrounds)"
+  },
+  {
+   "path": "product/cbt-exam-badge-dark.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 188x44",
+   "source": "-",
+   "use": "Shown in the exam-room header so students and invigilators know the secure environment is active",
+   "alt": "Badge reading CBT Exam Room with the SchoolOS shield and an amber secure-session dot"
+  },
+  {
+   "path": "product/cbt-exam-badge-light.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 188x44",
+   "source": "-",
+   "use": "Shown in the exam-room header so students and invigilators know the secure environment is active",
+   "alt": "Badge reading CBT Exam Room with the SchoolOS shield and an amber secure-session dot"
+  },
+  {
+   "path": "product/school-crest-placeholder.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 96x96",
+   "source": "-",
+   "use": "Fallback for tenant schools without an uploaded logo (SaaS mode). Never shows SchoolOS branding",
+   "alt": "Neutral grey school crest placeholder: a simple building with four columns inside a circular seal"
+  },
+  {
+   "path": "product/school-crest-placeholder-currentcolor.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 96x96",
+   "source": "-",
+   "use": "Same placeholder, themable via CSS color",
+   "alt": "Neutral grey school crest placeholder: a simple building with four columns inside a circular seal"
+  },
+  {
+   "path": "product/email/email-header-600.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 600x96",
+   "source": "-",
+   "use": "Email header, 600 px wide",
+   "alt": "SchoolOS email header: logo on white with a blue rule and a short amber segment"
+  },
+  {
+   "path": "product/email/email-header-600@1x.png",
+   "kind": "png",
+   "size": "600x96",
+   "source": "product/email/email-header-600.svg",
+   "use": "Email header at 600x96 (white background, flattened)",
+   "alt": "SchoolOS email header: logo on white with a blue rule and a short amber segment"
+  },
+  {
+   "path": "product/email/email-header-600@2x.png",
+   "kind": "png",
+   "size": "1200x192",
+   "source": "product/email/email-header-600.svg",
+   "use": "Email header retina; display at width=\"600\"",
+   "alt": "SchoolOS email header: logo on white with a blue rule and a short amber segment"
+  },
+  {
+   "path": "product/email/email-header-snippet.html",
+   "kind": "html",
+   "size": "-",
+   "source": "-",
+   "use": "Email image header plus fallback text logo",
+   "alt": "n/a"
+  },
+  {
+   "path": "print/report-card-header-mono.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 794x80",
+   "source": "-",
+   "use": "A4 report card top band (794 px = 210 mm at 96 dpi). Place the school crest and name above it",
+   "alt": "Report card header: title Termly Report Card centered above a thick and a thin black rule; space left for the school crest and name"
+  },
+  {
+   "path": "print/report-card-footer-mono.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 794x40",
+   "source": "-",
+   "use": "A4 report card footer credit, pure black, print safe",
+   "alt": "Report card footer: thin black rule with the words Powered by and the SchoolOS logo in black, right aligned"
+  },
+  {
+   "path": "print/report-card-watermark-mono.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 600x700",
+   "source": "-",
+   "use": "Centered page watermark at 6% black; raise to 8% for photocopy-heavy schools",
+   "alt": "Report card watermark: very light black SchoolOS shield symbol, centered"
+  },
+  {
+   "path": "product/invoice-header-color.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 794x64",
+   "source": "-",
+   "use": "Invoice or receipt top band, A4 width",
+   "alt": "Invoice and receipt header: SchoolOS logo at left with a thin rule (color)"
+  },
+  {
+   "path": "print/invoice-header-mono.svg",
+   "kind": "svg",
+   "size": "vector, viewBox 794x64",
+   "source": "-",
+   "use": "Invoice or receipt top band, A4 width",
+   "alt": "Invoice and receipt header: SchoolOS logo at left with a thin rule (black one color)"
+  },
+  {
+   "path": "head-snippet.html",
+   "kind": "html",
+   "size": "-",
+   "source": "-",
+   "use": "Complete <head> block for the marketing site",
+   "alt": "n/a"
+  },
+  {
+   "path": "seo-copy.md",
+   "kind": "md",
+   "size": "-",
+   "source": "-",
+   "use": "Page titles and meta descriptions",
+   "alt": "n/a"
+  },
+  {
+   "path": "source/build_brand.py",
+   "kind": "py",
+   "size": "-",
+   "source": "-",
+   "use": "Regenerates every asset (needs Python, Pillow, fontTools, rsvg-convert, Fira Sans)",
+   "alt": "n/a"
+  },
+  {
+   "path": "source/FONT-NOTE.txt",
+   "kind": "txt",
+   "size": "-",
+   "source": "-",
+   "use": "Font licence note",
+   "alt": "n/a"
+  },
+  {
+   "path": "BRAND-GUIDELINES.md",
+   "kind": "md",
+   "size": "-",
+   "source": "-",
+   "use": "Clear space, minimum sizes, color, do and do not",
+   "alt": "n/a"
+  },
+  {
+   "path": "preview.html",
+   "kind": "html",
+   "size": "-",
+   "source": "-",
+   "use": "Contact sheet to eyeball the library in a browser",
+   "alt": "n/a"
+  }
+ ]
+}

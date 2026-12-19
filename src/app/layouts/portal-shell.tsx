@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
+import { AppHeaderLogo } from '../../components/brand';
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { childClass, type PortalChild, type PortalContext } from '../../lib/portal';
@@ -103,9 +104,7 @@ export function PortalShell() {
         />
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2">
           <div className="min-w-0">
-            <p className="truncate text-xs text-muted-foreground">
-              {config?.school?.name ?? 'School'}
-            </p>
+            <AppHeaderLogo className="h-6 w-auto" />
             <p className="font-heading text-lg font-semibold">
               {isParent ? 'Parent portal' : 'Student portal'}
             </p>

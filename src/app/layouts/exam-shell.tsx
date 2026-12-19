@@ -1,4 +1,3 @@
-import { GraduationCap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { cn } from '../../lib/cn';
@@ -21,8 +20,11 @@ export function ExamShell() {
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-card px-4">
         <div className="flex items-center gap-2 text-sm font-medium">
-          <GraduationCap className="size-5 text-primary" aria-hidden="true" />
-          Exam room
+          <img
+            src="/brand/product/cbt-exam-badge-light.svg"
+            alt="CBT exam room"
+            className="h-9 w-auto"
+          />
         </div>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Printer } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
+import { SchoolCrest } from '../../components/brand';
 import { apiFetch } from '../../lib/api';
 
 type Breakdown = {
@@ -80,13 +81,22 @@ export function ReportCardPage() {
         </Button>
       </div>
 
-      <article className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-6 text-foreground shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none">
+      <article className="relative isolate mx-auto max-w-3xl rounded-lg border border-border bg-card p-6 text-foreground shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none">
+        <img
+          src="/brand/print/report-card-watermark-mono.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 -z-10 w-[70%] max-w-md -translate-x-1/2 -translate-y-1/2"
+        />
         <header className="flex items-center justify-between gap-4 border-b border-border pb-4">
-          <div>
-            <h1 className="font-heading text-2xl font-semibold">{school.name ?? 'School'}</h1>
-            {school.motto ? (
-              <p className="text-sm text-muted-foreground">{school.motto}</p>
-            ) : null}
+          <div className="flex items-center gap-3">
+            <SchoolCrest name={school.name} logoUrl={school.logoUrl} className="size-12" />
+            <div>
+              <h1 className="font-heading text-2xl font-semibold">{school.name ?? 'School'}</h1>
+              {school.motto ? (
+                <p className="text-sm text-muted-foreground">{school.motto}</p>
+              ) : null}
+            </div>
           </div>
           <p className="text-right text-sm font-medium">
             Terminal Report Card
@@ -179,6 +189,12 @@ export function ReportCardPage() {
           <span>Status: {result.status}</span>
           <span className="border-t border-border pt-1">Principal's signature</span>
         </footer>
+        <img
+          src="/brand/print/report-card-footer-mono.svg"
+          alt=""
+          aria-hidden="true"
+          className="mt-6 w-full"
+        />
       </article>
     </main>
   );

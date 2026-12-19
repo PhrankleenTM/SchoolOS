@@ -95,6 +95,8 @@ SMS/
     main.tsx                  (entry)
     index.css                 (design tokens, Tailwind theme)
   index.html
+  public/brand/              (logo, favicon, social, product and print assets)
+  public/favicon.ico
   vite.config.ts              (React, Tailwind, /api proxy)
   api/index.ts                (Hono app exposed as a Vercel Node function)
   vercel.json                 (Vercel build, rewrites and function config)
@@ -379,6 +381,24 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Brand asset library integrated
+- What changed: Added the SchoolOS brand v1 library under `public/brand` (logo,
+  favicons, social, product and print assets) plus `public/favicon.ico`. `index.html`
+  now carries the full SEO head: title, description, canonical, favicon and PWA links,
+  web manifest, theme colors, Open Graph, Twitter card and JSON-LD. Added
+  `src/components/brand.tsx` (`BrandLogo`, `AppHeaderLogo`, `SchoolCrest`) and used the
+  library in the staff and portal headers, the login card, the loading screen, the 404
+  page, the CBT exam shell, and the printable report card and fee statement (school
+  crest or placeholder, watermark, and the "Powered by SchoolOS" footer).
+- Verified: typecheck, lint, the production build and all 21 Playwright e2e tests pass.
+- Files touched: public/brand/**, public/favicon.ico, index.html,
+  src/components/brand.tsx, src/app/guards.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  src/app/layouts/exam-shell.tsx, src/features/auth/login.tsx,
+  src/features/results/report-card-page.tsx,
+  src/features/fees/debtor-statement-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Accountant role removed
 - What changed: The `accountant` role was merged into `bursar`. Migration 0019 moves any
   users and user_roles rows from accountant to bursar, then recreates the `user_role`

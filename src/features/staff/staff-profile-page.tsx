@@ -22,7 +22,7 @@ import {
 } from '../../components/ui/table';
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { ROLE_LABELS } from '../../lib/roles';
+import { ROLE_LABELS, STAFF_ROLE_OPTIONS } from '../../lib/roles';
 import { useSession } from '../../lib/session';
 
 type Statement = {
@@ -98,10 +98,17 @@ export function StaffProfilePage() {
     'super_admin',
   ].includes(role);
   const canApprove = ['principal', 'school_admin', 'super_admin'].includes(role);
+  const canManageRoles = [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+  ].includes(role);
   const [tab, setTab] = useState<Tab>('Overview');
   const [assignClassId, setAssignClassId] = useState('');
   const [assignSubjectId, setAssignSubjectId] = useState('');
   const [assignTermId, setAssignTermId] = useState('');
+  const [roleDraft, setRoleDraft] = useState('');
 
   const classes = useQuery({
     queryKey: ['classes'],
@@ -152,6 +159,19 @@ export function StaffProfilePage() {
         body: JSON.stringify({ status }),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff-statement', id] }),
+  });
+
+  const updateRole = useMutation({
+    mutationFn: (value: string) =>
+      apiFetch(`/api/staff/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: value }),
+      }),
+    onSuccess: () => {
+      setRoleDraft('');
+      queryClient.invalidateQueries({ queryKey: ['staff-statement', id] });
+      queryClient.invalidateQueries({ queryKey: ['staff'] });
+    },
   });
 
   const { data, isLoading, error } = useQuery({
@@ -282,6 +302,50 @@ export function StaffProfilePage() {
               </p>
             </CardContent>
           </Card>
+
+          {canManageRoles ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Role and access</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium" htmlFor="staff-role-edit">
+                    Role
+                  </label>
+                  <select
+                    id="staff-role-edit"
+                    className="h-11 min-w-48 rounded-md border border-border bg-card px-3 text-sm"
+                    value={roleDraft || profile.role}
+                    onChange={(event) => setRoleDraft(event.target.value)}
+                  >
+                    {STAFF_ROLE_OPTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {ROLE_LABELS[value] ?? value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button
+                  onClick={() => updateRole.mutate(roleDraft || profile.role)}
+                  loading={updateRole.isPending}
+                  disabled={(roleDraft || profile.role) === profile.role}
+                >
+                  Save role
+                </Button>
+                <p className="w-full text-xs text-muted-foreground">
+                  Menus and API access follow this role. It takes effect on the next sign-in.
+                </p>
+                {updateRole.error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {updateRole.error instanceof Error
+                      ? updateRole.error.message
+                      : 'Could not save the role'}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
         </>
       ) : null}
 

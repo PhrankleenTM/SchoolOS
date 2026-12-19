@@ -375,7 +375,6 @@ export function FeesPage() {
                 className="h-11 rounded-md border border-border bg-card px-3 text-sm"
                 value={levelId}
                 onChange={(event) => setLevelId(event.target.value)}
-                required
               >
                 <option value="">All classes (whole school)</option>
                 {(levels.data ?? []).map((row) => (

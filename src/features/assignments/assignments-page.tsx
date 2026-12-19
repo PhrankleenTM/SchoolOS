@@ -32,7 +32,12 @@ type Assignment = {
   termName: string;
   submissions: number;
   graded: number;
+  caTypeId: string | null;
+  caTypeName: string | null;
+  caMaxScore: number | null;
 };
+
+type AssessmentType = { id: string; name: string; maxScore: number; isExam: boolean };
 
 type Submission = {
   id: string;
@@ -74,6 +79,7 @@ export function AssignmentsPage() {
   const [maxScore, setMaxScore] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [grades, setGrades] = useState<Record<string, { score: string; feedback: string }>>({});
+  const [caWeights, setCaWeights] = useState<Record<string, string>>({});
 
   const classes = useQuery({
     queryKey: ['classes'],
@@ -87,6 +93,13 @@ export function AssignmentsPage() {
     queryKey: ['terms'],
     queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
   });
+  const assessmentTypes = useQuery({
+    queryKey: ['assessment-types'],
+    queryFn: () => apiFetch<AssessmentType[]>('/api/assessments/types'),
+  });
+  const caTotal = (assessmentTypes.data ?? [])
+    .filter((type) => !type.isExam)
+    .reduce((sum, type) => sum + type.maxScore, 0);
 
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
@@ -156,6 +169,19 @@ export function AssignmentsPage() {
         body: JSON.stringify({ score, ...(feedback ? { feedback } : {}) }),
       }),
     onSuccess: refresh,
+  });
+
+  const postCa = useMutation({
+    mutationFn: ({ id, weight }: { id: string; weight: number }) =>
+      apiFetch(`/api/assignments/${id}/post-ca`, {
+        method: 'POST',
+        body: JSON.stringify({ weight }),
+      }),
+    onSuccess: () => {
+      refresh();
+      queryClient.invalidateQueries({ queryKey: ['assessment-types'] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid'] });
+    },
   });
 
   const rows = assignments.data ?? [];
@@ -281,6 +307,10 @@ export function AssignmentsPage() {
           <CardTitle>Assignments</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          <p className="text-xs text-muted-foreground">
+            CA used: {caTotal} of 40 points. Posting an assignment creates or updates its CA
+            component.
+          </p>
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No assignments for this term.</p>
           ) : (
@@ -315,6 +345,66 @@ export function AssignmentsPage() {
 
                   {openId === row.id && detail ? (
                     <div className="mt-3 border-t border-border pt-3">
+                      <div className="mb-3 flex flex-wrap items-end gap-2">
+                        <div className="flex flex-col gap-1">
+                          <label
+                            className="text-xs font-medium"
+                            htmlFor={`ca-weight-${row.id}`}
+                          >
+                            CA weight
+                          </label>
+                          <Input
+                            id={`ca-weight-${row.id}`}
+                            type="number"
+                            min={1}
+                            max={40}
+                            className="w-24"
+                            value={
+                              caWeights[row.id] ??
+                              (row.caMaxScore !== null ? String(row.caMaxScore) : '')
+                            }
+                            onChange={(event) =>
+                              setCaWeights((current) => ({
+                                ...current,
+                                [row.id]: event.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <Button
+                          variant="secondary"
+                          disabled={
+                            row.graded === 0 ||
+                            row.maxScore === null ||
+                            !Number(caWeights[row.id] ?? row.caMaxScore ?? 0)
+                          }
+                          loading={postCa.isPending}
+                          onClick={() =>
+                            postCa.mutate({
+                              id: row.id,
+                              weight: Number(caWeights[row.id] ?? row.caMaxScore ?? 0),
+                            })
+                          }
+                        >
+                          {row.caTypeId ? `Update ${row.caTypeName}` : 'Post to CA'}
+                        </Button>
+                        <p className="text-xs text-muted-foreground">
+                          {row.maxScore === null
+                            ? 'Set a maximum score on the assignment first.'
+                            : row.graded === 0
+                              ? 'Grade at least one submission first.'
+                              : row.caTypeId
+                                ? `Already posted as ${row.caTypeName} (${row.caMaxScore} pts).`
+                                : 'Creates a new CA component from the graded scores.'}
+                        </p>
+                        {postCa.error ? (
+                          <p role="alert" className="w-full text-sm text-destructive">
+                            {postCa.error instanceof ApiError
+                              ? postCa.error.message
+                              : 'Could not post to CA'}
+                          </p>
+                        ) : null}
+                      </div>
                       <Table>
                         <TableHeader>
                           <TableRow>

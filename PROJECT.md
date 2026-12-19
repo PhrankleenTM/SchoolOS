@@ -381,6 +381,31 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Assignment-driven CA
+- What changed: Continuous assessment is now built from posted assignments. CA is a pool
+  of 40 points; each posted assignment becomes (or updates) its own CA component, named
+  CA1, CA2, CA3... with the weight the teacher chooses. A "Post to CA" / "Update CA"
+  control on the assignment submissions panel scales each graded score
+  (score / assignment max x weight) into that CA component. The score grid shows the new
+  CA columns and the source is marked `assignment`. The fixed CA1/CA2 types were removed
+  (migration 0020 resets the CA scores and results, clears exam links to them and adds
+  `assessment_types.assignment_id`); setup and the seed now create only the 60-point
+  Exam. `CA_TOTAL_MAX = 40` is enforced when posting and when an admin adds a type.
+  The Assessments page also has a Manual CA control (name + max) for teaching staff,
+  backed by `POST /api/assessments/manual-ca`, so CA scores can be entered without an
+  assignment.
+- Verified live: a graded 7/10 assignment posted at weight 5 created CA1 (5), updating it
+  to 10 gave the student 7.00 in the grid with source `assignment`, and a second post
+  past 40 returned "CA is capped at 40. Only 0 point(s) left." Test rows were removed.
+  Typecheck, lint, build, 15 unit tests and 21 e2e tests pass.
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0020_gray_gwen_stacy.sql, server/src/lib/assessment.ts,
+  server/src/routes/assignments.ts, server/src/routes/assessments.ts,
+  server/src/modules/setup.ts, server/src/db/seed.ts,
+  src/features/assignments/assignments-page.tsx, src/features/setup/setup-wizard.tsx,
+  PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Assessments limited to a teacher's own subjects
 - What changed: The Assessments subject picker now lists only a teacher's approved
   subject assignments for the selected class and term, instead of every subject. Added

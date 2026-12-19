@@ -183,9 +183,7 @@ export async function runSetupInTransaction(
   );
 
   await tx.insert(assessmentTypes).values([
-    { schoolId: school.id, name: 'CA1', maxScore: 20, orderIndex: 1 },
-    { schoolId: school.id, name: 'CA2', maxScore: 20, orderIndex: 2 },
-    { schoolId: school.id, name: 'Exam', maxScore: 60, orderIndex: 3, isExam: true },
+    { schoolId: school.id, name: 'Exam', maxScore: 60, orderIndex: 1, isExam: true },
   ]);
 
   const [admin] = await tx

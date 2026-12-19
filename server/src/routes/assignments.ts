@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
+  assessmentTypes,
   assignmentSubmissions,
   assignments,
   classes,
   classLevels,
+  scores,
   students,
   subjects,
   terms,
@@ -15,6 +17,7 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { requireFeature } from '../lib/features.js';
+import { CA_TOTAL_MAX } from '../lib/assessment.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
 import { hasRole, isTeacherScoped, TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
@@ -57,12 +60,16 @@ assignmentsRoutes.get('/', async (c) => {
       levelName: classLevels.name,
       subjectName: subjects.name,
       termName: terms.name,
+      caTypeId: assessmentTypes.id,
+      caTypeName: assessmentTypes.name,
+      caMaxScore: assessmentTypes.maxScore,
     })
     .from(assignments)
     .innerJoin(classes, eq(assignments.classId, classes.id))
     .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
     .innerJoin(subjects, eq(assignments.subjectId, subjects.id))
     .innerJoin(terms, eq(assignments.termId, terms.id))
+    .leftJoin(assessmentTypes, eq(assessmentTypes.assignmentId, assignments.id))
     .where(
       isTeacherScoped(c.get('roles') ?? session.user.role)
         ? and(
@@ -220,6 +227,129 @@ assignmentsRoutes.patch(
     return c.json(updated);
   },
 );
+
+const postCaInput = z.object({ weight: z.number().int().positive().max(40) });
+
+assignmentsRoutes.post('/:id/post-ca', requireRole(...TEACHING_ROLES), async (c) => {
+  const parsed = postCaInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Weight must be between 1 and 40' }, 400);
+
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const schoolId = c.get('schoolId')!;
+
+  const [assignment] = await tx
+    .select()
+    .from(assignments)
+    .where(eq(assignments.id, c.req.param('id')))
+    .limit(1);
+  if (!assignment) return c.json({ error: 'Not found' }, 404);
+
+  if (isTeacherScoped(c.get('roles') ?? session.user.role)) {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (!classIds.includes(assignment.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
+
+  const maxScore = assignment.maxScore;
+  if (!maxScore) {
+    return c.json({ error: 'Set a maximum score on this assignment first' }, 400);
+  }
+
+  const submissions = await tx
+    .select({ studentId: assignmentSubmissions.studentId, score: assignmentSubmissions.score })
+    .from(assignmentSubmissions)
+    .where(eq(assignmentSubmissions.assignmentId, assignment.id));
+  const graded = submissions.filter((row) => row.score !== null);
+  if (graded.length === 0) {
+    return c.json({ error: 'Grade at least one submission first' }, 400);
+  }
+
+  const [existingType] = await tx
+    .select()
+    .from(assessmentTypes)
+    .where(eq(assessmentTypes.assignmentId, assignment.id))
+    .limit(1);
+
+  const caTypes = await tx
+    .select({
+      name: assessmentTypes.name,
+      maxScore: assessmentTypes.maxScore,
+      orderIndex: assessmentTypes.orderIndex,
+    })
+    .from(assessmentTypes)
+    .where(eq(assessmentTypes.isExam, false));
+  const used =
+    caTypes.reduce((sum, row) => sum + row.maxScore, 0) - (existingType?.maxScore ?? 0);
+  if (used + parsed.data.weight > CA_TOTAL_MAX) {
+    return c.json(
+      {
+        error: `CA is capped at ${CA_TOTAL_MAX}. Only ${Math.max(0, CA_TOTAL_MAX - used)} point(s) left.`,
+      },
+      400,
+    );
+  }
+
+  let type = existingType;
+  if (type) {
+    [type] = await tx
+      .update(assessmentTypes)
+      .set({ maxScore: parsed.data.weight })
+      .where(eq(assessmentTypes.id, type.id))
+      .returning();
+  } else {
+    const names = new Set(caTypes.map((row) => row.name));
+    let number = 1;
+    while (names.has(`CA${number}`)) number += 1;
+    const orderIndex = caTypes.reduce((top, row) => Math.max(top, row.orderIndex), 0) + 1;
+    [type] = await tx
+      .insert(assessmentTypes)
+      .values({
+        schoolId,
+        name: `CA${number}`,
+        maxScore: parsed.data.weight,
+        orderIndex,
+        assignmentId: assignment.id,
+      })
+      .returning();
+  }
+
+  for (const entry of graded) {
+    const value = ((Number(entry.score) / maxScore) * parsed.data.weight).toFixed(2);
+    await tx
+      .insert(scores)
+      .values({
+        schoolId,
+        studentId: entry.studentId,
+        subjectId: assignment.subjectId,
+        classId: assignment.classId,
+        termId: assignment.termId,
+        assessmentTypeId: type.id,
+        score: value,
+        source: 'assignment',
+        enteredBy: session.user.id,
+      })
+      .onConflictDoUpdate({
+        target: [scores.studentId, scores.subjectId, scores.termId, scores.assessmentTypeId],
+        set: { score: value, source: 'assignment', enteredBy: session.user.id },
+      });
+  }
+
+  await tx
+    .delete(scores)
+    .where(
+      and(
+        eq(scores.assessmentTypeId, type.id),
+        notInArray(
+          scores.studentId,
+          graded.map((row) => row.studentId),
+        ),
+      ),
+    );
+
+  return c.json({ assessmentType: type, posted: graded.length });
+});
 
 assignmentsRoutes.delete('/:id', requireRole(...TEACHING_ROLES), async (c) => {
   const tx = c.get('db');

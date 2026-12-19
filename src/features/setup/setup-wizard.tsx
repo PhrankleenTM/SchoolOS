@@ -369,8 +369,9 @@ export function SetupWizard() {
                 </div>
 
                 <p className="text-sm text-muted-foreground">
-                  A WAEC grading scale and CA1, CA2 and Exam assessment types are created
-                  automatically.
+                  A WAEC grading scale and the Exam assessment type are created
+                  automatically. CA components are created when you post an assignment
+                  to CA (up to 40 points in total).
                 </p>
               </>
             ) : null}

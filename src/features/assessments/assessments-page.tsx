@@ -42,6 +42,8 @@ export function AssessmentsPage() {
   const [subjectId, setSubjectId] = useState(() => params.get('subjectId') ?? '');
   const [termId, setTermId] = useState(() => params.get('termId') ?? '');
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [caName, setCaName] = useState('');
+  const [caMax, setCaMax] = useState('');
   const scoped = isTeacherScoped(effectiveRoles(session?.user));
 
   const classes = useQuery({
@@ -61,6 +63,13 @@ export function AssessmentsPage() {
     queryFn: () => apiFetch<AssignmentRow[]>('/api/assessments/my-assignments'),
     enabled: scoped,
   });
+  const assessmentTypes = useQuery({
+    queryKey: ['assessment-types'],
+    queryFn: () => apiFetch<TypeRow[]>('/api/assessments/types'),
+  });
+  const caTotal = (assessmentTypes.data ?? [])
+    .filter((type) => !type.isExam)
+    .reduce((sum, type) => sum + type.maxScore, 0);
 
   // A teacher lands on a term they actually have assignments in.
   const defaultTermId = scoped
@@ -172,6 +181,20 @@ export function AssessmentsPage() {
     },
   });
 
+  const addCa = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/assessments/manual-ca', {
+        method: 'POST',
+        body: JSON.stringify({ name: caName.trim(), maxScore: Number(caMax) }),
+      }),
+    onSuccess: () => {
+      setCaName('');
+      setCaMax('');
+      queryClient.invalidateQueries({ queryKey: ['assessment-types'] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid'] });
+    },
+  });
+
   const rows = grid.data?.rows ?? [];
   const types = grid.data?.types ?? [];
   const completeStudents = rows.filter((row) =>
@@ -256,6 +279,53 @@ export function AssessmentsPage() {
               You have no approved subject assignment for this class and term.
             </p>
           ) : null}
+
+          <div className="flex w-full flex-wrap items-end gap-2 border-t border-border pt-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium" htmlFor="manual-ca-name">
+                Manual CA name
+              </label>
+              <Input
+                id="manual-ca-name"
+                className="w-40"
+                placeholder="e.g. Project"
+                value={caName}
+                onChange={(event) => setCaName(event.target.value)}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium" htmlFor="manual-ca-max">
+                Max
+              </label>
+              <Input
+                id="manual-ca-max"
+                type="number"
+                min={1}
+                max={40}
+                className="w-24"
+                value={caMax}
+                onChange={(event) => setCaMax(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => addCa.mutate()}
+              disabled={!caName.trim() || !Number(caMax)}
+              loading={addCa.isPending}
+            >
+              Add CA
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              CA used: {caTotal} of 40 ({Math.max(0, 40 - caTotal)} left).
+            </p>
+            {addCa.error ? (
+              <p role="alert" className="w-full text-sm text-destructive">
+                {addCa.error instanceof ApiError
+                  ? addCa.error.message
+                  : 'Could not add the CA'}
+              </p>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
 

@@ -90,7 +90,7 @@ dashboardRoutes.get('/summary', async (c) => {
 dashboardRoutes.get('/teacher', requireRole('teacher'), async (c) => {
   const tx = c.get('db');
   const session = c.get('session')!;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = schoolDate();
 
   const [term] = await tx.select().from(terms).where(eq(terms.isCurrent, true)).limit(1);
 
@@ -139,14 +139,33 @@ dashboardRoutes.get('/teacher', requireRole('teacher'), async (c) => {
     scoreRows.map((row) => [`${row.classId}:${row.subjectId}`, row.value]),
   );
 
+  const homeroom = await tx
+    .select({ classId: classes.id, className: classes.name, levelName: classLevels.name })
+    .from(classes)
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(eq(classes.classTeacherId, session.user.id));
+  const homeroomIds = homeroom.map((row) => row.classId);
+
+  const homeroomRosterRows =
+    homeroomIds.length > 0
+      ? await tx
+          .select({ classId: students.classId, value: count() })
+          .from(students)
+          .where(and(inArray(students.classId, homeroomIds), isNull(students.deletedAt)))
+          .groupBy(students.classId)
+      : [];
+  const homeroomRoster = new Map(
+    homeroomRosterRows.map((row) => [row.classId, row.value]),
+  );
+
   const attendanceRows =
-    classIds.length > 0
+    homeroomIds.length > 0
       ? await tx
           .select({ classId: attendanceRecords.classId, value: count() })
           .from(attendanceRecords)
           .where(
             and(
-              inArray(attendanceRecords.classId, classIds),
+              inArray(attendanceRecords.classId, homeroomIds),
               eq(attendanceRecords.date, today),
             ),
           )
@@ -171,16 +190,13 @@ dashboardRoutes.get('/teacher', requireRole('teacher'), async (c) => {
       scoresEntered: scoreMap.get(`${row.classId}:${row.subjectId}`) ?? 0,
       expectedScores: (roster.get(row.classId) ?? 0) * typeRow.value,
     })),
-    attendanceToday: classIds.map((classId) => {
-      const row = assignments.find((entry) => entry.classId === classId);
-      return {
-        classId,
-        className: row?.className ?? null,
-        levelName: row?.levelName ?? null,
-        marked: attendanceMap.get(classId) ?? 0,
-        students: roster.get(classId) ?? 0,
-      };
-    }),
+    attendanceToday: homeroom.map((row) => ({
+      classId: row.classId,
+      className: row.className,
+      levelName: row.levelName,
+      marked: attendanceMap.get(row.classId) ?? 0,
+      students: homeroomRoster.get(row.classId) ?? 0,
+    })),
     liveExams,
   });
 });

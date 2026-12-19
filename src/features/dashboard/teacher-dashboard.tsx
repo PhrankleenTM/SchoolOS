@@ -141,7 +141,9 @@ export function TeacherDashboard() {
           </CardHeader>
           <CardContent className="flex flex-col gap-2 text-sm">
             {(data?.attendanceToday ?? []).length === 0 ? (
-              <p className="text-muted-foreground">No class is assigned to you.</p>
+              <p className="text-muted-foreground">
+                You are not a form teacher of any class.
+              </p>
             ) : (
               data?.attendanceToday.map((row) => (
                 <Link

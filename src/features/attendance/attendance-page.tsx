@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { ApiError, apiFetch } from '../../lib/api';
+import { useSession } from '../../lib/session';
 import { cn } from '../../lib/cn';
 
 type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
@@ -26,7 +27,12 @@ type RosterRow = {
 };
 
 type Roster = { date: string; rows: RosterRow[] };
-type ClassRow = { id: string; name: string; levelName: string };
+type ClassRow = {
+  id: string;
+  name: string;
+  levelName: string;
+  classTeacherId: string | null;
+};
 type Summary = { date: string; counts: Record<string, number> };
 
 const statuses: { value: AttendanceStatus; label: string; short: string }[] = [
@@ -43,6 +49,8 @@ function today(): string {
 }
 
 export function AttendancePage() {
+  const { data: session } = useSession();
+  const isTeacher = session?.user.role === 'teacher';
   const queryClient = useQueryClient();
   const [classId, setClassId] = useState('');
   const [date, setDate] = useState(today());
@@ -147,12 +155,16 @@ export function AttendancePage() {
                 setMarks({});
               }}
             >
-              <option value="">Select class</option>
-              {(classes.data ?? []).map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.levelName} {row.name}
-                </option>
-              ))}
+              <option value="">
+                {isTeacher ? 'Select your form class' : 'Select class'}
+              </option>
+              {(classes.data ?? [])
+                .filter((row) => !isTeacher || row.classTeacherId === session?.user.id)
+                .map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.levelName} {row.name}
+                  </option>
+                ))}
             </select>
           </div>
           <div className="flex flex-col gap-1">

@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Form teacher vs subject teacher roles
+- Last completed step: Attendance limited to the form class
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Attendance limited to the form class
+- What changed: The Attendance page now lists only classes where a teacher is the form
+  teacher, and the teacher dashboard's "Attendance today" uses homeroom classes (with
+  the school-timezone date) instead of every subject class.
+- Verified: ada (no form class) sees no class in the Attendance picker (JSS1 B is
+  excluded) and has no attendance card; `e2e/teacher-scope.spec.ts` covers the picker.
+  21 e2e tests and 15 unit tests pass.
+- Files touched: server/src/routes/dashboard.ts,
+  src/features/attendance/attendance-page.tsx,
+  src/features/dashboard/teacher-dashboard.tsx, e2e/teacher-scope.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Form teachers and subject teachers
 - What changed: Added `PATCH /api/academics/classes/:id` (form teacher, capacity) and a
   Form teacher selector on each class in Academics, exposing the existing

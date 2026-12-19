@@ -15,4 +15,8 @@ test('a teacher only sees their classes in the student filter', async ({ page })
   const options = await select.locator('option').allTextContents();
   expect(options).not.toContain('All classes');
   expect(options.every((option) => /^JSS1 [AB]$/.test(option))).toBe(true);
+
+  await page.goto('/admin/attendance');
+  const attendanceOptions = await page.locator('#att-class').locator('option').allTextContents();
+  expect(attendanceOptions).not.toContain('JSS1 B');
 });

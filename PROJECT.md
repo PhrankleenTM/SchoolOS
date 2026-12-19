@@ -381,6 +381,16 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 CA component panel styling
+- What changed: The CA components on Assessments are now a proper panel: a header with
+  points used and remaining, a progress bar toward the 40-point cap, and card tiles for
+  each component showing its name, max score and whether it is manual or from an
+  assignment. Removal uses an inline confirmation card instead of a text chip.
+- Verified: typecheck, lint and the production build pass; checked in the browser at
+  1280px.
+- Files touched: src/features/assessments/assessments-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 Top spacing for headerless card content
 - What changed: `CardContent` now keeps its top padding when it is the first child of
   a card, and drops it only when something (a header) sits above it. Empty states and

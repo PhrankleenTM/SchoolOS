@@ -74,9 +74,8 @@ export function AssessmentsPage() {
     queryKey: ['assessment-types'],
     queryFn: () => apiFetch<TypeRow[]>('/api/assessments/types'),
   });
-  const caTotal = (assessmentTypes.data ?? [])
-    .filter((type) => !type.isExam)
-    .reduce((sum, type) => sum + type.maxScore, 0);
+  const caTypes = (assessmentTypes.data ?? []).filter((type) => !type.isExam);
+  const caTotal = caTypes.reduce((sum, type) => sum + type.maxScore, 0);
 
   // A teacher lands on a term they actually have assignments in.
   const defaultTermId = scoped
@@ -332,9 +331,6 @@ export function AssessmentsPage() {
             >
               Add CA
             </Button>
-            <p className="text-xs text-muted-foreground">
-              CA used: {caTotal} of 40 ({Math.max(0, 40 - caTotal)} left).
-            </p>
             {addCa.error ? (
               <p role="alert" className="w-full text-sm text-destructive">
                 {addCa.error instanceof ApiError
@@ -344,56 +340,81 @@ export function AssessmentsPage() {
             ) : null}
           </div>
 
-          {(assessmentTypes.data ?? []).some((type) => !type.isExam) ? (
-            <div className="flex w-full flex-wrap items-center gap-2 border-t border-border pt-3">
-              <span className="text-xs font-medium text-muted-foreground">
-                CA components:
+          <div className="flex w-full flex-col gap-3 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">CA components</span>
+              <span className="text-xs text-muted-foreground">
+                {caTotal} of 40 points used · {Math.max(0, 40 - caTotal)} left
               </span>
-              {(assessmentTypes.data ?? [])
-                .filter((type) => !type.isExam)
-                .map((type) =>
+            </div>
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+              aria-hidden="true"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300"
+                style={{ width: `${Math.min(100, (caTotal / 40) * 100)}%` }}
+              />
+            </div>
+
+            {caTypes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No CA components yet. Add one above, or post a graded assignment to CA.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {caTypes.map((type) =>
                   confirmingCaId === type.id ? (
-                    <span
+                    <div
                       key={type.id}
-                      className="inline-flex items-center gap-2 rounded-full border border-destructive/40 bg-card px-3 py-1 text-xs"
+                      className="flex min-w-52 flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2"
                     >
-                      Remove {type.name} ({type.maxScore}) and its scores?
-                      <button
-                        type="button"
-                        className="font-medium text-destructive"
-                        onClick={() => removeCa.mutate(type.id)}
-                        disabled={removeCa.isPending}
-                      >
-                        Yes
-                      </button>
-                      <button
-                        type="button"
-                        className="text-muted-foreground"
-                        onClick={() => setConfirmingCaId(null)}
-                      >
-                        Cancel
-                      </button>
-                    </span>
+                      <p className="text-sm">
+                        Remove <strong>{type.name}</strong> and its scores?
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="destructive"
+                          className="h-8 px-3 text-xs"
+                          onClick={() => removeCa.mutate(type.id)}
+                          loading={removeCa.isPending}
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="h-8 px-3 text-xs"
+                          onClick={() => setConfirmingCaId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
                   ) : (
-                    <span
+                    <div
                       key={type.id}
-                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs"
+                      className="flex min-w-52 items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 shadow-sm transition-colors hover:border-primary/40"
                     >
-                      {type.name} · {type.maxScore}
-                      {type.assignmentId ? ' · assignment' : ''}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{type.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {type.maxScore} pts · {type.assignmentId ? 'assignment' : 'manual'}
+                        </p>
+                      </div>
                       <button
                         type="button"
                         aria-label={`Remove ${type.name}`}
-                        className="text-muted-foreground transition-colors hover:text-destructive"
+                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => setConfirmingCaId(type.id)}
                       >
-                        <Trash2 className="size-3.5" aria-hidden="true" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </button>
-                    </span>
+                    </div>
                   ),
                 )}
-            </div>
-          ) : null}
+              </div>
+            )}
+          </div>
           {removeCa.error ? (
             <p role="alert" className="w-full text-sm text-destructive">
               {removeCa.error instanceof ApiError

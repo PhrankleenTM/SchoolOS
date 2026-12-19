@@ -1,18 +1,21 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   assessmentTypes,
+  classes,
+  classLevels,
   scoreLocks,
   scores,
   students,
+  subjects,
   teacherAssignments,
+  terms,
   users,
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole, isTeacherScoped } from '../lib/roles.js';
-import { teacherClassIds } from '../lib/teacher-scope.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
 
@@ -74,6 +77,41 @@ async function teacherAssigned(
   return Boolean(row);
 }
 
+assessmentsRoutes.get('/my-assignments', async (c) => {
+  const session = c.get('session')!;
+  const rows = await c
+    .get('db')
+    .select({
+      id: teacherAssignments.id,
+      classId: teacherAssignments.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      subjectId: teacherAssignments.subjectId,
+      subjectName: subjects.name,
+      termId: teacherAssignments.termId,
+      termName: terms.name,
+      termIsCurrent: terms.isCurrent,
+    })
+    .from(teacherAssignments)
+    .innerJoin(classes, eq(teacherAssignments.classId, classes.id))
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .innerJoin(subjects, eq(teacherAssignments.subjectId, subjects.id))
+    .innerJoin(terms, eq(teacherAssignments.termId, terms.id))
+    .where(
+      and(
+        eq(teacherAssignments.teacherId, session.user.id),
+        eq(teacherAssignments.status, 'approved'),
+      ),
+    )
+    .orderBy(
+      desc(terms.isCurrent),
+      asc(classLevels.name),
+      asc(classes.name),
+      asc(subjects.name),
+    );
+  return c.json(rows);
+});
+
 assessmentsRoutes.get('/types', async (c) => {
   const rows = await c
     .get('db')
@@ -124,14 +162,14 @@ assessmentsRoutes.get('/scores', async (c) => {
   }
 
   const session = c.get('session')!;
+  const tx = c.get('db');
   if (isTeacherScoped(c.get('roles') ?? session.user.role)) {
-    const classIds = await teacherClassIds(c.get('db'), session.user.id);
-    if (!classIds.includes(classId)) {
-      return c.json({ error: 'Forbidden' }, 403);
+    const allowed = await teacherAssigned(tx, session.user.id, classId, subjectId, termId);
+    if (!allowed) {
+      return c.json({ error: 'Not assigned to this class and subject' }, 403);
     }
   }
 
-  const tx = c.get('db');
   const types = await tx
     .select()
     .from(assessmentTypes)

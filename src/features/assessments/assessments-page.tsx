@@ -7,7 +7,8 @@ import { Card, CardContent } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
-import { hasAnyRole, useSession } from '../../lib/session';
+import { hasAnyRole, effectiveRoles, useSession } from '../../lib/session';
+import { isTeacherScoped } from '../../lib/roles';
 
 type TypeRow = { id: string; name: string; maxScore: number; isExam: boolean };
 type GridRow = {
@@ -20,6 +21,17 @@ type Grid = { types: TypeRow[]; locked: boolean; lockedAt: string | null; rows: 
 type ClassRow = { id: string; name: string; levelName: string };
 type SubjectRow = { id: string; name: string; code: string };
 type TermRow = { id: string; name: string; isCurrent: boolean };
+type AssignmentRow = {
+  id: string;
+  classId: string;
+  className: string;
+  levelName: string;
+  subjectId: string;
+  subjectName: string;
+  termId: string;
+  termName: string;
+  termIsCurrent: boolean;
+};
 
 export function AssessmentsPage() {
   const { data: session } = useSession();
@@ -30,6 +42,7 @@ export function AssessmentsPage() {
   const [subjectId, setSubjectId] = useState(() => params.get('subjectId') ?? '');
   const [termId, setTermId] = useState(() => params.get('termId') ?? '');
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const scoped = isTeacherScoped(effectiveRoles(session?.user));
 
   const classes = useQuery({
     queryKey: ['classes'],
@@ -43,16 +56,55 @@ export function AssessmentsPage() {
     queryKey: ['terms'],
     queryFn: () => apiFetch<TermRow[]>('/api/academics/terms'),
   });
+  const myAssignments = useQuery({
+    queryKey: ['my-assignments'],
+    queryFn: () => apiFetch<AssignmentRow[]>('/api/assessments/my-assignments'),
+    enabled: scoped,
+  });
 
+  // A teacher lands on a term they actually have assignments in.
+  const defaultTermId = scoped
+    ? (myAssignments.data?.find((row) => row.termIsCurrent)?.termId ??
+      myAssignments.data?.[0]?.termId ??
+      '')
+    : '';
   const effectiveTermId =
-    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
-  const ready = Boolean(classId && subjectId && effectiveTermId);
+    termId ||
+    defaultTermId ||
+    terms.data?.find((term) => term.isCurrent)?.id ||
+    terms.data?.[0]?.id ||
+    '';
+
+  const subjectOptions = useMemo<SubjectRow[]>(() => {
+    if (!scoped) return subjects.data ?? [];
+    const rows = (myAssignments.data ?? []).filter(
+      (row) =>
+        (!classId || row.classId === classId) &&
+        (!effectiveTermId || row.termId === effectiveTermId),
+    );
+    return [
+      ...new Map(
+        rows.map((row) => [
+          row.subjectId,
+          { id: row.subjectId, name: row.subjectName, code: '' },
+        ]),
+      ).values(),
+    ];
+  }, [scoped, subjects.data, myAssignments.data, classId, effectiveTermId]);
+
+  // A teacher can only open a subject they are assigned to for this class and
+  // term. Derive it instead of keeping an invalid selection in state.
+  const activeSubjectId =
+    scoped && myAssignments.isSuccess && !subjectOptions.some((row) => row.id === subjectId)
+      ? ''
+      : subjectId;
+  const ready = Boolean(classId && activeSubjectId && effectiveTermId);
 
   const grid = useQuery({
-    queryKey: ['score-grid', classId, subjectId, effectiveTermId],
+    queryKey: ['score-grid', classId, activeSubjectId, effectiveTermId],
     queryFn: () =>
       apiFetch<Grid>(
-        `/api/assessments/scores?classId=${classId}&subjectId=${subjectId}&termId=${effectiveTermId}`,
+        `/api/assessments/scores?classId=${classId}&subjectId=${activeSubjectId}&termId=${effectiveTermId}`,
       ),
     enabled: ready,
   });
@@ -100,12 +152,12 @@ export function AssessmentsPage() {
       );
       return apiFetch<{ saved: number }>('/api/assessments/scores', {
         method: 'POST',
-        body: JSON.stringify({ classId, subjectId, termId: effectiveTermId, entries }),
+        body: JSON.stringify({ classId, subjectId: activeSubjectId, termId: effectiveTermId, entries }),
       });
     },
     onSuccess: () => {
       setEdits({});
-      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, subjectId, effectiveTermId] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, activeSubjectId, effectiveTermId] });
     },
   });
 
@@ -113,10 +165,10 @@ export function AssessmentsPage() {
     mutationFn: (locked: boolean) =>
       apiFetch<{ updated: number }>('/api/assessments/scores/lock', {
         method: 'POST',
-        body: JSON.stringify({ classId, subjectId, termId: effectiveTermId, locked }),
+        body: JSON.stringify({ classId, subjectId: activeSubjectId, termId: effectiveTermId, locked }),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, subjectId, effectiveTermId] });
+      queryClient.invalidateQueries({ queryKey: ['score-grid', classId, activeSubjectId, effectiveTermId] });
     },
   });
 
@@ -155,6 +207,7 @@ export function AssessmentsPage() {
             onChange={(event) => {
               setClassId(event.target.value);
               setEdits({});
+              if (scoped) setSubjectId('');
             }}
           >
             <option value="">Select class</option>
@@ -167,14 +220,14 @@ export function AssessmentsPage() {
           <select
             aria-label="Subject"
             className="h-11 rounded-md border border-border bg-card px-3 text-sm"
-            value={subjectId}
+            value={activeSubjectId}
             onChange={(event) => {
               setSubjectId(event.target.value);
               setEdits({});
             }}
           >
             <option value="">Select subject</option>
-            {(subjects.data ?? []).map((row) => (
+            {subjectOptions.map((row) => (
               <option key={row.id} value={row.id}>
                 {row.name}
               </option>
@@ -187,6 +240,7 @@ export function AssessmentsPage() {
             onChange={(event) => {
               setTermId(event.target.value);
               setEdits({});
+              if (scoped) setSubjectId('');
             }}
           >
             <option value="">Select term</option>
@@ -197,6 +251,11 @@ export function AssessmentsPage() {
               </option>
             ))}
           </select>
+          {scoped && classId && effectiveTermId && subjectOptions.length === 0 ? (
+            <p className="w-full text-sm text-muted-foreground">
+              You have no approved subject assignment for this class and term.
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 

@@ -381,6 +381,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Assessments limited to a teacher's own subjects
+- What changed: The Assessments subject picker now lists only a teacher's approved
+  subject assignments for the selected class and term, instead of every subject. Added
+  `GET /api/assessments/my-assignments`, and the score grid now requires the teacher to
+  be assigned to that class, subject and term (previously any subject of an assigned
+  class could be opened). Teachers land on a term they have assignments in, and the page
+  explains when there is no assignment for the chosen class and term. Non-teaching
+  roles still see all subjects.
+- Verified live: Ada Nwosu (`teacher`) listed her two Mathematics assignments
+  (JSS1 A and JSS1 B, first term), the assigned grid returned 200 with 11 students, and
+  an unassigned subject returned 403. Typecheck, lint and the all-pages e2e test pass.
+- Files touched: server/src/routes/assessments.ts,
+  src/features/assessments/assessments-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Brand asset library integrated
 - What changed: Added the SchoolOS brand v1 library under `public/brand` (logo,
   favicons, social, product and print assets) plus `public/favicon.ico`. `index.html`

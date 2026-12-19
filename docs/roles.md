@@ -42,6 +42,20 @@ Everyone gets the dashboard and announcements. Beyond that:
 | Librarian | Operations |
 | Counselor / Nurse | People (open a student profile to record support) |
 
+## Adding staff and assigning classes
+
+1. **Staff → Add staff**: enter name, email, role, designation, employee number and
+   date hired. A temporary password is shown once; the staff member changes it on first
+   sign-in.
+2. **Open the staff member** by clicking their name, then the **Teaching** tab.
+3. Pick a **class**, **subject** and **term**, then **Assign**. Remove one with the trash
+   icon.
+
+Assignments decide which classes a teacher can work with. Their student list, student
+profiles, attendance registers, assessment grid, assignments and CBT exam creation are
+limited to those classes (plus any class where they are the class teacher). A teacher
+with no assignment sees no students.
+
 ## Notes
 
 - `Operations` is one page with Library, Transport, Hostel and Inventory tabs. A

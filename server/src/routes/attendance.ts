@@ -14,11 +14,24 @@ import { loadSession } from '../middleware/session.js';
 import { tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { schoolDate } from '../lib/date.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import type { AppEnv } from '../types.js';
+import type { TenantDb } from '../lib/tenant.js';
 
 export const attendanceRoutes = new Hono<AppEnv>();
 
 attendanceRoutes.use('*', loadSession, tenantDb);
+
+async function teacherCanAccessClass(
+  tx: TenantDb,
+  role: string,
+  userId: string,
+  classId: string,
+): Promise<boolean> {
+  if (role !== 'teacher') return true;
+  const classIds = await teacherClassIds(tx, userId);
+  return classIds.includes(classId);
+}
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -49,6 +62,18 @@ attendanceRoutes.get('/roster', async (c) => {
 
   if (!classId || !datePattern.test(date)) {
     return c.json({ error: 'classId and a valid date are required' }, 400);
+  }
+
+  const session = c.get('session')!;
+  if (
+    !(await teacherCanAccessClass(
+      c.get('db'),
+      session.user.role ?? '',
+      session.user.id,
+      classId,
+    ))
+  ) {
+    return c.json({ error: 'Forbidden' }, 403);
   }
 
   const rows = await c
@@ -88,6 +113,12 @@ attendanceRoutes.post('/', async (c) => {
   const schoolId = c.get('schoolId')!;
   const { classId, date, records } = parsed.data;
   const period = parsed.data.period ?? '';
+
+  if (
+    !(await teacherCanAccessClass(tx, session.user.role ?? '', session.user.id, classId))
+  ) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
 
   if (date > today()) {
     return c.json({ error: 'Attendance cannot be marked for a future date' }, 400);
@@ -176,6 +207,18 @@ attendanceRoutes.get('/summary', async (c) => {
     return c.json({ error: 'classId and a valid date are required' }, 400);
   }
 
+  const session = c.get('session')!;
+  if (
+    !(await teacherCanAccessClass(
+      c.get('db'),
+      session.user.role ?? '',
+      session.user.id,
+      classId,
+    ))
+  ) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
+
   const rows = await c
     .get('db')
     .select({ status: attendanceRecords.status, value: count() })
@@ -211,6 +254,18 @@ attendanceRoutes.get('/export', async (c) => {
   const date = c.req.query('date') ?? today();
   if (!classId || !datePattern.test(date)) {
     return c.json({ error: 'classId and a valid date are required' }, 400);
+  }
+
+  const session = c.get('session')!;
+  if (
+    !(await teacherCanAccessClass(
+      c.get('db'),
+      session.user.role ?? '',
+      session.user.id,
+      classId,
+    ))
+  ) {
+    return c.json({ error: 'Forbidden' }, 403);
   }
 
   const rows = await c

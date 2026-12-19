@@ -1,7 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { Activity, ArrowLeft, BookOpen, CalendarCheck, ClipboardList, Users } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  CalendarCheck,
+  ClipboardList,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import {
   Table,
@@ -13,6 +22,7 @@ import {
 } from '../../components/ui/table';
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
+import { ROLE_LABELS } from '../../lib/roles';
 
 type Statement = {
   profile: {
@@ -51,14 +61,6 @@ type Statement = {
 const TABS = ['Overview', 'Teaching', 'Activity'] as const;
 type Tab = (typeof TABS)[number];
 
-const roleLabels: Record<string, string> = {
-  school_admin: 'School admin',
-  bursar: 'Bursar',
-  exam_officer: 'Exam officer',
-  teacher: 'Teacher',
-  super_admin: 'Super admin',
-};
-
 const day = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : '-';
 
@@ -84,7 +86,53 @@ function Stat({
 
 export function StaffProfilePage() {
   const { id } = useParams();
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('Overview');
+  const [assignClassId, setAssignClassId] = useState('');
+  const [assignSubjectId, setAssignSubjectId] = useState('');
+  const [assignTermId, setAssignTermId] = useState('');
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () =>
+      apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<{ id: string; name: string }[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<{ id: string; name: string; isCurrent: boolean }[]>(
+      '/api/academics/terms',
+    ),
+  });
+
+  const effectiveTermId =
+    assignTermId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const addAssignment = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/staff/${id}/assignments`, {
+        method: 'POST',
+        body: JSON.stringify({
+          classId: assignClassId,
+          subjectId: assignSubjectId,
+          termId: effectiveTermId,
+        }),
+      }),
+    onSuccess: () => {
+      setAssignClassId('');
+      setAssignSubjectId('');
+      queryClient.invalidateQueries({ queryKey: ['staff-statement', id] });
+    },
+  });
+
+  const removeAssignment = useMutation({
+    mutationFn: (assignmentId: string) =>
+      apiFetch(`/api/staff/assignments/${assignmentId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff-statement', id] }),
+  });
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['staff-statement', id],
@@ -117,7 +165,7 @@ export function StaffProfilePage() {
         </Link>
         <h1 className="mt-1 font-heading text-2xl font-semibold">{profile.name}</h1>
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
-          <span>{roleLabels[profile.role] ?? profile.role}</span>
+          <span>{ROLE_LABELS[profile.role] ?? profile.role}</span>
           <span aria-hidden="true">·</span>
           <span className="capitalize">{profile.status}</span>
           {profile.designation ? (
@@ -222,19 +270,99 @@ export function StaffProfilePage() {
           <CardHeader>
             <CardTitle>Class and subject assignments</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
+            <form
+              className="flex flex-wrap items-end gap-2 rounded-md border border-border p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addAssignment.mutate();
+              }}
+            >
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground" htmlFor="assign-class">
+                  Class
+                </label>
+                <select
+                  id="assign-class"
+                  className="h-11 min-w-32 rounded-md border border-border bg-card px-3 text-sm"
+                  value={assignClassId}
+                  onChange={(event) => setAssignClassId(event.target.value)}
+                  required
+                >
+                  <option value="">Select class</option>
+                  {(classes.data ?? []).map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.levelName} {row.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground" htmlFor="assign-subject">
+                  Subject
+                </label>
+                <select
+                  id="assign-subject"
+                  className="h-11 min-w-36 rounded-md border border-border bg-card px-3 text-sm"
+                  value={assignSubjectId}
+                  onChange={(event) => setAssignSubjectId(event.target.value)}
+                  required
+                >
+                  <option value="">Select subject</option>
+                  {(subjects.data ?? []).map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-muted-foreground" htmlFor="assign-term">
+                  Term
+                </label>
+                <select
+                  id="assign-term"
+                  className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                  value={effectiveTermId}
+                  onChange={(event) => setAssignTermId(event.target.value)}
+                >
+                  {(terms.data ?? []).map((term) => (
+                    <option key={term.id} value={term.id}>
+                      {term.name.charAt(0).toUpperCase() + term.name.slice(1)}
+                      {term.isCurrent ? ' (current)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                type="submit"
+                loading={addAssignment.isPending}
+                disabled={!assignClassId || !assignSubjectId || !effectiveTermId}
+              >
+                Assign
+              </Button>
+              {addAssignment.error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {addAssignment.error instanceof Error
+                    ? addAssignment.error.message
+                    : 'Could not assign'}
+                </p>
+              ) : null}
+            </form>
+
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Term</TableHead>
                   <TableHead>Class</TableHead>
                   <TableHead>Subject</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {assignments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground">
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
                       No teaching assignments.
                     </TableCell>
                   </TableRow>
@@ -253,6 +381,16 @@ export function StaffProfilePage() {
                         {row.levelName} {row.className}
                       </TableCell>
                       <TableCell>{row.subjectName}</TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Remove ${row.subjectName} from ${row.levelName} ${row.className}`}
+                          onClick={() => removeAssignment.mutate(row.id)}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))
                 )}

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -15,6 +15,7 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { resolveChild } from '../lib/portal.js';
 import { requireFeature } from '../lib/features.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import { TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -42,6 +43,7 @@ assignmentsRoutes.get('/', async (c) => {
   if (termId) filters.push(eq(assignments.termId, termId));
 
   const tx = c.get('db');
+  const session = c.get('session')!;
   const rows = await tx
     .select({
       id: assignments.id,
@@ -61,7 +63,17 @@ assignmentsRoutes.get('/', async (c) => {
     .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
     .innerJoin(subjects, eq(assignments.subjectId, subjects.id))
     .innerJoin(terms, eq(assignments.termId, terms.id))
-    .where(filters.length > 0 ? and(...filters) : undefined)
+    .where(
+      session.user.role === 'teacher'
+        ? and(
+            ...(classId ? [eq(assignments.classId, classId)] : []),
+            ...(termId ? [eq(assignments.termId, termId)] : []),
+            inArray(assignments.classId, await teacherClassIds(tx, session.user.id)),
+          )
+        : filters.length > 0
+          ? and(...filters)
+          : undefined,
+    )
     .orderBy(desc(assignments.createdAt));
 
   const submissions = await tx
@@ -86,6 +98,13 @@ assignmentsRoutes.get('/', async (c) => {
 assignmentsRoutes.post('/', requireRole(...TEACHING_ROLES), async (c) => {
   const parsed = assignmentInput.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  if (c.get('session')!.user.role === 'teacher') {
+    const classIds = await teacherClassIds(c.get('db'), c.get('session')!.user.id);
+    if (!classIds.includes(parsed.data.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
 
   const [row] = await c
     .get('db')
@@ -121,6 +140,13 @@ assignmentsRoutes.get('/:id/submissions', requireRole(...TEACHING_ROLES), async 
     .where(eq(assignments.id, c.req.param('id')))
     .limit(1);
   if (!assignment) return c.json({ error: 'Not found' }, 404);
+
+  if (c.get('session')!.user.role === 'teacher') {
+    const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
+    if (!classIds.includes(assignment.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
 
   const roster = await tx
     .select({ studentId: students.id, name: users.name, regNumber: users.regNumber })
@@ -158,12 +184,24 @@ assignmentsRoutes.patch(
 
     const tx = c.get('db');
     const [row] = await tx
-      .select({ submission: assignmentSubmissions, maxScore: assignments.maxScore })
+      .select({
+        submission: assignmentSubmissions,
+        maxScore: assignments.maxScore,
+        classId: assignments.classId,
+      })
       .from(assignmentSubmissions)
       .innerJoin(assignments, eq(assignmentSubmissions.assignmentId, assignments.id))
       .where(eq(assignmentSubmissions.id, c.req.param('id')))
       .limit(1);
     if (!row) return c.json({ error: 'Not found' }, 404);
+
+    if (c.get('session')!.user.role === 'teacher') {
+      const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
+      if (!classIds.includes(row.classId)) {
+        return c.json({ error: 'Forbidden' }, 403);
+      }
+    }
+
     if (row.maxScore !== null && parsed.data.score > row.maxScore) {
       return c.json({ error: 'Score is above the maximum for this assignment' }, 400);
     }
@@ -184,12 +222,22 @@ assignmentsRoutes.patch(
 );
 
 assignmentsRoutes.delete('/:id', requireRole(...TEACHING_ROLES), async (c) => {
-  const [row] = await c
-    .get('db')
-    .delete(assignments)
+  const tx = c.get('db');
+  const [assignment] = await tx
+    .select({ classId: assignments.classId })
+    .from(assignments)
     .where(eq(assignments.id, c.req.param('id')))
-    .returning();
-  if (!row) return c.json({ error: 'Not found' }, 404);
+    .limit(1);
+  if (!assignment) return c.json({ error: 'Not found' }, 404);
+
+  if (c.get('session')!.user.role === 'teacher') {
+    const classIds = await teacherClassIds(tx, c.get('session')!.user.id);
+    if (!classIds.includes(assignment.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
+
+  await tx.delete(assignments).where(eq(assignments.id, c.req.param('id')));
   return c.json({ ok: true });
 });
 

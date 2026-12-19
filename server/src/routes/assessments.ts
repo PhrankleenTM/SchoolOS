@@ -12,6 +12,7 @@ import {
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { ACADEMIC_ROLES, ADMIN_ROLES, hasRole } from '../lib/roles.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import type { AppEnv } from '../types.js';
 import type { TenantDb } from '../lib/tenant.js';
 
@@ -120,6 +121,14 @@ assessmentsRoutes.get('/scores', async (c) => {
   const termId = c.req.query('termId');
   if (!classId || !subjectId || !termId) {
     return c.json({ error: 'classId, subjectId and termId are required' }, 400);
+  }
+
+  const session = c.get('session')!;
+  if (session.user.role === 'teacher') {
+    const classIds = await teacherClassIds(c.get('db'), session.user.id);
+    if (!classIds.includes(classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
   }
 
   const tx = c.get('db');

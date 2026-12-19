@@ -31,6 +31,7 @@ import {
   users,
 } from '../db/schema/index.js';
 import { enrollStudent, nextRegNumber } from '../lib/enrollment.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
@@ -92,6 +93,7 @@ Amina Bello,,JSS1 A,female,2013-04-12,2026-09-01,,
 studentsRoutes.get('/', async (c) => {
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
+  const session = c.get('session')!;
   const search = c.req.query('search')?.trim();
   const classId = c.req.query('classId');
   const status = c.req.query('status');
@@ -105,6 +107,13 @@ studentsRoutes.get('/', async (c) => {
     );
   }
   if (classId) filters.push(eq(students.classId, classId));
+  if (session.user.role === 'teacher') {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (classIds.length === 0) {
+      return c.json({ rows: [], total: 0, page, pageSize });
+    }
+    filters.push(inArray(students.classId, classIds));
+  }
   if (status === 'active' || status === 'graduated' || status === 'withdrawn') {
     filters.push(eq(students.status, status));
   }
@@ -566,6 +575,12 @@ studentsRoutes.get('/:id/statement', async (c) => {
   if (!profile) return c.json({ error: 'Not found' }, 404);
 
   const role = session.user.role ?? '';
+  if (role === 'teacher') {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (!profile.classId || !classIds.includes(profile.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
   if (!STAFF_ROLES.includes(role)) {
     let allowed = profile.userId === session.user.id;
     if (!allowed && role === 'parent') {

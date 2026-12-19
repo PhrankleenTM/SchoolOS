@@ -21,6 +21,7 @@ import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
 import { seededShuffle } from '../lib/shuffle.js';
 import { requireFeature } from '../lib/features.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import { TEACHING_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -215,6 +216,23 @@ cbtRoutes.post('/exams', author, async (c) => {
     .where(inArray(classes.classLevelId, input.classLevelIds));
   if (classRows.length === 0) {
     return c.json({ error: 'No classes exist for the selected class levels' }, 400);
+  }
+
+  if (c.get('session')!.user.role === 'teacher') {
+    const myClasses = await teacherClassIds(tx, c.get('session')!.user.id);
+    const myLevels = new Set(
+      myClasses.length === 0
+        ? []
+        : (
+            await tx
+              .select({ classLevelId: classes.classLevelId })
+              .from(classes)
+              .where(inArray(classes.id, myClasses))
+          ).map((row) => row.classLevelId),
+    );
+    if (input.classLevelIds.some((levelId) => !myLevels.has(levelId))) {
+      return c.json({ error: 'You can only set exams for your own classes' }, 403);
+    }
   }
 
   const exam = await tx.transaction(async (nested) => {

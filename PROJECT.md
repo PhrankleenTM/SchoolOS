@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Role-specific dashboards
+- Last completed step: Teacher class scoping and staff assignment management
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -353,6 +353,9 @@ Health check: `GET http://localhost:3001/api/health`.
   navigate away; there is no server-side block until the password is changed.
 - The demo seed has no classes under JSS2, so promotion suggestions have no target
   class until an admin creates them.
+- CBT exam lists and analytics are not yet scoped for teachers; CBT creation and
+  student access are.
+- A teacher with no class assignment sees no students (by design).
 - Principal, vice principal and dean share a leadership dashboard; the librarian still
   sees the school dashboard.
 - The demo role accounts come from `db:seed-roles`, not `db:seed`; run it once to
@@ -374,6 +377,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Teacher class scoping and staff assignments
+- What changed: Added staff teaching-assignment management
+  (`POST /api/staff/:id/assignments`, `DELETE /api/staff/assignments/:id`) and a form on
+  the staff profile's Teaching tab. Teachers are now limited to their own classes
+  (assignment classes plus homeroom) across the students list and profile statement,
+  attendance registers/summary/export, the assessment grid, assignments
+  (list/create/submissions/grade/delete) and CBT exam creation.
+- Verified live: a temporary teacher assigned to JSS1 A saw only that class's students,
+  while JSS1 B returned 403 for the statement, attendance, assessment grid and
+  assignment creation; a JSS2 CBT exam was refused while a JSS1 one was allowed. The
+  test staff, assignment and exam were cleaned up.
+- Files touched: server/src/lib/teacher-scope.ts, server/src/routes/staff.ts,
+  students.ts, attendance.ts, assessments.ts, assignments.ts, cbt.ts,
+  src/features/staff/staff-profile-page.tsx, docs/roles.md, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-18 Role-specific dashboards
 - What changed: Added a leadership dashboard for the principal, vice principal and dean
   (enrollment bars, attendance, fee collection, average result, live exams), a registrar

@@ -16,6 +16,7 @@ import {
 } from '../db/schema/index.js';
 import { ensureTermInvoice } from '../lib/billing.js';
 import { naturalCompare } from '../lib/sort.js';
+import { teacherClassIds } from '../lib/teacher-scope.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
@@ -216,6 +217,13 @@ academicsRoutes.get('/classes', async (c) => {
   rows.sort(
     (a, b) => naturalCompare(a.levelName, b.levelName) || naturalCompare(a.name, b.name),
   );
+
+  const session = c.get('session');
+  if (session?.user.role === 'teacher') {
+    const classIds = await teacherClassIds(c.get('db'), session.user.id);
+    return c.json(rows.filter((row) => classIds.includes(row.id)));
+  }
+
   return c.json(rows);
 });
 

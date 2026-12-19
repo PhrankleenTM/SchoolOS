@@ -12,7 +12,7 @@ Working name is SchoolOS and must be a single config constant so it can be rebra
 ## 2. Current Status
 - Stage: Testing
 - Last updated: 2026-12-18
-- Last completed step: Teacher class scoping and staff assignment management
+- Last completed step: Teacher-scoped class filters
 - Currently working on: nothing
 - Production URL: https://school-os-steel-one.vercel.app
 
@@ -379,6 +379,17 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-19 Teacher-scoped class filters
+- What changed: `/api/academics/classes` now returns only a teacher's assigned
+  classes (plus homeroom), so every class filter follows the same scope. The Students
+  page drops the "All classes" option for teachers and defaults to their first class.
+- Verified: a teacher with JSS1 A and B saw exactly those two classes in the API and in
+  the Students filter (no All classes), while an admin still saw all 9. Added
+  `e2e/teacher-scope.spec.ts`.
+- Files touched: server/src/routes/academics.ts,
+  src/features/students/students-page.tsx, e2e/teacher-scope.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-19 Teacher class scoping and staff assignments
 - What changed: Added staff teaching-assignment management
   (`POST /api/staff/:id/assignments`, `DELETE /api/staff/assignments/:id`) and a form on

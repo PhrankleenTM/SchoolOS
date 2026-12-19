@@ -115,6 +115,7 @@ type CreateResult = {
 export function StudentsPage() {
   const { data: session } = useSession();
   const canManage = session?.user.role === 'school_admin';
+  const isTeacher = session?.user.role === 'teacher';
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -132,18 +133,21 @@ export function StudentsPage() {
   const [csvText, setCsvText] = useState('');
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
-  const params = new URLSearchParams({ page: String(page), pageSize: '10' });
-  if (debouncedSearch) params.set('search', debouncedSearch);
-  if (classId) params.set('classId', classId);
-  if (status) params.set('status', status);
-
-  const students = useQuery({
-    queryKey: ['students', debouncedSearch, classId, status, page],
-    queryFn: () => apiFetch<StudentList>(`/api/students?${params.toString()}`),
-  });
   const classes = useQuery({
     queryKey: ['classes'],
     queryFn: () => apiFetch<ClassRow[]>('/api/academics/classes'),
+  });
+
+  const effectiveClassId = classId || (isTeacher ? (classes.data?.[0]?.id ?? '') : '');
+
+  const params = new URLSearchParams({ page: String(page), pageSize: '10' });
+  if (debouncedSearch) params.set('search', debouncedSearch);
+  if (effectiveClassId) params.set('classId', effectiveClassId);
+  if (status) params.set('status', status);
+
+  const students = useQuery({
+    queryKey: ['students', debouncedSearch, effectiveClassId, status, page],
+    queryFn: () => apiFetch<StudentList>(`/api/students?${params.toString()}`),
   });
 
   const refresh = () => {
@@ -605,13 +609,16 @@ export function StudentsPage() {
             <select
               aria-label="Filter by class"
               className="h-11 rounded-md border border-border bg-card px-3 text-sm"
-              value={classId}
+              value={effectiveClassId}
               onChange={(event) => {
                 setClassId(event.target.value);
                 setPage(1);
               }}
             >
-              <option value="">All classes</option>
+              {isTeacher ? null : <option value="">All classes</option>}
+              {isTeacher && (classes.data ?? []).length === 0 ? (
+                <option value="">No classes assigned</option>
+              ) : null}
               {(classes.data ?? []).map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.levelName} {row.name}

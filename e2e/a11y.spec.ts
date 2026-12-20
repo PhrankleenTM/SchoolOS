@@ -10,7 +10,7 @@ test('login page has no detectable accessibility violations', async ({ page }) =
 test('student portal has no detectable accessibility violations', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('GRE/2026/0001');
-  await page.getByLabel('Password').fill('Student@123');
+  await page.getByLabel('Password', { exact: true }).fill('Student@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: /Hello/ })).toBeVisible({ timeout: 30_000 });
 

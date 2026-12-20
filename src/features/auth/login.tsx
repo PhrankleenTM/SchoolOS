@@ -4,6 +4,7 @@ import { Navigate, Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { BrandLogo } from '../../components/brand';
 import { Input } from '../../components/ui/input';
+import { PasswordInput } from '../../components/ui/password-input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { homeForRole, useConfig, useSession } from '../../lib/session';
 
@@ -99,9 +100,8 @@ export function LoginPage() {
             <label className="text-sm font-medium" htmlFor="password">
               Password
             </label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}

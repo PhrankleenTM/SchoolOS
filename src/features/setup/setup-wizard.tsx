@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input } from '../../components/ui/input';
+import { PasswordInput } from '../../components/ui/password-input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { useSetupStatus } from './use-setup';
@@ -54,7 +55,11 @@ function Field({
       <label className="text-sm font-medium" htmlFor={id}>
         {label}
       </label>
-      <Input id={id} {...props} />
+      {props.type === 'password' ? (
+        <PasswordInput id={id} {...props} />
+      ) : (
+        <Input id={id} {...props} />
+      )}
     </div>
   );
 }

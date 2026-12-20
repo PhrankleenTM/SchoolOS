@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader } from '../../components/ui/card';
-import { Input } from '../../components/ui/input';
+import { PasswordInput } from '../../components/ui/password-input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { homeForRole, useSession } from '../../lib/session';
 
@@ -72,9 +72,8 @@ export function ChangePasswordPage() {
                   <label className="text-sm font-medium" htmlFor="current-password">
                     Current password
                   </label>
-                  <Input
+                  <PasswordInput
                     id="current-password"
-                    type="password"
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(event) => setCurrentPassword(event.target.value)}
@@ -87,9 +86,8 @@ export function ChangePasswordPage() {
                 <label className="text-sm font-medium" htmlFor="new-password">
                   Enter new password
                 </label>
-                <Input
+                <PasswordInput
                   id="new-password"
-                  type="password"
                   autoComplete="new-password"
                   minLength={8}
                   value={newPassword}
@@ -106,9 +104,8 @@ export function ChangePasswordPage() {
                 <label className="text-sm font-medium" htmlFor="confirm-password">
                   Confirm password
                 </label>
-                <Input
+                <PasswordInput
                   id="confirm-password"
-                  type="password"
                   autoComplete="new-password"
                   value={confirm}
                   onChange={(event) => setConfirm(event.target.value)}

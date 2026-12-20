@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('a teacher only sees their classes in the student filter', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill('ada@greenfield.test');
-  await page.getByLabel('Password').fill('Staff@123');
+  await page.getByLabel('Password', { exact: true }).fill('Staff@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin/);
 

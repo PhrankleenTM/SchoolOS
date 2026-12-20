@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 Password reveal toggle
+- What changed: Added `PasswordInput`, a password field with a reveal toggle that
+  uses a lightbulb metaphor: the bulb is off while the password is hidden and lights
+  up amber with a soft glow while it is visible, with a small pop animation. It is
+  used for every password field: login, the current/new/confirm fields on Change
+  password, and the setup wizard's admin password. The toggle is a real button with
+  `aria-label` and `aria-pressed`, and the field keeps its focus ring and
+  `aria-invalid` styling.
+- Verified: typecheck, lint, the build and all 21 e2e tests pass; checked in the browser
+  that the input switches password -> text -> password. The e2e label lookups were made
+  exact because the toggle's accessible name also contains "password".
+- Files touched: src/components/ui/password-input.tsx,
+  src/features/auth/login.tsx, src/features/account/change-password-page.tsx,
+  src/features/setup/setup-wizard.tsx, e2e/*.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 CA components scoped to a class arm and term
 - What changed: Assessment types now carry `class_id` and `term_id` (migration 0021),
   so a CA component belongs to one arm and term instead of the whole school. A manual

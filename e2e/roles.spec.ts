@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function login(page: Page, identifier: string) {
   await page.goto('/login');
   await page.getByLabel('Registration number, email or phone').fill(identifier);
-  await page.getByLabel('Password').fill('Staff@123');
+  await page.getByLabel('Password', { exact: true }).fill('Staff@123');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/admin/);
 }

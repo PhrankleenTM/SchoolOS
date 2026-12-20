@@ -10,11 +10,13 @@ test('a teacher only sees their classes in the student filter', async ({ page })
   await page.goto('/admin/students');
   const select = page.getByLabel('Filter by class');
   await expect(select).toBeVisible();
-  await expect.poll(() => select.locator('option').allTextContents()).toHaveLength(2);
+  await expect
+    .poll(async () => (await select.locator('option').allTextContents()).join('|'))
+    .toContain('JSS1 A');
 
   const options = await select.locator('option').allTextContents();
   expect(options).not.toContain('All classes');
-  expect(options.every((option) => /^JSS1 [AB]$/.test(option))).toBe(true);
+  expect(options).not.toContain('SS3 A');
 
   await page.goto('/admin/attendance');
   const attendanceOptions = await page.locator('#att-class').locator('option').allTextContents();

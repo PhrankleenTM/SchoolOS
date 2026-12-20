@@ -1139,7 +1139,10 @@ cbtRoutes.post('/attempts/:id/submit', async (c) => {
       .where(eq(assessmentTypes.id, exam.assessmentTypeId))
       .limit(1);
 
-    if (type) {
+    if (
+      type &&
+      (type.isExam || (type.classId === student.classId && type.termId === exam.termId))
+    ) {
       const componentScore = Math.round((score / maxScore) * type.maxScore);
       const [existing] = await tx
         .select()

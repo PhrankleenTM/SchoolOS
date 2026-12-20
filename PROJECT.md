@@ -381,6 +381,26 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 CA components scoped to a class arm and term
+- What changed: Assessment types now carry `class_id` and `term_id` (migration 0021),
+  so a CA component belongs to one arm and term instead of the whole school. A manual
+  CA needs the selected class and term, the 40-point CA cap is per class and term, the
+  score grid lists only the exam components plus the selected arm's CA components, and
+  saving rejects a component from another arm. Assignment posting and CBT score posting
+  write and validate within the arm, and results and student statements read only the
+  relevant components. The unique name index is now per scope.
+- Verified live: "Arm check" added to JSS1 A was invisible in JSS1 B's component list and
+  score grid, a cross-arm score save was rejected, JSS1 A filled to 40 and refused more
+  while JSS1 B could still add 40, and all test rows were removed. Typecheck, lint, the
+  build and all 21 e2e tests pass (the teacher-scope test was made data-independent since
+  Ada now has a third class assignment).
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0021_organic_the_call.sql, server/src/routes/assessments.ts,
+  assignments.ts, results.ts, students.ts, cbt.ts,
+  src/features/assessments/assessments-page.tsx,
+  src/features/assignments/assignments-page.tsx, e2e/teacher-scope.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 CA component panel styling
 - What changed: The CA components on Assessments are now a proper panel: a header with
   points used and remaining, a progress bar toward the 40-point cap, and card tiles for

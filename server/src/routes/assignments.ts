@@ -56,6 +56,7 @@ assignmentsRoutes.get('/', async (c) => {
       maxScore: assignments.maxScore,
       createdAt: assignments.createdAt,
       classId: assignments.classId,
+      termId: assignments.termId,
       className: classes.name,
       levelName: classLevels.name,
       subjectName: subjects.name,
@@ -279,7 +280,13 @@ assignmentsRoutes.post('/:id/post-ca', requireRole(...TEACHING_ROLES), async (c)
       orderIndex: assessmentTypes.orderIndex,
     })
     .from(assessmentTypes)
-    .where(eq(assessmentTypes.isExam, false));
+    .where(
+      and(
+        eq(assessmentTypes.isExam, false),
+        eq(assessmentTypes.classId, assignment.classId),
+        eq(assessmentTypes.termId, assignment.termId),
+      ),
+    );
   const used =
     caTypes.reduce((sum, row) => sum + row.maxScore, 0) - (existingType?.maxScore ?? 0);
   if (used + parsed.data.weight > CA_TOTAL_MAX) {
@@ -310,6 +317,8 @@ assignmentsRoutes.post('/:id/post-ca', requireRole(...TEACHING_ROLES), async (c)
         name: `CA${number}`,
         maxScore: parsed.data.weight,
         orderIndex,
+        classId: assignment.classId,
+        termId: assignment.termId,
         assignmentId: assignment.id,
       })
       .returning();

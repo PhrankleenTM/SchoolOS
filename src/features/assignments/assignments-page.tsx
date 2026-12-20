@@ -26,6 +26,7 @@ type Assignment = {
   maxScore: number | null;
   createdAt: string;
   classId: string;
+  termId: string;
   className: string;
   levelName: string;
   subjectName: string;
@@ -37,7 +38,14 @@ type Assignment = {
   caMaxScore: number | null;
 };
 
-type AssessmentType = { id: string; name: string; maxScore: number; isExam: boolean };
+type AssessmentType = {
+  id: string;
+  name: string;
+  maxScore: number;
+  isExam: boolean;
+  classId?: string | null;
+  termId?: string | null;
+};
 
 type Submission = {
   id: string;
@@ -97,9 +105,10 @@ export function AssignmentsPage() {
     queryKey: ['assessment-types'],
     queryFn: () => apiFetch<AssessmentType[]>('/api/assessments/types'),
   });
-  const caTotal = (assessmentTypes.data ?? [])
-    .filter((type) => !type.isExam)
-    .reduce((sum, type) => sum + type.maxScore, 0);
+  const caTotalFor = (classId: string, termId: string) =>
+    (assessmentTypes.data ?? [])
+      .filter((type) => !type.isExam && type.classId === classId && type.termId === termId)
+      .reduce((sum, type) => sum + type.maxScore, 0);
 
   const effectiveTermId =
     termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
@@ -307,10 +316,6 @@ export function AssignmentsPage() {
           <CardTitle>Assignments</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <p className="text-xs text-muted-foreground">
-            CA used: {caTotal} of 40 points. Posting an assignment creates or updates its CA
-            component.
-          </p>
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No assignments for this term.</p>
           ) : (
@@ -388,6 +393,10 @@ export function AssignmentsPage() {
                         >
                           {row.caTypeId ? `Update ${row.caTypeName}` : 'Post to CA'}
                         </Button>
+                        <p className="text-xs text-muted-foreground">
+                          CA used in this class and term: {caTotalFor(row.classId, row.termId)}{' '}
+                          of 40.
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {row.maxScore === null
                             ? 'Set a maximum score on the assignment first.'

@@ -25,13 +25,20 @@ export const assessmentTypes = pgTable(
     maxScore: integer('max_score').notNull(),
     orderIndex: integer('order_index').notNull().default(0),
     isExam: boolean('is_exam').notNull().default(false),
+    classId: uuid('class_id').references(() => classes.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id').references(() => terms.id, { onDelete: 'cascade' }),
     assignmentId: uuid('assignment_id').references(() => assignments.id, {
       onDelete: 'cascade',
     }),
     ...timestamps(),
   },
   (t) => [
-    uniqueIndex('assessment_types_school_name_idx').on(t.schoolId, t.name),
+    uniqueIndex('assessment_types_scope_name_idx').on(
+      t.schoolId,
+      t.classId,
+      t.termId,
+      t.name,
+    ),
     uniqueIndex('assessment_types_assignment_idx').on(t.assignmentId),
   ],
 );

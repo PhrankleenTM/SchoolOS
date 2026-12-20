@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -31,6 +31,8 @@ const typeInput = z.object({
   maxScore: z.number().int().positive().max(100),
   orderIndex: z.number().int().min(0).optional(),
   isExam: z.boolean().optional(),
+  classId: z.string().uuid().optional(),
+  termId: z.string().uuid().optional(),
 });
 
 const scoreInput = z.object({
@@ -114,10 +116,30 @@ assessmentsRoutes.get('/my-assignments', async (c) => {
 });
 
 assessmentsRoutes.get('/types', async (c) => {
+  const classId = c.req.query('classId');
+  const termId = c.req.query('termId');
+  const schoolId = c.get('schoolId')!;
+  const scoped =
+    classId && termId && z.string().uuid().safeParse(classId).success && z.string().uuid().safeParse(termId).success;
+
   const rows = await c
     .get('db')
     .select()
     .from(assessmentTypes)
+    .where(
+      scoped
+        ? and(
+            eq(assessmentTypes.schoolId, schoolId),
+            or(
+              eq(assessmentTypes.isExam, true),
+              and(
+                eq(assessmentTypes.classId, classId),
+                eq(assessmentTypes.termId, termId),
+              ),
+            ),
+          )
+        : eq(assessmentTypes.schoolId, schoolId),
+    )
     .orderBy(asc(assessmentTypes.orderIndex));
   return c.json(rows);
 });
@@ -127,22 +149,36 @@ assessmentsRoutes.post('/types', admin, async (c) => {
   if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
 
   const tx = c.get('db');
-  const existing = await tx
-    .select({ maxScore: assessmentTypes.maxScore, isExam: assessmentTypes.isExam })
-    .from(assessmentTypes)
-    .where(eq(assessmentTypes.schoolId, c.get('schoolId')!));
-  const total = existing.reduce((sum, row) => sum + row.maxScore, 0);
-  const caTotal = existing
-    .filter((row) => !row.isExam)
-    .reduce((sum, row) => sum + row.maxScore, 0);
-
-  if (total + parsed.data.maxScore > 100) {
-    return c.json({ error: 'Assessment components cannot exceed 100 total' }, 400);
+  const schoolId = c.get('schoolId')!;
+  const isExam = parsed.data.isExam ?? false;
+  const { classId, termId } = parsed.data;
+  if (!isExam && (!classId || !termId)) {
+    return c.json({ error: 'A CA component needs a class and a term' }, 400);
   }
-  if (!parsed.data.isExam && caTotal + parsed.data.maxScore > CA_TOTAL_MAX) {
+
+  const existing = await tx
+    .select({
+      maxScore: assessmentTypes.maxScore,
+      isExam: assessmentTypes.isExam,
+      classId: assessmentTypes.classId,
+      termId: assessmentTypes.termId,
+    })
+    .from(assessmentTypes)
+    .where(eq(assessmentTypes.schoolId, schoolId));
+
+  const scopeTotal = existing
+    .filter((row) =>
+      isExam
+        ? row.isExam
+        : !row.isExam && row.classId === classId && row.termId === termId,
+    )
+    .reduce((sum, row) => sum + row.maxScore, 0);
+  const cap = isExam ? 60 : CA_TOTAL_MAX;
+
+  if (scopeTotal + parsed.data.maxScore > cap) {
     return c.json(
       {
-        error: `CA is capped at ${CA_TOTAL_MAX}. Only ${Math.max(0, CA_TOTAL_MAX - caTotal)} point(s) left.`,
+        error: `${isExam ? 'Exam' : 'CA'} is capped at ${cap}. Only ${Math.max(0, cap - scopeTotal)} point(s) left.`,
       },
       400,
     );
@@ -150,7 +186,7 @@ assessmentsRoutes.post('/types', admin, async (c) => {
 
   const [row] = await tx
     .insert(assessmentTypes)
-    .values({ schoolId: c.get('schoolId')!, ...parsed.data })
+    .values({ schoolId, ...parsed.data })
     .returning();
   return c.json(row, 201);
 });
@@ -168,39 +204,45 @@ assessmentsRoutes.delete('/types/:id', admin, async (c) => {
 const manualCaInput = z.object({
   name: z.string().trim().min(1).max(40),
   maxScore: z.number().int().positive().max(40),
+  classId: z.string().uuid(),
+  termId: z.string().uuid(),
 });
 
 assessmentsRoutes.post('/manual-ca', requireRole(...TEACHING_ROLES), async (c) => {
   const parsed = manualCaInput.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: 'Enter a name and a maximum from 1 to 40' }, 400);
+  if (!parsed.success) {
+    return c.json({ error: 'Enter a class, term, name and a maximum from 1 to 40' }, 400);
+  }
 
   const tx = c.get('db');
   const schoolId = c.get('schoolId')!;
+  const { classId, termId } = parsed.data;
   const existing = await tx
     .select({
       name: assessmentTypes.name,
       maxScore: assessmentTypes.maxScore,
       isExam: assessmentTypes.isExam,
       orderIndex: assessmentTypes.orderIndex,
+      classId: assessmentTypes.classId,
+      termId: assessmentTypes.termId,
     })
     .from(assessmentTypes)
     .where(eq(assessmentTypes.schoolId, schoolId));
 
-  const caTotal = existing
-    .filter((row) => !row.isExam)
-    .reduce((sum, row) => sum + row.maxScore, 0);
+  const scopeRows = existing.filter(
+    (row) => !row.isExam && row.classId === classId && row.termId === termId,
+  );
+  const caTotal = scopeRows.reduce((sum, row) => sum + row.maxScore, 0);
   if (caTotal + parsed.data.maxScore > CA_TOTAL_MAX) {
     return c.json(
       {
-        error: `CA is capped at ${CA_TOTAL_MAX}. Only ${Math.max(0, CA_TOTAL_MAX - caTotal)} point(s) left.`,
+        error: `CA is capped at ${CA_TOTAL_MAX} for this class and term. Only ${Math.max(0, CA_TOTAL_MAX - caTotal)} point(s) left.`,
       },
       400,
     );
   }
-  if (
-    existing.some((row) => row.name.toLowerCase() === parsed.data.name.toLowerCase())
-  ) {
-    return c.json({ error: 'A component with that name already exists' }, 409);
+  if (scopeRows.some((row) => row.name.toLowerCase() === parsed.data.name.toLowerCase())) {
+    return c.json({ error: 'A component with that name already exists here' }, 409);
   }
 
   const orderIndex = existing.reduce((top, row) => Math.max(top, row.orderIndex), 0) + 1;
@@ -211,6 +253,8 @@ assessmentsRoutes.post('/manual-ca', requireRole(...TEACHING_ROLES), async (c) =
       name: parsed.data.name,
       maxScore: parsed.data.maxScore,
       orderIndex,
+      classId,
+      termId,
     })
     .returning();
   return c.json(row, 201);
@@ -252,6 +296,12 @@ assessmentsRoutes.get('/scores', async (c) => {
   const types = await tx
     .select()
     .from(assessmentTypes)
+    .where(
+      or(
+        eq(assessmentTypes.isExam, true),
+        and(eq(assessmentTypes.classId, classId), eq(assessmentTypes.termId, termId)),
+      ),
+    )
     .orderBy(asc(assessmentTypes.orderIndex));
 
   const roster = await tx
@@ -352,6 +402,7 @@ assessmentsRoutes.post('/scores', async (c) => {
 
   const types = await tx.select().from(assessmentTypes);
   const maxByType = new Map(types.map((row) => [row.id, row.maxScore]));
+  const typeById = new Map(types.map((row) => [row.id, row]));
 
   const existing = await tx
     .select()
@@ -373,6 +424,10 @@ assessmentsRoutes.post('/scores', async (c) => {
     if (max === undefined) {
       errors.push('Unknown assessment type');
       continue;
+    }
+    const type = typeById.get(entry.assessmentTypeId);
+    if (type && !type.isExam && (type.classId !== classId || type.termId !== termId)) {
+      errors.push('One or more components do not belong to this class and term');
     }
     if (entry.score > max) {
       errors.push(`Score ${entry.score} exceeds the maximum of ${max}`);

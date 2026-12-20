@@ -781,6 +781,17 @@ studentsRoutes.get('/:id/statement', async (c) => {
   const typeRows = await tx
     .select()
     .from(assessmentTypes)
+    .where(
+      term && profile.classId
+        ? or(
+            eq(assessmentTypes.isExam, true),
+            and(
+              eq(assessmentTypes.classId, profile.classId),
+              eq(assessmentTypes.termId, term.id),
+            ),
+          )
+        : eq(assessmentTypes.isExam, true),
+    )
     .orderBy(asc(assessmentTypes.orderIndex));
 
   return c.json({

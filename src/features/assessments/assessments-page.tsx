@@ -16,6 +16,8 @@ type TypeRow = {
   maxScore: number;
   isExam: boolean;
   assignmentId?: string | null;
+  classId?: string | null;
+  termId?: string | null;
 };
 type GridRow = {
   studentId: string;
@@ -74,7 +76,10 @@ export function AssessmentsPage() {
     queryKey: ['assessment-types'],
     queryFn: () => apiFetch<TypeRow[]>('/api/assessments/types'),
   });
-  const caTypes = (assessmentTypes.data ?? []).filter((type) => !type.isExam);
+  const caTypes = (assessmentTypes.data ?? []).filter(
+    (type) =>
+      !type.isExam && type.classId === classId && type.termId === effectiveTermId,
+  );
   const caTotal = caTypes.reduce((sum, type) => sum + type.maxScore, 0);
 
   // A teacher lands on a term they actually have assignments in.
@@ -90,22 +95,22 @@ export function AssessmentsPage() {
     terms.data?.[0]?.id ||
     '';
 
-  const subjectOptions = useMemo<SubjectRow[]>(() => {
-    if (!scoped) return subjects.data ?? [];
-    const rows = (myAssignments.data ?? []).filter(
-      (row) =>
-        (!classId || row.classId === classId) &&
-        (!effectiveTermId || row.termId === effectiveTermId),
-    );
-    return [
-      ...new Map(
-        rows.map((row) => [
-          row.subjectId,
-          { id: row.subjectId, name: row.subjectName, code: '' },
-        ]),
-      ).values(),
-    ];
-  }, [scoped, subjects.data, myAssignments.data, classId, effectiveTermId]);
+  const subjectOptions: SubjectRow[] = scoped
+    ? [
+        ...new Map(
+          (myAssignments.data ?? [])
+            .filter(
+              (row) =>
+                (!classId || row.classId === classId) &&
+                (!effectiveTermId || row.termId === effectiveTermId),
+            )
+            .map((row) => [
+              row.subjectId,
+              { id: row.subjectId, name: row.subjectName, code: '' },
+            ]),
+        ).values(),
+      ]
+    : (subjects.data ?? []);
 
   // A teacher can only open a subject they are assigned to for this class and
   // term. Derive it instead of keeping an invalid selection in state.
@@ -191,7 +196,12 @@ export function AssessmentsPage() {
     mutationFn: () =>
       apiFetch('/api/assessments/manual-ca', {
         method: 'POST',
-        body: JSON.stringify({ name: caName.trim(), maxScore: Number(caMax) }),
+        body: JSON.stringify({
+          name: caName.trim(),
+          maxScore: Number(caMax),
+          classId,
+          termId: effectiveTermId,
+        }),
       }),
     onSuccess: () => {
       setCaName('');
@@ -326,11 +336,16 @@ export function AssessmentsPage() {
             <Button
               variant="secondary"
               onClick={() => addCa.mutate()}
-              disabled={!caName.trim() || !Number(caMax)}
+              disabled={!caName.trim() || !Number(caMax) || !classId || !effectiveTermId}
               loading={addCa.isPending}
             >
               Add CA
             </Button>
+            {!classId || !effectiveTermId ? (
+              <p className="text-sm text-muted-foreground">
+                Select a class and term to add or see CA components for that arm.
+              </p>
+            ) : null}
             {addCa.error ? (
               <p role="alert" className="w-full text-sm text-destructive">
                 {addCa.error instanceof ApiError
@@ -344,7 +359,9 @@ export function AssessmentsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium">CA components</span>
               <span className="text-xs text-muted-foreground">
-                {caTotal} of 40 points used · {Math.max(0, 40 - caTotal)} left
+                {classId && effectiveTermId
+                  ? `${caTotal} of 40 points used · ${Math.max(0, 40 - caTotal)} left`
+                  : 'No class and term selected'}
               </span>
             </div>
             <div
@@ -358,9 +375,12 @@ export function AssessmentsPage() {
             </div>
 
             {caTypes.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No CA components yet. Add one above, or post a graded assignment to CA.
-              </p>
+              classId && effectiveTermId ? (
+                <p className="text-sm text-muted-foreground">
+                  No CA components yet for this class and term. Add one above, or post a
+                  graded assignment to CA.
+                </p>
+              ) : null
             ) : (
               <div className="flex flex-wrap gap-2">
                 {caTypes.map((type) =>

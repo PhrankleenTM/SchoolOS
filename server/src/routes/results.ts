@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne, notInArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne, notInArray, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -67,6 +67,12 @@ resultsRoutes.post('/compute', requireRole(...ACADEMIC_ROLES), async (c) => {
   const types = await tx
     .select()
     .from(assessmentTypes)
+    .where(
+      or(
+        eq(assessmentTypes.isExam, true),
+        and(eq(assessmentTypes.classId, classId), eq(assessmentTypes.termId, termId)),
+      ),
+    )
     .orderBy(asc(assessmentTypes.orderIndex));
 
   const scoreRows = await tx

@@ -381,6 +381,15 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-20 Exam taken state in the student portal
+- What changed: On the student portal home, an exam with no attempts left now shows a
+  "Taken" badge with a check instead of a greyed-out Start button. An in-progress attempt
+  gets its own Resume button, and exams that allow more than one attempt show the
+  attempts used (for example 1/2).
+- Verified: typecheck, lint, the build and the student portal pages e2e pass.
+- Files touched: src/features/portal/portal-home.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 Password reveal toggle
 - What changed: Added `PasswordInput`, a password field with a reveal toggle that
   uses a lightbulb metaphor: the bulb is off while the password is hidden and lights

@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Bus, CalendarCheck, Clock, FileText, Receipt } from 'lucide-react';
+import { Bus, CalendarCheck, Check, Clock, FileText, Receipt } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -113,18 +113,28 @@ export function PortalHome() {
                   <p className="font-medium">{exam.title}</p>
                   <p className="text-xs text-muted-foreground">
                     {exam.subjectName} · {exam.durationMinutes} min · {exam.status}
+                    {exam.maxAttempts > 1
+                      ? ` · ${exam.attempts}/${exam.maxAttempts} attempts`
+                      : ''}
                   </p>
                 </div>
-                <Button
-                  onClick={() =>
-                    exam.activeAttemptId
-                      ? navigate(`/exam/${exam.activeAttemptId}`)
-                      : start.mutate(exam.id)
-                  }
-                  disabled={(exam.attempts >= exam.maxAttempts && !exam.activeAttemptId)} loading={start.isPending}
-                >
-                  {exam.activeAttemptId ? 'Resume' : 'Start'}
-                </Button>
+                {exam.activeAttemptId ? (
+                  <Button onClick={() => navigate(`/exam/${exam.activeAttemptId}`)}>
+                    Resume
+                  </Button>
+                ) : exam.attempts >= exam.maxAttempts ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                    <Check className="size-3.5" aria-hidden="true" />
+                    Taken
+                  </span>
+                ) : (
+                  <Button
+                    onClick={() => start.mutate(exam.id)}
+                    loading={start.isPending}
+                  >
+                    Start
+                  </Button>
+                )}
               </div>
             ))
           )}

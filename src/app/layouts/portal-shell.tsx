@@ -20,25 +20,33 @@ import { AppHeaderLogo } from '../../components/brand';
 import { apiFetch } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { childClass, type PortalChild, type PortalContext } from '../../lib/portal';
+import { LanguageSelect, useLanguage, type MessageKey } from '../../lib/i18n';
 import { useConfig, useSession } from '../../lib/session';
 
-const navItems = [
-  { to: '/portal', label: 'Home', icon: Home, end: true },
-  { to: '/portal/assignments', label: 'Work', icon: ClipboardList, feature: 'assignments' },
-  { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/portal/timetable', label: 'Timetable', icon: Clock },
-  { to: '/portal/results', label: 'Results', icon: FileText },
-  { to: '/portal/fees', label: 'Fees', icon: Receipt, feature: 'fees' },
-  { to: '/portal/services', label: 'Services', icon: Bus },
-  { to: '/portal/wellbeing', label: 'Wellbeing', icon: HeartPulse },
-  { to: '/portal/consent', label: 'Forms', icon: ClipboardCheck },
-  { to: '/portal/surveys', label: 'Surveys', icon: ClipboardList },
-  { to: '/portal/conferences', label: 'Conferences', icon: CalendarClock },
+const navItems: {
+  to: string;
+  label: MessageKey;
+  icon: typeof Home;
+  end?: boolean;
+  feature?: string;
+}[] = [
+  { to: '/portal', label: 'nav.home', icon: Home, end: true },
+  { to: '/portal/assignments', label: 'nav.work', icon: ClipboardList, feature: 'assignments' },
+  { to: '/portal/attendance', label: 'nav.attendance', icon: CalendarCheck },
+  { to: '/portal/timetable', label: 'nav.timetable', icon: Clock },
+  { to: '/portal/results', label: 'nav.results', icon: FileText },
+  { to: '/portal/fees', label: 'nav.fees', icon: Receipt, feature: 'fees' },
+  { to: '/portal/services', label: 'nav.services', icon: Bus },
+  { to: '/portal/wellbeing', label: 'nav.wellbeing', icon: HeartPulse },
+  { to: '/portal/consent', label: 'nav.forms', icon: ClipboardCheck },
+  { to: '/portal/surveys', label: 'nav.surveys', icon: ClipboardList },
+  { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
 ];
 
 export function PortalShell() {
   const { data: config } = useConfig();
   const { data: session } = useSession();
+  const { t } = useLanguage();
   const [selectedId, setSelectedId] = useState(() => {
     try {
       return window.localStorage.getItem('portal-child') ?? '';
@@ -113,11 +121,12 @@ export function PortalShell() {
           <div className="min-w-0">
             <AppHeaderLogo className="h-6 w-auto" />
             <p className="font-heading text-lg font-semibold">
-              {isParent ? 'Parent portal' : 'Student portal'}
+              {isParent ? t('portal.parent') : t('portal.student')}
             </p>
           </div>
 
           <div className="ml-auto flex items-center gap-1">
+            <LanguageSelect />
             <Button variant="ghost" onClick={() => navigate('/account/password')}>
               <KeyRound className="size-4" aria-hidden="true" />
               <span className="hidden sm:inline">Change password</span>
@@ -171,7 +180,7 @@ export function PortalShell() {
                     )
                   }
                 >
-                  {item.label}
+                  {t(item.label)}
                 </NavLink>
               </li>
             ))}

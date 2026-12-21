@@ -30,6 +30,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { AppHeaderLogo } from '../../components/brand';
 import { cn } from '../../lib/cn';
+import { LanguageSelect } from '../../lib/i18n';
 import { ROLE_GROUPS, roleLabel } from '../../lib/roles';
 import { effectiveRoles, hasAnyRole, useConfig, useSession } from '../../lib/session';
 
@@ -317,6 +318,7 @@ export function StaffShell() {
           </div>
 
           <div className="ml-auto flex items-center gap-1">
+            <LanguageSelect />
             <Button variant="ghost" onClick={() => navigate('/account/password')}>
               <KeyRound className="size-4" aria-hidden="true" />
               <span className="hidden sm:inline">Change password</span>

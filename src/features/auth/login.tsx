@@ -6,6 +6,7 @@ import { BrandLogo } from '../../components/brand';
 import { Input } from '../../components/ui/input';
 import { PasswordInput } from '../../components/ui/password-input';
 import { ApiError, apiFetch } from '../../lib/api';
+import { LanguageSelect, useLanguage } from '../../lib/i18n';
 import { homeForRole, useConfig, useSession } from '../../lib/session';
 
 type LoginResponse = {
@@ -15,6 +16,7 @@ type LoginResponse = {
 export function LoginPage() {
   const { data: session, isLoading } = useSession();
   const { data: config } = useConfig();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [identifier, setIdentifier] = useState('');
@@ -66,13 +68,16 @@ export function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
       <div className="animate-rise w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="mb-6">
-          <h1 className="mb-2">
-            <BrandLogo variant="stacked" className="h-20 w-auto" />
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {config?.school?.name ?? 'Sign in to continue'}
-          </p>
+        <div className="mb-6 flex items-start justify-between gap-3">
+          <div>
+            <h1 className="mb-2">
+              <BrandLogo variant="stacked" className="h-20 w-auto" />
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {config?.school?.name ?? 'Sign in to continue'}
+            </p>
+          </div>
+          <LanguageSelect />
         </div>
 
         <form
@@ -85,7 +90,7 @@ export function LoginPage() {
         >
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium" htmlFor="identifier">
-              Registration number, email or phone
+              {t('login.identifier')}
             </label>
             <Input
               id="identifier"
@@ -98,7 +103,7 @@ export function LoginPage() {
 
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium" htmlFor="password">
-              Password
+              {t('login.password')}
             </label>
             <PasswordInput
               id="password"
@@ -116,13 +121,15 @@ export function LoginPage() {
           ) : null}
 
           <Button type="submit" loading={login.isPending} className="w-full">
-            {login.isPending ? 'Signing in...' : 'Sign in'}
+            {login.isPending ? t('login.signingIn') : t('login.signIn')}
           </Button>
         </form>
 
         {config?.sso?.google || config?.sso?.microsoft ? (
           <div className="mt-6 flex flex-col gap-2 border-t border-border pt-6">
-            <p className="text-center text-sm text-muted-foreground">Or continue with</p>
+            <p className="text-center text-sm text-muted-foreground">
+              {t('login.continueWith')}
+            </p>
             {config.sso?.google ? (
               <Button
                 variant="secondary"
@@ -152,9 +159,9 @@ export function LoginPage() {
         ) : null}
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          New student?{' '}
+          {t('login.newStudent')}{' '}
           <Link to="/apply" className="text-primary underline">
-            Apply for admission
+            {t('login.apply')}
           </Link>
         </p>
       </div>

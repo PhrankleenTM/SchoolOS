@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Multilingual UI foundation
+- What changed: Added a lightweight i18n layer (`LanguageProvider`, `useLanguage`,
+  `LanguageSelect`) with English as the source text and starter Hausa, Yoruba and Igbo
+  strings. The choice persists in localStorage, and the selector appears on the login
+  card, the staff header and the portal header. The login form and the student/parent
+  portal navigation and quick links are translated; every other string falls back to
+  English.
+- Note: the Hausa, Yoruba and Igbo strings are starter content and need review by
+  native speakers before they are relied on.
+- Verified: typecheck, lint (two react-refresh warnings in i18n.tsx, no errors), build
+  and all 21 e2e tests pass.
+- Files touched: src/lib/i18n.tsx, src/app/providers.tsx,
+  src/features/auth/login.tsx, src/app/layouts/portal-shell.tsx,
+  src/app/layouts/staff-shell.tsx, src/features/portal/portal-home.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Parent-teacher conference booking
 - What changed: Added `conference_slots` and `conference_bookings` (migration 0029)
   with a Conferences page for teaching staff (publish dated time slots with duration,

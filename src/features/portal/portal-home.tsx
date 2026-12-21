@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { apiFetch } from '../../lib/api';
+import { useLanguage, type MessageKey } from '../../lib/i18n';
 import { childClass, usePortalContext } from '../../lib/portal';
 import { useSession } from '../../lib/session';
 
@@ -18,20 +19,21 @@ type AvailableExam = {
   activeAttemptId: string | null;
 };
 
-const quickLinks = [
-  { to: '/portal/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/portal/timetable', label: 'Timetable', icon: Clock },
-  { to: '/portal/results', label: 'Results', icon: FileText },
-  { to: '/portal/fees', label: 'Fees and receipts', icon: Receipt },
-  { to: '/portal/services', label: 'Services', icon: Bus },
-  { to: '/portal/wellbeing', label: 'Wellbeing', icon: HeartPulse },
-  { to: '/portal/consent', label: 'Forms', icon: ClipboardCheck },
-  { to: '/portal/surveys', label: 'Surveys', icon: ClipboardList },
-  { to: '/portal/conferences', label: 'Conferences', icon: CalendarClock },
+const quickLinks: { to: string; label: MessageKey; icon: typeof Bus }[] = [
+  { to: '/portal/attendance', label: 'nav.attendance', icon: CalendarCheck },
+  { to: '/portal/timetable', label: 'nav.timetable', icon: Clock },
+  { to: '/portal/results', label: 'nav.results', icon: FileText },
+  { to: '/portal/fees', label: 'nav.fees', icon: Receipt },
+  { to: '/portal/services', label: 'nav.services', icon: Bus },
+  { to: '/portal/wellbeing', label: 'nav.wellbeing', icon: HeartPulse },
+  { to: '/portal/consent', label: 'nav.forms', icon: ClipboardCheck },
+  { to: '/portal/surveys', label: 'nav.surveys', icon: ClipboardList },
+  { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
 ];
 
 export function PortalHome() {
   const { data: session } = useSession();
+  const { t } = useLanguage();
   const { activeChild } = usePortalContext();
   const navigate = useNavigate();
   const isStudent = activeChild?.isSelf ?? false;
@@ -79,7 +81,7 @@ export function PortalHome() {
             className="card-lift flex min-h-16 items-center gap-3 rounded-lg border border-border bg-card px-4 text-sm font-medium shadow-sm hover:bg-muted"
           >
             <link.icon className="size-5 text-primary" aria-hidden="true" />
-            {link.label}
+            {t(link.label)}
           </Link>
         ))}
       </div>

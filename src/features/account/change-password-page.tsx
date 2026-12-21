@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -7,6 +7,40 @@ import { Card, CardContent, CardHeader } from '../../components/ui/card';
 import { PasswordInput } from '../../components/ui/password-input';
 import { ApiError, apiFetch } from '../../lib/api';
 import { homeForRole, useSession } from '../../lib/session';
+
+type SessionRow = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
+};
+
+function deviceLabel(userAgent?: string | null) {
+  if (!userAgent) return 'Unknown device';
+  const browser = /Edg/.test(userAgent)
+    ? 'Edge'
+    : /Chrome/.test(userAgent)
+      ? 'Chrome'
+      : /Firefox/.test(userAgent)
+        ? 'Firefox'
+        : /Safari/.test(userAgent)
+          ? 'Safari'
+          : 'Browser';
+  const os = /Windows/.test(userAgent)
+    ? 'Windows'
+    : /Android/.test(userAgent)
+      ? 'Android'
+      : /iPhone|iPad/.test(userAgent)
+        ? 'iOS'
+        : /Mac/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : '';
+  return [browser, os].filter(Boolean).join(' on ');
+}
 
 export function ChangePasswordPage() {
   const { data: session } = useSession();
@@ -18,6 +52,17 @@ export function ChangePasswordPage() {
   const [error, setError] = useState<string | null>(null);
 
   const requiresCurrent = Boolean(session && !session.user.mustChangePassword);
+
+  const sessions = useQuery({
+    queryKey: ['my-sessions'],
+    queryFn: () =>
+      apiFetch<SessionRow[]>('/api/account/sessions'),
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/account/sessions/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-sessions'] }),
+  });
 
   const change = useMutation({
     mutationFn: () =>
@@ -137,6 +182,59 @@ export function ChangePasswordPage() {
                 Back
               </Link>
             </form>
+          </CardContent>
+        </Card>
+
+        <Card className="mt-4">
+          <CardHeader>
+            <h2 className="font-heading text-lg font-semibold">Active sessions</h2>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2 text-sm">
+            {(sessions.data ?? []).length === 0 ? (
+              <p className="text-muted-foreground">No other sessions.</p>
+            ) : (
+              (sessions.data ?? []).map((row) => (
+                <div
+                  key={row.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-border p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {deviceLabel(row.userAgent)}
+                      {row.current ? (
+                        <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                          This device
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {row.ipAddress ?? 'Unknown IP'} · started{' '}
+                      {new Date(row.createdAt).toLocaleString('en-NG', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </p>
+                  </div>
+                  {row.current ? null : (
+                    <Button
+                      variant="secondary"
+                      className="h-9 px-3 text-xs"
+                      onClick={() => revoke.mutate(row.id)}
+                      loading={revoke.isPending}
+                    >
+                      Sign out
+                    </Button>
+                  )}
+                </div>
+              ))
+            )}
+            {revoke.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {revoke.error instanceof ApiError
+                  ? revoke.error.message
+                  : 'Could not sign out that session'}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>

@@ -110,6 +110,9 @@ const SettingsPage = lazy(() =>
 const AuditLogPage = lazy(() =>
   import('../features/settings/audit-log-page').then((m) => ({ default: m.AuditLogPage })),
 );
+const ExportPage = lazy(() =>
+  import('../features/settings/export-page').then((m) => ({ default: m.ExportPage })),
+);
 const CommunicationsPage = lazy(() =>
   import('../features/communications/communications-page').then((m) => ({
     default: m.CommunicationsPage,
@@ -281,6 +284,14 @@ export function AppRouter() {
               element={
                 <RequireAuth roles={ROLE_GROUPS.admin}>
                   <AuditLogPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="export"
+              element={
+                <RequireAuth roles={ROLE_GROUPS.admin}>
+                  <ExportPage />
                 </RequireAuth>
               }
             />

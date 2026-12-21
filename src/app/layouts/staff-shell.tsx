@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   ClipboardList,
+  Download,
   FileText,
   GraduationCap,
   KeyRound,
@@ -189,6 +190,12 @@ const menuGroups: NavGroup[] = [
         to: '/admin/audit-log',
         label: 'Audit log',
         icon: ScrollText,
+        roles: ROLE_GROUPS.admin,
+      },
+      {
+        to: '/admin/export',
+        label: 'Export data',
+        icon: Download,
         roles: ROLE_GROUPS.admin,
       },
       {

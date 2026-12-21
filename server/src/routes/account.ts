@@ -1,8 +1,8 @@
 import argon2 from 'argon2';
-import { and, eq, or } from 'drizzle-orm';
+import { and, desc, eq, gt, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { auth, authDb } from '../auth.js';
-import { accounts, auditLogs, users } from '../db/schema/index.js';
+import { accounts, auditLogs, sessions, users } from '../db/schema/index.js';
 import { withTenant } from '../lib/tenant.js';
 import { loadSession } from '../middleware/session.js';
 import type { AppEnv } from '../types.js';
@@ -193,5 +193,40 @@ accountRoutes.post('/change-password', loadSession, async (c) => {
     });
   }
 
+  return c.json({ ok: true });
+});
+
+accountRoutes.get('/sessions', loadSession, async (c) => {
+  const session = c.get('session');
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+
+  const rows = await authDb
+    .select({
+      id: sessions.id,
+      createdAt: sessions.createdAt,
+      expiresAt: sessions.expiresAt,
+      ipAddress: sessions.ipAddress,
+      userAgent: sessions.userAgent,
+    })
+    .from(sessions)
+    .where(and(eq(sessions.userId, session.user.id), gt(sessions.expiresAt, new Date())))
+    .orderBy(desc(sessions.createdAt))
+    .limit(20);
+
+  return c.json(rows.map((row) => ({ ...row, current: row.id === session.session.id })));
+});
+
+accountRoutes.delete('/sessions/:id', loadSession, async (c) => {
+  const session = c.get('session');
+  if (!session) return c.json({ error: 'Unauthorized' }, 401);
+  if (c.req.param('id') === session.session.id) {
+    return c.json({ error: 'This is your current session. Sign out instead.' }, 400);
+  }
+
+  const [row] = await authDb
+    .delete(sessions)
+    .where(and(eq(sessions.id, c.req.param('id')), eq(sessions.userId, session.user.id)))
+    .returning({ id: sessions.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
 });

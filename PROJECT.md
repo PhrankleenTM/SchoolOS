@@ -381,6 +381,27 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Platform batch: sessions, data export, PWA shell
+- What changed: Added active-session management (`GET /api/account/sessions`,
+  `DELETE /api/account/sessions/:id`) with a sessions card on the Change password page
+  listing the 20 most recent unexpired sessions, marking the current one and letting the
+  user sign out the others. Added CSV data export (`GET /api/export/:entity`, admin) for
+  students, guardians, staff, users, classes, subjects, terms, invoices, payments,
+  scores, results, attendance, assignments and the audit log, with an Export data page.
+  Added an app-shell service worker (`public/sw.js`, registered in production) that
+  caches the shell and static assets for offline opening while never caching API
+  responses; the existing web manifest makes the app installable.
+- Verified live: a second login appeared in the session list, revoking it made its
+  cookie return 401, exports returned CSV headers and rows (students 25, classes 9,
+  invoices 25, audit log 1243), and an unknown entity returned 404. `dist/sw.js` and
+  `dist/favicon.ico` are produced by the build. Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/routes/account.ts, server/src/routes/export.ts,
+  server/src/app.ts, src/main.tsx, public/sw.js,
+  src/features/account/change-password-page.tsx,
+  src/features/settings/export-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Multilingual UI foundation
 - What changed: Added a lightweight i18n layer (`LanguageProvider`, `useLanguage`,
   `LanguageSelect`) with English as the source text and starter Hausa, Yoruba and Igbo

@@ -54,6 +54,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/surveys', /Surveys/],
     ['/admin/conferences', /Parent-teacher conferences/],
     ['/admin/audit-log', /Audit log/],
+    ['/admin/export', /Export data/],
     ['/account/password', /Change password/],
   ];
 

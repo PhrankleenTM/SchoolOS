@@ -24,6 +24,7 @@ import { conferencesRoutes } from './routes/conferences.js';
 import { consentRoutes } from './routes/consent.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { feesRoutes } from './routes/fees.js';
+import { exportRoutes } from './routes/export.js';
 import { lessonsRoutes } from './routes/lessons.js';
 import { meRoutes } from './routes/me.js';
 import { notificationsRoutes } from './routes/notifications.js';
@@ -132,6 +133,7 @@ export function createApp() {
   app.route('/api/consent', consentRoutes);
   app.route('/api/dashboard', dashboardRoutes);
   app.route('/api/fees', feesRoutes);
+  app.route('/api/export', exportRoutes);
   app.route('/api/lessons', lessonsRoutes);
   app.route('/api/announcements', announcementsRoutes);
   app.route('/api/alumni', alumniRoutes);

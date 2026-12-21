@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (71 tables in domain files)
+    src/db/schema/            (72 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-71 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+72 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,26 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Academic batch: lesson plans, remark bank, exam-body export
+- What changed: Added lesson plans and schemes of work (`lesson_plans`, migration 0024)
+  with a new Lesson plans tab in Academics: filter by class/subject/term, create plans
+  with week, topic, objectives, activities, materials and assessment, approve (admins)
+  and delete. Teachers only see their own classes. Added a remark bank (`remark_bank`,
+  migration 0025) with a Settings card to manage remarks by role and average range, and
+  a Remarks editor on Results that suggests matching bank remarks for each result.
+  Added `GET /api/results/export/exam-body`, a best-effort WAEC/NECO-style candidate CSV
+  with a button on Results (the official template should be confirmed before use).
+- Verified live: a lesson plan was created, listed and deleted; a teacher could not
+  self-approve it (stayed draft); a remark was added, listed and deleted. Typecheck,
+  lint, build and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0024_yielding_shaman.sql,
+  server/db/migrations/0025_old_blonde_phantom.sql, server/src/routes/lessons.ts,
+  server/src/routes/remarks.ts, server/src/routes/results.ts, server/src/app.ts,
+  src/features/academics/academics-page.tsx, src/features/settings/settings-page.tsx,
+  src/features/results/results-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Records batch: ID cards, transfers, alumni, health records
 - What changed: Added a printable student ID card (front/back, school crest, photo
   or initials) from `GET /api/students/:id/id-card`. Added transfer-in/out records

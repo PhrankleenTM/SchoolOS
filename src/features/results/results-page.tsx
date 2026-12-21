@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, CheckCircle2, FileText } from 'lucide-react';
+import { Calculator, CheckCircle2, FileText, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent } from '../../components/ui/card';
+import { Input } from '../../components/ui/input';
 import {
   Table,
   TableBody,
@@ -27,6 +28,16 @@ type ResultRow = {
   status: string;
   incomplete: boolean;
   publishedAt: string | null;
+  teacherRemark: string | null;
+  principalRemark: string | null;
+};
+
+type RemarkRow = {
+  id: string;
+  scope: string;
+  minAverage: number;
+  maxAverage: number;
+  remark: string;
 };
 
 export function ResultsPage() {
@@ -36,6 +47,11 @@ export function ResultsPage() {
   const [classId, setClassId] = useState('');
   const [termId, setTermId] = useState('');
   const [includeIncomplete, setIncludeIncomplete] = useState(false);
+  const [editing, setEditing] = useState<ResultRow | null>(null);
+  const [remarkDraft, setRemarkDraft] = useState({
+    teacherRemark: '',
+    principalRemark: '',
+  });
 
   const classes = useQuery({
     queryKey: ['classes'],
@@ -44,6 +60,10 @@ export function ResultsPage() {
   const terms = useQuery({
     queryKey: ['terms'],
     queryFn: () => apiFetch<TermRow[]>('/api/academics/terms'),
+  });
+  const remarkBank = useQuery({
+    queryKey: ['remark-bank'],
+    queryFn: () => apiFetch<RemarkRow[]>('/api/remarks'),
   });
 
   const effectiveTermId =
@@ -83,6 +103,18 @@ export function ResultsPage() {
         },
       ),
     onSuccess: refresh,
+  });
+
+  const saveRemarks = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/results/${editing?.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(remarkDraft),
+      }),
+    onSuccess: () => {
+      setEditing(null);
+      refresh();
+    },
   });
 
   const canCompute = hasAnyRole(session?.user, ['school_admin', 'exam_officer']);
@@ -155,6 +187,17 @@ export function ResultsPage() {
             >
               <FileText className="size-4" aria-hidden="true" />
               Export CSV
+            </Button>
+            <Button
+              variant="secondary"
+              title="WAEC/NECO-style candidate sheet; confirm the official template"
+              onClick={() => {
+                window.location.href = `/api/results/export/exam-body?classId=${classId}&termId=${effectiveTermId}`;
+              }}
+              disabled={!ready || rows.length === 0}
+            >
+              <FileText className="size-4" aria-hidden="true" />
+              Exam body CSV
             </Button>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -240,23 +283,117 @@ export function ResultsPage() {
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right">
-                        {config?.features?.report_cards === false ? (
-                          <span className="text-xs text-muted-foreground">Off</span>
-                        ) : (
-                          <Link
-                            to={`/results/${row.id}/report`}
-                            className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-primary hover:bg-muted"
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setEditing(row);
+                              setRemarkDraft({
+                                teacherRemark: row.teacherRemark ?? '',
+                                principalRemark: row.principalRemark ?? '',
+                              });
+                            }}
                           >
-                            <FileText className="size-4" aria-hidden="true" />
-                            View
-                          </Link>
-                        )}
+                            <Pencil className="size-4" aria-hidden="true" />
+                            Remarks
+                          </Button>
+                          {config?.features?.report_cards === false ? (
+                            <span className="text-xs text-muted-foreground">Off</span>
+                          ) : (
+                            <Link
+                              to={`/results/${row.id}/report`}
+                              className="inline-flex h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-primary hover:bg-muted"
+                            >
+                              <FileText className="size-4" aria-hidden="true" />
+                              View
+                            </Link>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))
                 )}
               </TableBody>
             </Table>
+
+            {editing ? (
+              <form
+                className="flex flex-col gap-3 rounded-md border border-border p-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  saveRemarks.mutate();
+                }}
+              >
+                <p className="font-medium">Remarks for {editing.name}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium" htmlFor="teacher-remark">
+                      Class teacher's remark
+                    </label>
+                    <Input
+                      id="teacher-remark"
+                      list="teacher-remark-options"
+                      value={remarkDraft.teacherRemark}
+                      onChange={(event) =>
+                        setRemarkDraft({ ...remarkDraft, teacherRemark: event.target.value })
+                      }
+                    />
+                    <datalist id="teacher-remark-options">
+                      {(remarkBank.data ?? [])
+                        .filter(
+                          (row) =>
+                            row.scope === 'teacher' &&
+                            Number(editing.average ?? 0) >= row.minAverage &&
+                            Number(editing.average ?? 0) <= row.maxAverage,
+                        )
+                        .map((row) => (
+                          <option key={row.id} value={row.remark} />
+                        ))}
+                    </datalist>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-sm font-medium" htmlFor="principal-remark">
+                      Principal's remark
+                    </label>
+                    <Input
+                      id="principal-remark"
+                      list="principal-remark-options"
+                      value={remarkDraft.principalRemark}
+                      onChange={(event) =>
+                        setRemarkDraft({ ...remarkDraft, principalRemark: event.target.value })
+                      }
+                    />
+                    <datalist id="principal-remark-options">
+                      {(remarkBank.data ?? [])
+                        .filter(
+                          (row) =>
+                            row.scope === 'principal' &&
+                            Number(editing.average ?? 0) >= row.minAverage &&
+                            Number(editing.average ?? 0) <= row.maxAverage,
+                        )
+                        .map((row) => (
+                          <option key={row.id} value={row.remark} />
+                        ))}
+                    </datalist>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" loading={saveRemarks.isPending}>
+                    Save remarks
+                  </Button>
+                  <Button variant="ghost" type="button" onClick={() => setEditing(null)}>
+                    Cancel
+                  </Button>
+                </div>
+                {saveRemarks.error ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {saveRemarks.error instanceof ApiError
+                      ? saveRemarks.error.message
+                      : 'Could not save the remarks'}
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
           </CardContent>
         </Card>
       )}

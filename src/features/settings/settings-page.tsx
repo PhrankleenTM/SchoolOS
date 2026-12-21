@@ -190,6 +190,141 @@ export function SettingsPage() {
           </form>
         </CardContent>
       </Card>
+
+      <RemarkBankCard />
     </div>
+  );
+}
+
+type RemarkRow = {
+  id: string;
+  scope: string;
+  minAverage: number;
+  maxAverage: number;
+  remark: string;
+};
+
+function RemarkBankCard() {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({
+    scope: 'teacher',
+    minAverage: '0',
+    maxAverage: '100',
+    remark: '',
+  });
+
+  const remarks = useQuery({
+    queryKey: ['remark-bank'],
+    queryFn: () => apiFetch<RemarkRow[]>('/api/remarks'),
+  });
+
+  const add = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/remarks', {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: form.scope,
+          minAverage: Number(form.minAverage),
+          maxAverage: Number(form.maxAverage),
+          remark: form.remark,
+        }),
+      }),
+    onSuccess: () => {
+      setForm({ ...form, remark: '' });
+      queryClient.invalidateQueries({ queryKey: ['remark-bank'] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/remarks/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['remark-bank'] }),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Remark bank</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {(remarks.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No saved remarks. Add remarks by average range to reuse them on report cards.
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border text-sm">
+            {(remarks.data ?? []).map((row) => (
+              <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium">{row.remark}</p>
+                  <p className="text-xs capitalize text-muted-foreground">
+                    {row.scope} · average {row.minAverage}-{row.maxAverage}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Delete remark ${row.remark}`}
+                  onClick={() => remove.mutate(row.id)}
+                >
+                  ×
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form
+          className="grid gap-3 sm:grid-cols-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            add.mutate();
+          }}
+        >
+          <select
+            aria-label="Remark scope"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={form.scope}
+            onChange={(event) => setForm({ ...form, scope: event.target.value })}
+          >
+            <option value="teacher">Class teacher</option>
+            <option value="principal">Principal</option>
+          </select>
+          <Input
+            aria-label="Minimum average"
+            type="number"
+            min={0}
+            max={100}
+            placeholder="Min avg"
+            value={form.minAverage}
+            onChange={(event) => setForm({ ...form, minAverage: event.target.value })}
+          />
+          <Input
+            aria-label="Maximum average"
+            type="number"
+            min={0}
+            max={100}
+            placeholder="Max avg"
+            value={form.maxAverage}
+            onChange={(event) => setForm({ ...form, maxAverage: event.target.value })}
+          />
+          <Input
+            aria-label="Remark"
+            placeholder="e.g. An excellent result"
+            value={form.remark}
+            onChange={(event) => setForm({ ...form, remark: event.target.value })}
+          />
+          <div className="sm:col-span-4">
+            <Button type="submit" disabled={!form.remark.trim()} loading={add.isPending}>
+              Add remark
+            </Button>
+            {add.error ? (
+              <p role="alert" className="mt-2 text-sm text-destructive">
+                {add.error instanceof ApiError ? add.error.message : 'Could not save'}
+              </p>
+            ) : null}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }

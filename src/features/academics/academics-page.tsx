@@ -34,6 +34,7 @@ const tabs = [
   { id: 'classes', label: 'Classes' },
   { id: 'subjects', label: 'Subjects' },
   { id: 'timetable', label: 'Timetable' },
+  { id: 'lessons', label: 'Lesson plans' },
   { id: 'promotion', label: 'Promotion' },
 ] as const;
 
@@ -340,6 +341,305 @@ function TimetableTab() {
   );
 }
 
+type LessonRow = {
+  id: string;
+  classId: string;
+  className: string;
+  levelName: string;
+  subjectId: string;
+  subjectName: string;
+  termId: string;
+  termName: string;
+  teacherId: string | null;
+  teacherName: string | null;
+  week: number;
+  topic: string;
+  objectives: string | null;
+  activities: string | null;
+  materials: string | null;
+  assessment: string | null;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+};
+
+function LessonPlansTab() {
+  const queryClient = useQueryClient();
+  const { data: session } = useSession();
+  const canApprove = hasAnyRole(session?.user, [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+  ]);
+  const [classId, setClassId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [form, setForm] = useState({
+    week: '1',
+    topic: '',
+    objectives: '',
+    activities: '',
+    materials: '',
+    assessment: '',
+  });
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () =>
+      apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const plans = useQuery({
+    queryKey: ['lessons', classId, subjectId, effectiveTermId],
+    queryFn: () =>
+      apiFetch<LessonRow[]>(
+        `/api/lessons?classId=${classId}&subjectId=${subjectId}&termId=${effectiveTermId}`,
+      ),
+    enabled: Boolean(classId && subjectId && effectiveTermId),
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['lessons'] });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/lessons', {
+        method: 'POST',
+        body: JSON.stringify({
+          classId,
+          subjectId,
+          termId: effectiveTermId,
+          week: Number(form.week),
+          topic: form.topic,
+          ...(form.objectives ? { objectives: form.objectives } : {}),
+          ...(form.activities ? { activities: form.activities } : {}),
+          ...(form.materials ? { materials: form.materials } : {}),
+          ...(form.assessment ? { assessment: form.assessment } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setForm({ week: form.week, topic: '', objectives: '', activities: '', materials: '', assessment: '' });
+      refresh();
+    },
+  });
+
+  const approve = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      apiFetch(`/api/lessons/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: refresh,
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/lessons/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Lesson plans and schemes of work</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <select
+            aria-label="Lesson class"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={classId}
+            onChange={(event) => setClassId(event.target.value)}
+          >
+            <option value="">Select class</option>
+            {(classes.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.levelName} {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lesson subject"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={subjectId}
+            onChange={(event) => setSubjectId(event.target.value)}
+          >
+            <option value="">Select subject</option>
+            {(subjects.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Lesson term"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={effectiveTermId}
+            onChange={(event) => setTermId(event.target.value)}
+          >
+            {(terms.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name.charAt(0).toUpperCase() + row.name.slice(1)}
+                {row.isCurrent ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {classId && subjectId && effectiveTermId ? (
+          <form
+            className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate();
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium" htmlFor="lesson-week">
+                Week
+              </label>
+              <Input
+                id="lesson-week"
+                type="number"
+                min={1}
+                max={40}
+                value={form.week}
+                onChange={(event) => setForm({ ...form, week: event.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium" htmlFor="lesson-topic">
+                Topic
+              </label>
+              <Input
+                id="lesson-topic"
+                value={form.topic}
+                onChange={(event) => setForm({ ...form, topic: event.target.value })}
+                required
+              />
+            </div>
+            {(
+              [
+                ['objectives', 'Objectives', 'What the students should be able to do'],
+                ['activities', 'Activities', 'Teaching steps and class work'],
+                ['materials', 'Materials', 'Textbooks, charts, equipment'],
+                ['assessment', 'Assessment', 'How you will check learning'],
+              ] as const
+            ).map(([key, label, placeholder]) => (
+              <div key={key} className="flex flex-col gap-1.5 sm:col-span-2">
+                <label className="text-sm font-medium" htmlFor={`lesson-${key}`}>
+                  {label}
+                </label>
+                <textarea
+                  id={`lesson-${key}`}
+                  className="min-h-16 rounded-md border border-border bg-card p-3 text-sm"
+                  placeholder={placeholder}
+                  value={form[key]}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                />
+              </div>
+            ))}
+            <div className="sm:col-span-2">
+              <Button type="submit" loading={create.isPending} disabled={!form.topic}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add lesson plan
+              </Button>
+              <ErrorText error={create.error} />
+            </div>
+          </form>
+        ) : null}
+
+        {!classId || !subjectId || !effectiveTermId ? (
+          <p className="text-sm text-muted-foreground">
+            Select a class, subject and term to see its lesson plans.
+          </p>
+        ) : (plans.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No lesson plans for this selection.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {(plans.data ?? []).map((row) => (
+              <li key={row.id} className="rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">
+                      Week {row.week} · {row.topic}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.levelName} {row.className} · {row.subjectName} ·{' '}
+                      {row.termName} term · {row.teacherName ?? 'No teacher'}
+                    </p>
+                    <span
+                      className={cn(
+                        'mt-1 inline-block rounded-full px-2 py-0.5 text-xs capitalize',
+                        row.status === 'approved'
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+                  <div className="flex gap-1">
+                    {canApprove && row.status !== 'approved' ? (
+                      <Button
+                        variant="ghost"
+                        onClick={() => approve.mutate({ id: row.id, status: 'approved' })}
+                      >
+                        Approve
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete ${row.topic}`}
+                      onClick={() => remove.mutate(row.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+                {row.objectives ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">Objectives: </span>
+                    {row.objectives}
+                  </p>
+                ) : null}
+                {row.activities ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">Activities: </span>
+                    {row.activities}
+                  </p>
+                ) : null}
+                {row.materials ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">Materials: </span>
+                    {row.materials}
+                  </p>
+                ) : null}
+                {row.assessment ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground">Assessment: </span>
+                    {row.assessment}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AcademicsPage() {
   const [tab, setTab] = useState<TabId>('sessions');
 
@@ -373,6 +673,7 @@ export function AcademicsPage() {
       {tab === 'classes' ? <ClassesTab /> : null}
       {tab === 'subjects' ? <SubjectsTab /> : null}
       {tab === 'timetable' ? <TimetableTab /> : null}
+      {tab === 'lessons' ? <LessonPlansTab /> : null}
       {tab === 'promotion' ? <PromotionTab /> : null}
     </div>
   );

@@ -169,6 +169,20 @@
       "when": 1797795715636,
       "tag": "0023_lively_tomorrow_man",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797835654117,
+      "tag": "0024_yielding_shaman",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797835972420,
+      "tag": "0025_old_blonde_phantom",
+      "breakpoints": true
     }
   ]
 }

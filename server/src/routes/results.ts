@@ -473,6 +473,90 @@ resultsRoutes.get('/export', requireRole(...TEACHING_ROLES), async (c) => {
   return c.body(csv);
 });
 
+resultsRoutes.get('/export/exam-body', requireRole(...TEACHING_ROLES), async (c) => {
+  // Best-effort WAEC/NECO-style sheet: confirm each exam body's official
+  // template and column codes before submitting a real file.
+  const classId = c.req.query('classId');
+  const termId = c.req.query('termId');
+  if (!classId || !termId) {
+    return c.json({ error: 'classId and termId are required' }, 400);
+  }
+
+  const rows = await c
+    .get('db')
+    .select({
+      name: users.name,
+      regNumber: users.regNumber,
+      gender: students.gender,
+      total: results.total,
+      average: results.average,
+      position: results.position,
+      breakdown: results.subjectBreakdown,
+    })
+    .from(results)
+    .innerJoin(students, eq(results.studentId, students.id))
+    .innerJoin(users, eq(students.userId, users.id))
+    .where(
+      and(
+        eq(results.classId, classId),
+        eq(results.termId, termId),
+        eq(results.status, 'published'),
+      ),
+    )
+    .orderBy(asc(results.position));
+
+  type SubjectRow = { subjectName: string; total: number; grade: string };
+  const subjects = [
+    ...new Set(
+      rows.flatMap((row) =>
+        ((row.breakdown as SubjectRow[]) ?? []).map((subject) => subject.subjectName),
+      ),
+    ),
+  ].sort();
+
+  const escape = (value: string | number | null) =>
+    `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+  const header = [
+    'Candidate number',
+    'Name',
+    'Sex',
+    ...subjects.flatMap((subject) => [`${subject} score`, `${subject} grade`]),
+    'Total',
+    'Average',
+    'Position',
+  ];
+
+  const lines = rows.map((row) => {
+    const bySubject = new Map(
+      ((row.breakdown as SubjectRow[]) ?? []).map((subject) => [
+        subject.subjectName,
+        subject,
+      ]),
+    );
+    return [
+      row.regNumber ?? '',
+      row.name,
+      row.gender ?? '',
+      ...subjects.flatMap((subject) => {
+        const entry = bySubject.get(subject);
+        return [entry?.total ?? '', entry?.grade ?? ''];
+      }),
+      row.total ?? '',
+      row.average ?? '',
+      row.position ?? '',
+    ];
+  });
+
+  const csv = [header, ...lines].map((line) => line.map(escape).join(',')).join('\n');
+  c.header('content-type', 'text/csv; charset=utf-8');
+  c.header(
+    'content-disposition',
+    `attachment; filename="exam-body-${classId}-${termId}.csv"`,
+  );
+  return c.body(csv);
+});
+
 resultsRoutes.get('/:id/report', requireFeature('report_cards'), async (c) => {
   const session = c.get('session')!;
   const tx = c.get('db');

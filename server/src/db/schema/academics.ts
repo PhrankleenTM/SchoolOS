@@ -214,3 +214,48 @@ export const results = pgTable(  'results',
     index('results_school_term_idx').on(t.schoolId, t.termId),
   ],
 );
+
+export const lessonPlans = pgTable(
+  'lesson_plans',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    teacherId: uuid('teacher_id').references(() => users.id, { onDelete: 'set null' }),
+    week: integer('week').notNull().default(1),
+    topic: text('topic').notNull(),
+    objectives: text('objectives'),
+    activities: text('activities'),
+    materials: text('materials'),
+    assessment: text('assessment'),
+    notes: text('notes'),
+    status: text('status').notNull().default('draft'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('lesson_plans_scope_idx').on(t.schoolId, t.classId, t.subjectId, t.termId),
+    index('lesson_plans_teacher_idx').on(t.teacherId),
+  ],
+);
+
+export const remarkBank = pgTable(
+  'remark_bank',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    scope: text('scope').notNull().default('teacher'),
+    minAverage: integer('min_average').notNull().default(0),
+    maxAverage: integer('max_average').notNull().default(100),
+    remark: text('remark').notNull(),
+    ...timestamps(),
+  },
+  (t) => [index('remark_bank_school_idx').on(t.schoolId)],
+);

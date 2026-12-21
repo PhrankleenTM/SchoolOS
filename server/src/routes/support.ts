@@ -5,10 +5,13 @@ import {
   behaviourIncidents,
   counsellingSessions,
   healthVisits,
+  studentHealthProfiles,
+  studentMedications,
   supportPlans,
 } from '../db/schema/index.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
+import { resolveChild } from '../lib/portal.js';
 import { ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
@@ -58,6 +61,92 @@ const planInput = z.object({
   accommodations: z.string().max(2000).optional(),
   startDate: date.optional(),
   reviewDate: date.optional(),
+});
+
+supportRoutes.get('/me', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const resolved = await resolveChild(tx, session.user, c.req.query('studentId'));
+  if ('error' in resolved) return c.json({ error: resolved.error }, 403);
+  const studentId = resolved.child.studentId;
+
+  const [behaviour, visits, plans, counselling, [health], medications] = await Promise.all([
+    tx
+      .select()
+      .from(behaviourIncidents)
+      .where(eq(behaviourIncidents.studentId, studentId))
+      .orderBy(desc(behaviourIncidents.occurredAt)),
+    tx
+      .select()
+      .from(healthVisits)
+      .where(eq(healthVisits.studentId, studentId))
+      .orderBy(desc(healthVisits.visitedAt)),
+    tx
+      .select()
+      .from(supportPlans)
+      .where(eq(supportPlans.studentId, studentId))
+      .orderBy(desc(supportPlans.createdAt)),
+    tx
+      .select({ sessionAt: counsellingSessions.sessionAt })
+      .from(counsellingSessions)
+      .where(eq(counsellingSessions.studentId, studentId))
+      .orderBy(desc(counsellingSessions.sessionAt)),
+    tx
+      .select()
+      .from(studentHealthProfiles)
+      .where(eq(studentHealthProfiles.studentId, studentId)),
+    tx
+      .select()
+      .from(studentMedications)
+      .where(eq(studentMedications.studentId, studentId))
+      .orderBy(desc(studentMedications.createdAt)),
+  ]);
+
+  return c.json({
+    child: resolved.child,
+    behaviour: {
+      incidents: behaviour.length,
+      points: behaviour.reduce((sum, row) => sum + (row.points ?? 0), 0),
+      recent: behaviour.slice(0, 5).map((row) => ({
+        id: row.id,
+        type: row.type,
+        category: row.category,
+        points: row.points,
+        occurredAt: row.occurredAt,
+      })),
+    },
+    health: {
+      medicalAlert: health?.medicalAlert ?? null,
+      allergies: health?.allergies ?? null,
+      bloodGroup: health?.bloodGroup ?? null,
+      emergencyContactName: health?.emergencyContactName ?? null,
+      emergencyContactPhone: health?.emergencyContactPhone ?? null,
+      activeMedications: medications
+        .filter((row) => row.active)
+        .map((row) => ({ id: row.id, name: row.name, dosage: row.dosage, frequency: row.frequency })),
+      recentVisits: visits.slice(0, 5).map((row) => ({
+        id: row.id,
+        visitedAt: row.visitedAt,
+        complaint: row.complaint,
+        treatment: row.treatment,
+      })),
+    },
+    supportPlans: plans
+      .filter((row) => row.status !== 'closed')
+      .map((row) => ({
+        id: row.id,
+        title: row.title,
+        category: row.category,
+        accommodations: row.accommodations,
+        reviewDate: row.reviewDate,
+        status: row.status,
+      })),
+    // Counselling notes are private; the family only sees that sessions exist.
+    counselling: {
+      sessions: counselling.length,
+      latestAt: counselling[0]?.sessionAt ?? null,
+    },
+  });
 });
 
 supportRoutes.get('/students/:id', async (c) => {

@@ -1,6 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+// Run without entrance animations so axe sees the final colors, not a fading element.
+test.use({ reducedMotion: 'reduce' });
+
 test('login page has no detectable accessibility violations', async ({ page }) => {
   await page.goto('/login');
   const results = await new AxeBuilder({ page }).analyze();

@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarCheck,
   ChevronDown,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   GraduationCap,
@@ -157,6 +158,12 @@ const menuGroups: NavGroup[] = [
         icon: MessageSquare,
         roles: ROLE_GROUPS.teaching,
         feature: 'communications',
+      },
+      {
+        to: '/admin/consent',
+        label: 'Consent forms',
+        icon: ClipboardCheck,
+        roles: ROLE_GROUPS.admin,
       },
       {
         to: '/admin/settings',

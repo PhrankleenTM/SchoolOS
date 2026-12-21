@@ -1,4 +1,6 @@
 import {
+  boolean,
+  date,
   index,
   jsonb,
   pgTable,
@@ -10,6 +12,7 @@ import {
 import { users } from './auth.js';
 import { idColumn, timestamps } from './columns.js';
 import { announcementAudience } from './enums.js';
+import { students } from './people.js';
 import { classes, schoolIdColumn, subjects, terms } from './school.js';
 
 export const announcements = pgTable(
@@ -116,4 +119,41 @@ export const timetableSlots = pgTable(  'timetable_slots',
     ...timestamps(),
   },
   (t) => [index('timetable_slots_class_idx').on(t.classId)],
+);
+
+export const consentForms = pgTable(
+  'consent_forms',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    title: text('title').notNull(),
+    body: text('body'),
+    dueDate: date('due_date'),
+    active: boolean('active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('consent_forms_school_idx').on(t.schoolId)],
+);
+
+export const consentResponses = pgTable(
+  'consent_responses',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    formId: uuid('form_id')
+      .notNull()
+      .references(() => consentForms.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    guardianUserId: uuid('guardian_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    response: text('response').notNull(),
+    note: text('note'),
+    respondedAt: timestamp('responded_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('consent_responses_pair_idx').on(t.formId, t.studentId)],
 );

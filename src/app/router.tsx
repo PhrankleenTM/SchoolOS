@@ -115,6 +115,11 @@ const CommunicationsPage = lazy(() =>
     default: m.CommunicationsPage,
   })),
 );
+const ConsentPage = lazy(() =>
+  import('../features/communications/consent-page').then((m) => ({
+    default: m.ConsentPage,
+  })),
+);
 const OperationsPage = lazy(() =>
   import('../features/operations/operations-page').then((m) => ({
     default: m.OperationsPage,
@@ -150,6 +155,16 @@ const PortalTimetablePage = lazy(() =>
 const PortalServicesPage = lazy(() =>
   import('../features/portal/services-page').then((m) => ({
     default: m.PortalServicesPage,
+  })),
+);
+const PortalWellbeingPage = lazy(() =>
+  import('../features/portal/wellbeing-page').then((m) => ({
+    default: m.PortalWellbeingPage,
+  })),
+);
+const PortalConsentPage = lazy(() =>
+  import('../features/portal/consent-page').then((m) => ({
+    default: m.PortalConsentPage,
   })),
 );
 
@@ -213,6 +228,7 @@ export function AppRouter() {
             <Route path="admissions" element={<AdmissionsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="communications" element={<CommunicationsPage />} />
+            <Route path="consent" element={<ConsentPage />} />
             <Route path="operations" element={<OperationsPage />} />
             <Route path="students" element={<StudentsPage />} />
             <Route path="alumni" element={<AlumniPage />} />
@@ -263,6 +279,8 @@ export function AppRouter() {
             <Route path="assignments" element={<PortalAssignmentsPage />} />
             <Route path="timetable" element={<PortalTimetablePage />} />
             <Route path="services" element={<PortalServicesPage />} />
+            <Route path="wellbeing" element={<PortalWellbeingPage />} />
+            <Route path="consent" element={<PortalConsentPage />} />
           </Route>
 
           <Route

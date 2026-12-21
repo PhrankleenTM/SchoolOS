@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (73 tables in domain files)
+    src/db/schema/            (75 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-73 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+75 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,41 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Consent forms for families
+- What changed: Added `consent_forms` and `consent_responses` (migration 0027) with a
+  Consent forms page for admins (create, close/reopen, delete, and per-form responses)
+  and a Forms page in the student/parent portal where each form can be accepted or
+  declined with an optional note. Responses are one per student per form (upsert), and
+  the portal only shows forms for the selected child.
+- Verified live: a form was created, listed, accepted by a student with a note, read
+  back in the portal and in the staff responses table, then deleted. Typecheck, lint and
+  all 21 e2e tests pass.
+- Files touched: server/src/db/schema/system.ts,
+  server/db/migrations/0027_sharp_paper_doll.sql, server/src/routes/consent.ts,
+  server/src/app.ts, server/src/middleware/tenant.ts,
+  src/features/communications/consent-page.tsx,
+  src/features/portal/consent-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-21 Parent wellbeing summary in the portal
+- What changed: Added `GET /api/support/me` (child-aware) and a Wellbeing page in the
+  student/parent portal. It shows behaviour records and points with recent categories,
+  the health alert, allergies, blood group, emergency contact, active medications and
+  recent clinic visits, open support plans with accommodations, and a counselling
+  session count with the latest date but no notes. Added to the portal allowlist, the
+  portal nav and the home quick links. The accessibility test now runs with reduced
+  motion so axe measures final colors instead of a fading entrance animation.
+- Verified live: the student summary returned 200 with the child, behaviour totals,
+  health fields, plans and counselling counts. Typecheck, lint, build and the e2e suite
+  pass (the a11y test after the reduced-motion fix).
+- Files touched: server/src/routes/support.ts, server/src/middleware/tenant.ts,
+  src/features/portal/wellbeing-page.tsx, src/features/portal/portal-home.tsx,
+  src/app/layouts/portal-shell.tsx, src/app/router.tsx, e2e/pages.spec.ts,
+  e2e/a11y.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Curriculum mapping
 - What changed: Added `curriculum_topics` (migration 0026) with a Curriculum tab in
   Academics. Academic staff map topics per class level, subject and term with week,

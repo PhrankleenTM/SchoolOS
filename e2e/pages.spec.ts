@@ -50,6 +50,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/operations', /Operations/],
     ['/admin/communications', /Communications/],
     ['/admin/settings', /Settings/],
+    ['/admin/consent', /Consent forms/],
     ['/admin/audit-log', /Audit log/],
     ['/account/password', /Change password/],
   ];
@@ -79,6 +80,8 @@ test('every student portal page loads', async ({ page }) => {
     ['/portal/assignments', /assignments/i],
     ['/portal/timetable', /timetable/i],
     ['/portal/services', /services/i],
+    ['/portal/wellbeing', /wellbeing/i],
+    ['/portal/consent', /forms/i],
   ];
 
   for (const [path, heading] of routes) {

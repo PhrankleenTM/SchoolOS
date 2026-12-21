@@ -20,6 +20,7 @@ import { configRoutes } from './routes/config.js';
 import { cbtRoutes } from './routes/cbt.js';
 import { curriculumRoutes } from './routes/curriculum.js';
 import { communicationsRoutes } from './routes/communications.js';
+import { consentRoutes } from './routes/consent.js';
 import { dashboardRoutes } from './routes/dashboard.js';
 import { feesRoutes } from './routes/fees.js';
 import { lessonsRoutes } from './routes/lessons.js';
@@ -125,6 +126,7 @@ export function createApp() {
   app.route('/api/cbt', cbtRoutes);
   app.route('/api/curriculum', curriculumRoutes);
   app.route('/api/communications', communicationsRoutes);
+  app.route('/api/consent', consentRoutes);
   app.route('/api/dashboard', dashboardRoutes);
   app.route('/api/fees', feesRoutes);
   app.route('/api/lessons', lessonsRoutes);

@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (78 tables in domain files)
+    src/db/schema/            (80 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-78 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+80 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,28 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Parent-teacher conference booking
+- What changed: Added `conference_slots` and `conference_bookings` (migration 0029)
+  with a Conferences page for teaching staff (publish dated time slots with duration,
+  location, capacity and notes; see bookings per slot; delete) and a Conferences page
+  in the portal where families book a slot (with an optional discussion note) or cancel.
+  Booking is capacity-checked and one per student per slot. The Playwright web server
+  now waits on the proxied API health URL (so login cannot race the API), the expect
+  timeout is 30s and the test timeout 120s, and portal error states keep their heading.
+- Verified live: a slot was published, booked by a student with a note, shown as full
+  afterwards, listed in the staff bookings, cancelled and deleted. Typecheck, lint and
+  all 21 e2e tests pass.
+- Files touched: server/src/db/schema/system.ts,
+  server/db/migrations/0029_bored_annihilus.sql, server/src/routes/conferences.ts,
+  server/src/app.ts, server/src/middleware/tenant.ts,
+  src/features/communications/conferences-page.tsx,
+  src/features/portal/conferences-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, src/features/portal/consent-page.tsx,
+  src/features/portal/surveys-page.tsx, src/features/portal/wellbeing-page.tsx,
+  e2e/pages.spec.ts, playwright.config.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Surveys for families
 - What changed: Added `surveys`, `survey_questions` and `survey_responses` (migration
   0028) with a Surveys page for admins (title, audience, due date, description and a

@@ -57,6 +57,7 @@ export function PortalConsentPage() {
     return (
       <div className="flex flex-col gap-4">
         <PortalBack />
+        <h1 className="font-heading text-xl font-semibold">Forms</h1>
         <p className="text-sm text-muted-foreground">
           Consent forms are not available for this account.
         </p>

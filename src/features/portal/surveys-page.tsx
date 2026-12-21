@@ -61,6 +61,7 @@ export function PortalSurveysPage() {
     return (
       <div className="flex flex-col gap-4">
         <PortalBack />
+        <h1 className="font-heading text-xl font-semibold">Surveys</h1>
         <p className="text-sm text-muted-foreground">
           Surveys are not available for this account.
         </p>

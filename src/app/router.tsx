@@ -125,6 +125,11 @@ const SurveysPage = lazy(() =>
     default: m.SurveysPage,
   })),
 );
+const ConferencesPage = lazy(() =>
+  import('../features/communications/conferences-page').then((m) => ({
+    default: m.ConferencesPage,
+  })),
+);
 const OperationsPage = lazy(() =>
   import('../features/operations/operations-page').then((m) => ({
     default: m.OperationsPage,
@@ -175,6 +180,11 @@ const PortalConsentPage = lazy(() =>
 const PortalSurveysPage = lazy(() =>
   import('../features/portal/surveys-page').then((m) => ({
     default: m.PortalSurveysPage,
+  })),
+);
+const PortalConferencesPage = lazy(() =>
+  import('../features/portal/conferences-page').then((m) => ({
+    default: m.PortalConferencesPage,
   })),
 );
 
@@ -240,6 +250,7 @@ export function AppRouter() {
             <Route path="communications" element={<CommunicationsPage />} />
             <Route path="consent" element={<ConsentPage />} />
             <Route path="surveys" element={<SurveysPage />} />
+            <Route path="conferences" element={<ConferencesPage />} />
             <Route path="operations" element={<OperationsPage />} />
             <Route path="students" element={<StudentsPage />} />
             <Route path="alumni" element={<AlumniPage />} />
@@ -293,6 +304,7 @@ export function AppRouter() {
             <Route path="wellbeing" element={<PortalWellbeingPage />} />
             <Route path="consent" element={<PortalConsentPage />} />
             <Route path="surveys" element={<PortalSurveysPage />} />
+            <Route path="conferences" element={<PortalConferencesPage />} />
           </Route>
 
           <Route

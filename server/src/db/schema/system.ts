@@ -213,3 +213,45 @@ export const surveyResponses = pgTable(
   },
   (t) => [uniqueIndex('survey_responses_user_idx').on(t.surveyId, t.respondentUserId)],
 );
+
+export const conferenceSlots = pgTable(
+  'conference_slots',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    teacherId: uuid('teacher_id').references(() => users.id, { onDelete: 'set null' }),
+    date: date('date').notNull(),
+    startTime: text('start_time').notNull(),
+    endTime: text('end_time').notNull(),
+    location: text('location'),
+    capacity: integer('capacity').notNull().default(1),
+    notes: text('notes'),
+    ...timestamps(),
+  },
+  (t) => [index('conference_slots_school_date_idx').on(t.schoolId, t.date)],
+);
+
+export const conferenceBookings = pgTable(
+  'conference_bookings',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    slotId: uuid('slot_id')
+      .notNull()
+      .references(() => conferenceSlots.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    guardianUserId: uuid('guardian_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull().default('booked'),
+    note: text('note'),
+    bookedAt: timestamp('booked_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('conference_bookings_pair_idx').on(t.slotId, t.studentId),
+    index('conference_bookings_slot_idx').on(t.slotId),
+  ],
+);

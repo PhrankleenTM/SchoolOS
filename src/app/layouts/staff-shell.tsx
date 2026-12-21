@@ -5,6 +5,7 @@ import {
   Boxes,
   Building2,
   CalendarCheck,
+  CalendarClock,
   ChevronDown,
   ClipboardCheck,
   ClipboardList,
@@ -170,6 +171,12 @@ const menuGroups: NavGroup[] = [
         label: 'Surveys',
         icon: ClipboardList,
         roles: ROLE_GROUPS.admin,
+      },
+      {
+        to: '/admin/conferences',
+        label: 'Conferences',
+        icon: CalendarClock,
+        roles: ROLE_GROUPS.teaching,
       },
       {
         to: '/admin/settings',

@@ -55,6 +55,7 @@ export function PortalWellbeingPage() {
     return (
       <div className="flex flex-col gap-4">
         <PortalBack />
+        <h1 className="font-heading text-xl font-semibold">Wellbeing</h1>
         <p className="text-sm text-muted-foreground">
           This summary is not available for this account.
         </p>

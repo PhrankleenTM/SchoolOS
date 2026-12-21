@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bus,
   CalendarCheck,
+  CalendarClock,
   ClipboardCheck,
   ClipboardList,
   Clock,
@@ -32,6 +33,7 @@ const navItems = [
   { to: '/portal/wellbeing', label: 'Wellbeing', icon: HeartPulse },
   { to: '/portal/consent', label: 'Forms', icon: ClipboardCheck },
   { to: '/portal/surveys', label: 'Surveys', icon: ClipboardList },
+  { to: '/portal/conferences', label: 'Conferences', icon: CalendarClock },
 ];
 
 export function PortalShell() {

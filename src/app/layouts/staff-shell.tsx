@@ -166,6 +166,12 @@ const menuGroups: NavGroup[] = [
         roles: ROLE_GROUPS.admin,
       },
       {
+        to: '/admin/surveys',
+        label: 'Surveys',
+        icon: ClipboardList,
+        roles: ROLE_GROUPS.admin,
+      },
+      {
         to: '/admin/settings',
         label: 'Settings',
         icon: Settings,

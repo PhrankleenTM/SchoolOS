@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (75 tables in domain files)
+    src/db/schema/            (78 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-75 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+78 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,25 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Surveys for families
+- What changed: Added `surveys`, `survey_questions` and `survey_responses` (migration
+  0028) with a Surveys page for admins (title, audience, due date, description and a
+  question builder for text, 1-5 rating or choice questions; close/reopen, delete and
+  per-survey responses) and a Surveys page in the portal where families answer and can
+  update their response. Responses are one per user per survey (upsert).
+- Verified live: a survey was created with three questions; a student-audience survey
+  appeared in the student portal, was answered, showed as submitted and appeared in the
+  staff response list, then was deleted. A parent-audience response could not be tested
+  without a seeded parent login. Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/system.ts,
+  server/db/migrations/0028_confused_korg.sql, server/src/routes/surveys.ts,
+  server/src/app.ts, server/src/middleware/tenant.ts,
+  src/features/communications/surveys-page.tsx, src/features/portal/surveys-page.tsx,
+  src/app/router.tsx, src/app/layouts/staff-shell.tsx,
+  src/app/layouts/portal-shell.tsx, src/features/portal/portal-home.tsx,
+  e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Consent forms for families
 - What changed: Added `consent_forms` and `consent_responses` (migration 0027) with a
   Consent forms page for admins (create, close/reopen, delete, and per-form responses)

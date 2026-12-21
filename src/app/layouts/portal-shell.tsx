@@ -31,6 +31,7 @@ const navItems = [
   { to: '/portal/services', label: 'Services', icon: Bus },
   { to: '/portal/wellbeing', label: 'Wellbeing', icon: HeartPulse },
   { to: '/portal/consent', label: 'Forms', icon: ClipboardCheck },
+  { to: '/portal/surveys', label: 'Surveys', icon: ClipboardList },
 ];
 
 export function PortalShell() {

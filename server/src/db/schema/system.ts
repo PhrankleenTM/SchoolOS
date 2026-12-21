@@ -2,6 +2,7 @@ import {
   boolean,
   date,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -156,4 +157,59 @@ export const consentResponses = pgTable(
     ...timestamps(),
   },
   (t) => [uniqueIndex('consent_responses_pair_idx').on(t.formId, t.studentId)],
+);
+
+export const surveys = pgTable(
+  'surveys',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    title: text('title').notNull(),
+    description: text('description'),
+    audience: text('audience').notNull().default('parents'),
+    dueDate: date('due_date'),
+    active: boolean('active').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('surveys_school_idx').on(t.schoolId)],
+);
+
+export const surveyQuestions = pgTable(
+  'survey_questions',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    surveyId: uuid('survey_id')
+      .notNull()
+      .references(() => surveys.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    type: text('type').notNull().default('text'),
+    options: jsonb('options').$type<string[]>().notNull().default([]),
+    orderIndex: integer('order_index').notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [index('survey_questions_survey_idx').on(t.surveyId)],
+);
+
+export const surveyResponses = pgTable(
+  'survey_responses',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    surveyId: uuid('survey_id')
+      .notNull()
+      .references(() => surveys.id, { onDelete: 'cascade' }),
+    respondentUserId: uuid('respondent_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    studentId: uuid('student_id').references(() => students.id, { onDelete: 'set null' }),
+    answers: jsonb('answers')
+      .$type<{ questionId: string; value: string }[]>()
+      .notNull()
+      .default([]),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('survey_responses_user_idx').on(t.surveyId, t.respondentUserId)],
 );

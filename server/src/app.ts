@@ -35,6 +35,7 @@ import { settingsRoutes } from './routes/settings.js';
 import { setupRoutes } from './routes/setup.js';
 import { staffRoutes } from './routes/staff.js';
 import { studentsRoutes } from './routes/students.js';
+import { surveysRoutes } from './routes/surveys.js';
 import { supportRoutes } from './routes/support.js';
 import { timetableRoutes } from './routes/timetable.js';
 import { usersRoutes } from './routes/users.js';
@@ -141,6 +142,7 @@ export function createApp() {
   app.route('/api/settings', settingsRoutes);
   app.route('/api/results', resultsRoutes);
   app.route('/api/students', studentsRoutes);
+  app.route('/api/surveys', surveysRoutes);
   app.route('/api/staff', staffRoutes);
   app.route('/api/support', supportRoutes);
   app.route('/api/timetable', timetableRoutes);

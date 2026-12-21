@@ -14,7 +14,7 @@ import { users } from './auth.js';
 import { idColumn, timestamps } from './columns.js';
 import { resultStatus } from './enums.js';
 import { students } from './people.js';
-import { classes, schoolIdColumn, subjects, terms } from './school.js';
+import { classes, classLevels, schoolIdColumn, subjects, terms } from './school.js';
 
 export const assessmentTypes = pgTable(
   'assessment_types',
@@ -258,4 +258,30 @@ export const remarkBank = pgTable(
     ...timestamps(),
   },
   (t) => [index('remark_bank_school_idx').on(t.schoolId)],
+);
+
+export const curriculumTopics = pgTable(
+  'curriculum_topics',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classLevelId: uuid('class_level_id')
+      .notNull()
+      .references(() => classLevels.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    week: integer('week').notNull().default(1),
+    topic: text('topic').notNull(),
+    objectives: text('objectives'),
+    notes: text('notes'),
+    status: text('status').notNull().default('planned'),
+    ...timestamps(),
+  },
+  (t) => [
+    index('curriculum_scope_idx').on(t.schoolId, t.classLevelId, t.subjectId, t.termId),
+  ],
 );

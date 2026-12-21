@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (72 tables in domain files)
+    src/db/schema/            (73 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-72 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+73 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Curriculum mapping
+- What changed: Added `curriculum_topics` (migration 0026) with a Curriculum tab in
+  Academics. Academic staff map topics per class level, subject and term with week,
+  topic, objectives and notes, then mark each topic planned or covered. Reads are open
+  to staff; writes need an academic role.
+- Verified live: a JSS1 Mathematics first-term topic was added, listed, marked covered
+  and deleted. Typecheck, lint, build and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0026_eminent_blockbuster.sql, server/src/routes/curriculum.ts,
+  server/src/app.ts, src/features/academics/academics-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Academic batch: lesson plans, remark bank, exam-body export
 - What changed: Added lesson plans and schemes of work (`lesson_plans`, migration 0024)
   with a new Lesson plans tab in Academics: filter by class/subject/term, create plans

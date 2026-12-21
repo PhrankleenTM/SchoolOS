@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (67 tables in domain files)
+    src/db/schema/            (71 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-67 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+71 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,45 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Records batch: ID cards, transfers, alumni, health records
+- What changed: Added a printable student ID card (front/back, school crest, photo
+  or initials) from `GET /api/students/:id/id-card`. Added transfer-in/out records
+  (`student_transfers`, migration 0022) with API and a Transfers tab on the student
+  profile. Added an Alumni page for graduated students (`GET /api/alumni`). Added
+  health depth (migration 0023): `student_health_profiles` (blood group, allergies,
+  conditions, medical alert, emergency contact), `student_immunisations` and
+  `student_medications`, with API routes and a Health tab (record form, immunisation
+  list, medication list with stop/restart and delete). Health writes are limited to
+  admins and nurses.
+- Verified live: the ID card returned the student, school and term; a transfer was
+  created, listed and deleted; the health profile saved, an immunisation and medication
+  were added, the medication was stopped, the record read back, and the test rows were
+  removed; alumni returned an empty page cleanly. Typecheck, lint, build and all 21 e2e
+  tests pass.
+- Files touched: server/src/db/schema/people.ts,
+  server/db/migrations/0022_puzzling_psylocke.sql,
+  server/db/migrations/0023_lively_tomorrow_man.sql, server/src/routes/students.ts,
+  server/src/routes/alumni.ts, server/src/app.ts,
+  src/features/students/student-id-card-page.tsx,
+  src/features/students/alumni-page.tsx,
+  src/features/students/student-profile-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-20 Audit log viewer and academic transcript
+- What changed: Added `GET /api/audit-logs` (admin, paginated, filter by action) and an
+  Audit log page under School with a filter and pager. Added
+  `GET /api/results/transcript/:studentId` (staff with access, or the student/parent
+  themselves) returning the student, school and every published term result, plus a
+  printable Transcript page linked from the student profile.
+- Verified: typecheck, lint, the build and all 21 e2e tests pass (the audit-log route
+  was added to the all-pages sweep).
+- Files touched: server/src/routes/audit.ts, server/src/app.ts,
+  server/src/routes/results.ts, src/features/settings/audit-log-page.tsx,
+  src/features/results/transcript-page.tsx, src/features/students/student-profile-page.tsx,
+  src/app/router.tsx, src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-20 Exam taken state in the student portal
 - What changed: On the student portal home, an exam with no attempts left now shows a
   "Taken" badge with a check instead of a greyed-out Start button. An in-progress attempt

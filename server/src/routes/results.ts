@@ -556,3 +556,94 @@ resultsRoutes.get('/:id/report', requireFeature('report_cards'), async (c) => {
     attendance: Object.fromEntries(attendanceRows.map((entry) => [entry.status, entry.value])),
   });
 });
+
+resultsRoutes.get('/transcript/:studentId', async (c) => {
+  const session = c.get('session')!;
+  const tx = c.get('db');
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  const studentId = c.req.param('studentId');
+
+  const [student] = await tx
+    .select({
+      id: students.id,
+      userId: users.id,
+      name: users.name,
+      regNumber: users.regNumber,
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+      admissionDate: students.admissionDate,
+    })
+    .from(students)
+    .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(and(eq(students.id, studentId), isNull(students.deletedAt)))
+    .limit(1);
+  if (!student) return c.json({ error: 'Not found' }, 404);
+
+  if (!hasRole(roles, STAFF_ROLES)) {
+    let allowed = student.userId === session.user.id;
+    if (!allowed && hasRole(roles, ['parent'])) {
+      const [link] = await tx
+        .select({ id: studentGuardians.id })
+        .from(studentGuardians)
+        .innerJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
+        .where(
+          and(
+            eq(studentGuardians.studentId, studentId),
+            eq(guardians.userId, session.user.id),
+          ),
+        )
+        .limit(1);
+      allowed = Boolean(link);
+    }
+    if (!allowed) return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const rows = await tx
+    .select({
+      id: results.id,
+      termId: results.termId,
+      termName: terms.name,
+      termStart: terms.startDate,
+      termEnd: terms.endDate,
+      sessionName: academicSessions.name,
+      className: classes.name,
+      levelName: classLevels.name,
+      total: results.total,
+      average: results.average,
+      position: results.position,
+      subjectBreakdown: results.subjectBreakdown,
+      teacherRemark: results.teacherRemark,
+      principalRemark: results.principalRemark,
+      status: results.status,
+      publishedAt: results.publishedAt,
+    })
+    .from(results)
+    .innerJoin(terms, eq(results.termId, terms.id))
+    .innerJoin(academicSessions, eq(terms.sessionId, academicSessions.id))
+    .innerJoin(classes, eq(results.classId, classes.id))
+    .innerJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(and(eq(results.studentId, studentId), eq(results.status, 'published')))
+    .orderBy(asc(terms.startDate), asc(terms.name));
+
+  const [school] = await tx
+    .select()
+    .from(schools)
+    .where(eq(schools.id, c.get('schoolId')!))
+    .limit(1);
+
+  return c.json({
+    student,
+    school: {
+      name: school?.name,
+      logoUrl: school?.logoUrl,
+      motto: school?.motto,
+      address: school?.address,
+      phone: school?.phone,
+      email: school?.email,
+    },
+    terms: rows,
+  });
+});

@@ -21,10 +21,15 @@ import {
   invoices,
   payments,
   results,
+  schools,
   scores,
   studentGuardians,
   students,
   studentDocuments,
+  studentHealthProfiles,
+  studentImmunisations,
+  studentMedications,
+  studentTransfers,
   subjects,
   supportPlans,
   terms,
@@ -34,7 +39,7 @@ import { enrollStudent, nextRegNumber } from '../lib/enrollment.js';
 import { teacherClassIds } from '../lib/teacher-scope.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
-import { hasRole, isTeacherScoped, STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES } from '../lib/roles.js';
+import { hasRole, isTeacherScoped, STUDENT_WRITE_ROLES, STAFF_ROLES as ALL_STAFF_ROLES, ADMIN_ROLES } from '../lib/roles.js';
 import type { AppEnv } from '../types.js';
 
 export const studentsRoutes = new Hono<AppEnv>();
@@ -541,6 +546,337 @@ studentsRoutes.post('/:id/guardians/:guardianId/account', admin, async (c) => {
     .where(eq(guardians.id, guardian.id));
 
   return c.json({ linked: false, userId: user.id, tempPassword }, 201);
+});
+
+studentsRoutes.get('/:id/id-card', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const id = c.req.param('id');
+
+  const [profile] = await tx
+    .select({
+      id: students.id,
+      userId: users.id,
+      name: users.name,
+      regNumber: users.regNumber,
+      status: students.status,
+      photoUrl: students.photoUrl,
+      admissionDate: students.admissionDate,
+      classId: students.classId,
+      className: classes.name,
+      levelName: classLevels.name,
+    })
+    .from(students)
+    .innerJoin(users, eq(students.userId, users.id))
+    .leftJoin(classes, eq(students.classId, classes.id))
+    .leftJoin(classLevels, eq(classes.classLevelId, classLevels.id))
+    .where(and(eq(students.id, id), isNull(students.deletedAt)))
+    .limit(1);
+
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  if (isTeacherScoped(roles)) {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (!profile.classId || !classIds.includes(profile.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
+  if (!hasRole(roles, STAFF_ROLES)) {
+    let allowed = profile.userId === session.user.id;
+    if (!allowed && hasRole(roles, ['parent'])) {
+      const [link] = await tx
+        .select({ id: studentGuardians.id })
+        .from(studentGuardians)
+        .innerJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
+        .where(
+          and(eq(studentGuardians.studentId, id), eq(guardians.userId, session.user.id)),
+        )
+        .limit(1);
+      allowed = Boolean(link);
+    }
+    if (!allowed) return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const [school] = await tx
+    .select({
+      name: schools.name,
+      logoUrl: schools.logoUrl,
+      motto: schools.motto,
+      address: schools.address,
+      phone: schools.phone,
+    })
+    .from(schools)
+    .where(eq(schools.id, c.get('schoolId')!))
+    .limit(1);
+  const [term] = await tx
+    .select({ name: terms.name })
+    .from(terms)
+    .where(eq(terms.isCurrent, true))
+    .limit(1);
+
+  return c.json({ student: profile, school: school ?? null, term: term ?? null });
+});
+
+studentsRoutes.get('/:id/transfers', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const id = c.req.param('id');
+
+  const [profile] = await tx
+    .select({ id: students.id, userId: students.userId, classId: students.classId })
+    .from(students)
+    .where(and(eq(students.id, id), isNull(students.deletedAt)))
+    .limit(1);
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  if (isTeacherScoped(roles)) {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (!profile.classId || !classIds.includes(profile.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
+  if (!hasRole(roles, STAFF_ROLES)) {
+    let allowed = profile.userId === session.user.id;
+    if (!allowed && hasRole(roles, ['parent'])) {
+      const [link] = await tx
+        .select({ id: studentGuardians.id })
+        .from(studentGuardians)
+        .innerJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
+        .where(
+          and(eq(studentGuardians.studentId, id), eq(guardians.userId, session.user.id)),
+        )
+        .limit(1);
+      allowed = Boolean(link);
+    }
+    if (!allowed) return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const rows = await tx
+    .select()
+    .from(studentTransfers)
+    .where(eq(studentTransfers.studentId, id))
+    .orderBy(desc(studentTransfers.transferDate), desc(studentTransfers.createdAt));
+  return c.json(rows);
+});
+
+const transferInput = z.object({
+  direction: z.enum(['in', 'out']),
+  otherSchool: z.string().max(160).optional(),
+  transferDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().max(300).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+studentsRoutes.post(
+  '/:id/transfers',
+  requireRole(...STUDENT_WRITE_ROLES),
+  async (c) => {
+    const parsed = transferInput.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+    const tx = c.get('db');
+    const id = c.req.param('id');
+    const [profile] = await tx
+      .select({ id: students.id })
+      .from(students)
+      .where(and(eq(students.id, id), isNull(students.deletedAt)))
+      .limit(1);
+    if (!profile) return c.json({ error: 'Not found' }, 404);
+
+    const [row] = await tx
+      .insert(studentTransfers)
+      .values({
+        schoolId: c.get('schoolId')!,
+        studentId: id,
+        ...parsed.data,
+        createdBy: c.get('session')!.user.id,
+      })
+      .returning();
+    return c.json(row, 201);
+  },
+);
+
+studentsRoutes.delete('/transfers/:id', requireRole(...STUDENT_WRITE_ROLES), async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(studentTransfers)
+    .where(eq(studentTransfers.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+const healthProfileInput = z.object({
+  bloodGroup: z.string().max(10).optional(),
+  allergies: z.string().max(1000).optional(),
+  conditions: z.string().max(1000).optional(),
+  medicalAlert: z.string().max(500).optional(),
+  emergencyContactName: z.string().max(120).optional(),
+  emergencyContactPhone: z.string().max(40).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+const immunisationInput = z.object({
+  vaccine: z.string().min(1).max(120),
+  dateGiven: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+const medicationInput = z.object({
+  name: z.string().min(1).max(120),
+  dosage: z.string().max(120).optional(),
+  frequency: z.string().max(120).optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+const healthWrite = requireRole(...ADMIN_ROLES, 'nurse');
+
+studentsRoutes.get('/:id/health-records', async (c) => {
+  const tx = c.get('db');
+  const session = c.get('session')!;
+  const id = c.req.param('id');
+
+  const [profile] = await tx
+    .select({ id: students.id, userId: students.userId, classId: students.classId })
+    .from(students)
+    .where(and(eq(students.id, id), isNull(students.deletedAt)))
+    .limit(1);
+  if (!profile) return c.json({ error: 'Not found' }, 404);
+
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  if (isTeacherScoped(roles)) {
+    const classIds = await teacherClassIds(tx, session.user.id);
+    if (!profile.classId || !classIds.includes(profile.classId)) {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+  }
+  if (!hasRole(roles, STAFF_ROLES)) {
+    let allowed = profile.userId === session.user.id;
+    if (!allowed && hasRole(roles, ['parent'])) {
+      const [link] = await tx
+        .select({ id: studentGuardians.id })
+        .from(studentGuardians)
+        .innerJoin(guardians, eq(studentGuardians.guardianId, guardians.id))
+        .where(
+          and(eq(studentGuardians.studentId, id), eq(guardians.userId, session.user.id)),
+        )
+        .limit(1);
+      allowed = Boolean(link);
+    }
+    if (!allowed) return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const [[health], immunisations, medications] = await Promise.all([
+    tx.select().from(studentHealthProfiles).where(eq(studentHealthProfiles.studentId, id)),
+    tx
+      .select()
+      .from(studentImmunisations)
+      .where(eq(studentImmunisations.studentId, id))
+      .orderBy(desc(studentImmunisations.dateGiven)),
+    tx
+      .select()
+      .from(studentMedications)
+      .where(eq(studentMedications.studentId, id))
+      .orderBy(desc(studentMedications.createdAt)),
+  ]);
+
+  return c.json({ profile: health ?? null, immunisations, medications });
+});
+
+studentsRoutes.put('/:id/health-records', healthWrite, async (c) => {
+  const parsed = healthProfileInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const id = c.req.param('id');
+  const [student] = await tx
+    .select({ id: students.id })
+    .from(students)
+    .where(and(eq(students.id, id), isNull(students.deletedAt)))
+    .limit(1);
+  if (!student) return c.json({ error: 'Not found' }, 404);
+
+  const [row] = await tx
+    .insert(studentHealthProfiles)
+    .values({ schoolId: c.get('schoolId')!, studentId: id, ...parsed.data })
+    .onConflictDoUpdate({
+      target: studentHealthProfiles.studentId,
+      set: { ...parsed.data, updatedAt: new Date() },
+    })
+    .returning();
+  return c.json(row);
+});
+
+studentsRoutes.post('/:id/immunisations', healthWrite, async (c) => {
+  const parsed = immunisationInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .insert(studentImmunisations)
+    .values({
+      schoolId: c.get('schoolId')!,
+      studentId: c.req.param('id'),
+      ...parsed.data,
+    })
+    .returning();
+  return c.json(row, 201);
+});
+
+studentsRoutes.delete('/immunisations/:id', healthWrite, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(studentImmunisations)
+    .where(eq(studentImmunisations.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+studentsRoutes.post('/:id/medications', healthWrite, async (c) => {
+  const parsed = medicationInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .insert(studentMedications)
+    .values({
+      schoolId: c.get('schoolId')!,
+      studentId: c.req.param('id'),
+      ...parsed.data,
+    })
+    .returning();
+  return c.json(row, 201);
+});
+
+studentsRoutes.patch('/medications/:id', healthWrite, async (c) => {
+  const parsed = z
+    .object({ active: z.boolean() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(studentMedications)
+    .set({ active: parsed.data.active })
+    .where(eq(studentMedications.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
+});
+
+studentsRoutes.delete('/medications/:id', healthWrite, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(studentMedications)
+    .where(eq(studentMedications.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
 });
 
 studentsRoutes.get('/:id/statement', async (c) => {

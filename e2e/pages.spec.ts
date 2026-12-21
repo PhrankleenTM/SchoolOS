@@ -38,6 +38,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/admissions', /Admissions/],
     ['/admin/announcements', /Announcements/],
     ['/admin/students', /Students/],
+    ['/admin/alumni', /Alumni/],
     ['/admin/students/slips', /Student slips/],
     ['/admin/staff', /Staff/],
     ['/admin/attendance', /Attendance/],
@@ -49,6 +50,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/operations', /Operations/],
     ['/admin/communications', /Communications/],
     ['/admin/settings', /Settings/],
+    ['/admin/audit-log', /Audit log/],
     ['/account/password', /Change password/],
   ];
 

@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '../features/auth/login';
 import { useSetupStatus } from '../features/setup/use-setup';
 import { homeForRole, STAFF_ROLES, useSession } from '../lib/session';
+import { ROLE_GROUPS } from '../lib/roles';
 import { LoadingScreen, RequireAuth } from './guards';
 import { ExamShell } from './layouts/exam-shell';
 import { PortalShell } from './layouts/portal-shell';
@@ -51,6 +52,14 @@ const StudentProfilePage = lazy(() =>
     default: m.StudentProfilePage,
   })),
 );
+const StudentIdCardPage = lazy(() =>
+  import('../features/students/student-id-card-page').then((m) => ({
+    default: m.StudentIdCardPage,
+  })),
+);
+const AlumniPage = lazy(() =>
+  import('../features/students/alumni-page').then((m) => ({ default: m.AlumniPage })),
+);
 const StaffPage = lazy(() =>
   import('../features/staff/staff-page').then((m) => ({ default: m.StaffPage })),
 );
@@ -78,6 +87,9 @@ const ResultsPage = lazy(() =>
 const ReportCardPage = lazy(() =>
   import('../features/results/report-card-page').then((m) => ({ default: m.ReportCardPage })),
 );
+const TranscriptPage = lazy(() =>
+  import('../features/results/transcript-page').then((m) => ({ default: m.TranscriptPage })),
+);
 const FeesPage = lazy(() =>
   import('../features/fees/fees-page').then((m) => ({ default: m.FeesPage })),
 );
@@ -94,6 +106,9 @@ const ExamRoom = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
+);
+const AuditLogPage = lazy(() =>
+  import('../features/settings/audit-log-page').then((m) => ({ default: m.AuditLogPage })),
 );
 const CommunicationsPage = lazy(() =>
   import('../features/communications/communications-page').then((m) => ({
@@ -200,8 +215,11 @@ export function AppRouter() {
             <Route path="communications" element={<CommunicationsPage />} />
             <Route path="operations" element={<OperationsPage />} />
             <Route path="students" element={<StudentsPage />} />
+            <Route path="alumni" element={<AlumniPage />} />
             <Route path="students/slips" element={<StudentSlipsPage />} />
             <Route path="students/:id" element={<StudentProfilePage />} />
+            <Route path="students/:id/transcript" element={<TranscriptPage />} />
+            <Route path="students/:id/id-card" element={<StudentIdCardPage />} />
             <Route path="staff" element={<StaffPage />} />
             <Route path="staff/:id" element={<StaffProfilePage />} />
             <Route path="attendance" element={<AttendancePage />} />
@@ -220,6 +238,14 @@ export function AppRouter() {
               }
             />
             <Route path="settings" element={<SettingsPage />} />
+            <Route
+              path="audit-log"
+              element={
+                <RequireAuth roles={ROLE_GROUPS.admin}>
+                  <AuditLogPage />
+                </RequireAuth>
+              }
+            />
           </Route>
 
           <Route

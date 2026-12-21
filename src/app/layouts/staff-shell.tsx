@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquare,
   Receipt,
+  ScrollText,
   Settings,
   UserPlus,
   Users,
@@ -59,6 +60,12 @@ const menuGroups: NavGroup[] = [
     label: 'People',
     items: [
       { to: '/admin/students', label: 'Students', icon: Users, roles: ROLE_GROUPS.people },
+      {
+        to: '/admin/alumni',
+        label: 'Alumni',
+        icon: GraduationCap,
+        roles: ROLE_GROUPS.people,
+      },
       {
         to: '/admin/admissions',
         label: 'Admissions',
@@ -155,6 +162,12 @@ const menuGroups: NavGroup[] = [
         to: '/admin/settings',
         label: 'Settings',
         icon: Settings,
+        roles: ROLE_GROUPS.admin,
+      },
+      {
+        to: '/admin/audit-log',
+        label: 'Audit log',
+        icon: ScrollText,
         roles: ROLE_GROUPS.admin,
       },
       {

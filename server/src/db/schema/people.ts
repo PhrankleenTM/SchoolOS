@@ -178,3 +178,78 @@ export const studentDocuments = pgTable(
   },
   (t) => [index('student_documents_student_idx').on(t.studentId)],
 );
+
+export const studentTransfers = pgTable(
+  'student_transfers',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    direction: text('direction').notNull(),
+    otherSchool: text('other_school'),
+    transferDate: date('transfer_date').notNull(),
+    reason: text('reason'),
+    notes: text('notes'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('student_transfers_student_idx').on(t.studentId)],
+);
+
+export const studentHealthProfiles = pgTable(
+  'student_health_profiles',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    bloodGroup: text('blood_group'),
+    allergies: text('allergies'),
+    conditions: text('conditions'),
+    medicalAlert: text('medical_alert'),
+    emergencyContactName: text('emergency_contact_name'),
+    emergencyContactPhone: text('emergency_contact_phone'),
+    notes: text('notes'),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('student_health_profiles_student_idx').on(t.studentId)],
+);
+
+export const studentImmunisations = pgTable(
+  'student_immunisations',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    vaccine: text('vaccine').notNull(),
+    dateGiven: date('date_given'),
+    notes: text('notes'),
+    ...timestamps(),
+  },
+  (t) => [index('student_immunisations_student_idx').on(t.studentId)],
+);
+
+export const studentMedications = pgTable(
+  'student_medications',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    dosage: text('dosage'),
+    frequency: text('frequency'),
+    startDate: date('start_date'),
+    endDate: date('end_date'),
+    active: boolean('active').notNull().default(true),
+    notes: text('notes'),
+    ...timestamps(),
+  },
+  (t) => [index('student_medications_student_idx').on(t.studentId)],
+);

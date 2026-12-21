@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { apiFetch } from '../../lib/api';
+import { hasAnyRole, useSession } from '../../lib/session';
 import { cn } from '../../lib/cn';
 
 type Profile = {
@@ -187,6 +188,71 @@ type HealthRow = {
   visitedAt: string;
 };
 
+type TransferRow = {
+  id: string;
+  direction: 'in' | 'out';
+  otherSchool: string | null;
+  transferDate: string;
+  reason: string | null;
+  notes: string | null;
+  createdAt: string;
+};
+
+type HealthProfileRow = {
+  id: string;
+  bloodGroup: string | null;
+  allergies: string | null;
+  conditions: string | null;
+  medicalAlert: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  notes: string | null;
+};
+
+type ImmunisationRow = {
+  id: string;
+  vaccine: string;
+  dateGiven: string | null;
+  notes: string | null;
+};
+
+type MedicationRow = {
+  id: string;
+  name: string;
+  dosage: string | null;
+  frequency: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  active: boolean;
+  notes: string | null;
+};
+
+type HealthRecords = {
+  profile: HealthProfileRow | null;
+  immunisations: ImmunisationRow[];
+  medications: MedicationRow[];
+};
+
+const HEALTH_FIELDS = [
+  'bloodGroup',
+  'allergies',
+  'conditions',
+  'medicalAlert',
+  'emergencyContactName',
+  'emergencyContactPhone',
+  'notes',
+] as const;
+type HealthKey = (typeof HEALTH_FIELDS)[number];
+const HEALTH_LABELS: Record<HealthKey, string> = {
+  bloodGroup: 'Blood group',
+  allergies: 'Allergies',
+  conditions: 'Conditions',
+  medicalAlert: 'Medical alert',
+  emergencyContactName: 'Emergency contact',
+  emergencyContactPhone: 'Emergency phone',
+  notes: 'Notes',
+};
+
 type CounsellingRow = {
   id: string;
   topic: string;
@@ -273,6 +339,8 @@ const TABS = [
   'Tests & Exams',
   'Results',
   'Documents',
+  'Transfers',
+  'Health',
   'Support',
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -323,6 +391,7 @@ function StatusBadge({ status }: { status: string }) {
 export function StudentProfilePage() {
   const { id } = useParams();
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
   const [tab, setTab] = useState<Tab>('Overview');
   const [termId, setTermId] = useState('');
   const [guardianEmails, setGuardianEmails] = useState<Record<string, string>>({});
@@ -364,6 +433,27 @@ export function StudentProfilePage() {
     accommodations: '',
     reviewDate: '',
   });
+  const [transferForm, setTransferForm] = useState({
+    direction: 'out' as 'in' | 'out',
+    otherSchool: '',
+    transferDate: new Date().toISOString().slice(0, 10),
+    reason: '',
+    notes: '',
+  });
+  const [healthEdits, setHealthEdits] = useState<Record<string, string>>({});
+  const [immunisationForm, setImmunisationForm] = useState({
+    vaccine: '',
+    dateGiven: '',
+    notes: '',
+  });
+  const [medicationForm, setMedicationForm] = useState({
+    name: '',
+    dosage: '',
+    frequency: '',
+    startDate: '',
+    endDate: '',
+    notes: '',
+  });
 
   const terms = useQuery({
     queryKey: ['terms'],
@@ -384,6 +474,136 @@ export function StudentProfilePage() {
     queryFn: () =>
       apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
     enabled: Boolean(editForm),
+  });
+
+  const transfers = useQuery({
+    queryKey: ['transfers', id],
+    queryFn: () => apiFetch<TransferRow[]>(`/api/students/${id}/transfers`),
+    enabled: Boolean(id),
+  });
+
+  const addTransfer = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}/transfers`, {
+        method: 'POST',
+        body: JSON.stringify({
+          direction: transferForm.direction,
+          transferDate: transferForm.transferDate,
+          ...(transferForm.otherSchool ? { otherSchool: transferForm.otherSchool } : {}),
+          ...(transferForm.reason ? { reason: transferForm.reason } : {}),
+          ...(transferForm.notes ? { notes: transferForm.notes } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setTransferForm({
+        direction: 'out',
+        otherSchool: '',
+        transferDate: new Date().toISOString().slice(0, 10),
+        reason: '',
+        notes: '',
+      });
+      queryClient.invalidateQueries({ queryKey: ['transfers', id] });
+    },
+  });
+
+  const removeTransfer = useMutation({
+    mutationFn: (transferId: string) =>
+      apiFetch(`/api/students/transfers/${transferId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transfers', id] }),
+  });
+
+  const healthRecords = useQuery({
+    queryKey: ['health-records', id],
+    queryFn: () => apiFetch<HealthRecords>(`/api/students/${id}/health-records`),
+    enabled: Boolean(id),
+  });
+
+  const healthValue = (key: HealthKey): string =>
+    healthEdits[key] ?? (healthRecords.data?.profile?.[key] ?? '');
+
+  const saveHealth = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}/health-records`, {
+        method: 'PUT',
+        body: JSON.stringify(
+          Object.fromEntries(HEALTH_FIELDS.map((key) => [key, healthValue(key)])),
+        ),
+      });
+    },
+    onSuccess: () => {
+      setHealthEdits({});
+      queryClient.invalidateQueries({ queryKey: ['health-records', id] });
+    },
+  });
+
+  const addImmunisation = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}/immunisations`, {
+        method: 'POST',
+        body: JSON.stringify({
+          vaccine: immunisationForm.vaccine,
+          ...(immunisationForm.dateGiven ? { dateGiven: immunisationForm.dateGiven } : {}),
+          ...(immunisationForm.notes ? { notes: immunisationForm.notes } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setImmunisationForm({ vaccine: '', dateGiven: '', notes: '' });
+      queryClient.invalidateQueries({ queryKey: ['health-records', id] });
+    },
+  });
+
+  const removeImmunisation = useMutation({
+    mutationFn: (rowId: string) =>
+      apiFetch(`/api/students/immunisations/${rowId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['health-records', id] }),
+  });
+
+  const addMedication = useMutation({
+    mutationFn: () => {
+      if (!id) throw new Error('Missing student');
+      return apiFetch(`/api/students/${id}/medications`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: medicationForm.name,
+          ...(medicationForm.dosage ? { dosage: medicationForm.dosage } : {}),
+          ...(medicationForm.frequency ? { frequency: medicationForm.frequency } : {}),
+          ...(medicationForm.startDate ? { startDate: medicationForm.startDate } : {}),
+          ...(medicationForm.endDate ? { endDate: medicationForm.endDate } : {}),
+          ...(medicationForm.notes ? { notes: medicationForm.notes } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setMedicationForm({
+        name: '',
+        dosage: '',
+        frequency: '',
+        startDate: '',
+        endDate: '',
+        notes: '',
+      });
+      queryClient.invalidateQueries({ queryKey: ['health-records', id] });
+    },
+  });
+
+  const toggleMedication = useMutation({
+    mutationFn: ({ rowId, active }: { rowId: string; active: boolean }) =>
+      apiFetch(`/api/students/medications/${rowId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['health-records', id] }),
+  });
+
+  const removeMedication = useMutation({
+    mutationFn: (rowId: string) =>
+      apiFetch(`/api/students/medications/${rowId}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['health-records', id] }),
   });
 
   const updateStudent = useMutation({
@@ -538,6 +758,20 @@ export function StudentProfilePage() {
   const subjectIds = [...scoresBySubject.keys()];
 
   const examsTaken = exams.filter((exam) => exam.takenOnPlatform).length;
+  const canWriteRecords = hasAnyRole(session?.user, [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+    'registrar',
+  ]);
+  const canWriteHealth = hasAnyRole(session?.user, [
+    'super_admin',
+    'school_admin',
+    'principal',
+    'vice_principal',
+    'nurse',
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -570,20 +804,36 @@ export function StudentProfilePage() {
           </p>
         </div>
 
-        <select
-          aria-label="Term"
-          className="h-11 rounded-md border border-border bg-card px-3 text-sm"
-          value={effectiveTermId}
-          onChange={(event) => setTermId(event.target.value)}
-        >
-          <option value="">Current term</option>
-          {(terms.data ?? []).map((term) => (
-            <option key={term.id} value={term.id}>
-              {termLabel(term.name)}
-              {term.isCurrent ? ' (current)' : ''}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Term"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={effectiveTermId}
+            onChange={(event) => setTermId(event.target.value)}
+          >
+            <option value="">Current term</option>
+            {(terms.data ?? []).map((term) => (
+              <option key={term.id} value={term.id}>
+                {termLabel(term.name)}
+                {term.isCurrent ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+          <Link
+            to={`/admin/students/${id}/transcript`}
+            className="inline-flex h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted"
+          >
+            <FileText className="size-4" aria-hidden="true" />
+            Transcript
+          </Link>
+          <Link
+            to={`/admin/students/${id}/id-card`}
+            className="inline-flex h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted"
+          >
+            <GraduationCap className="size-4" aria-hidden="true" />
+            ID card
+          </Link>
+        </div>
       </div>
 
       <div
@@ -1562,6 +1812,371 @@ export function StudentProfilePage() {
             </form>
           </CardContent>
         </Card>
+      ) : null}
+
+      {tab === 'Transfers' ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Transfers</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {canWriteRecords ? (
+              <form
+                className="grid gap-3 sm:grid-cols-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  addTransfer.mutate();
+                }}
+              >
+                <select
+                  aria-label="Transfer direction"
+                  className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                  value={transferForm.direction}
+                  onChange={(event) =>
+                    setTransferForm({
+                      ...transferForm,
+                      direction: event.target.value as 'in' | 'out',
+                    })
+                  }
+                >
+                  <option value="out">Transfer out</option>
+                  <option value="in">Transfer in</option>
+                </select>
+                <Input
+                  aria-label="Transfer date"
+                  type="date"
+                  value={transferForm.transferDate}
+                  onChange={(event) =>
+                    setTransferForm({ ...transferForm, transferDate: event.target.value })
+                  }
+                  required
+                />
+                <Input
+                  aria-label="Other school"
+                  placeholder="Other school (optional)"
+                  value={transferForm.otherSchool}
+                  onChange={(event) =>
+                    setTransferForm({ ...transferForm, otherSchool: event.target.value })
+                  }
+                />
+                <Input
+                  aria-label="Transfer reason"
+                  placeholder="Reason (optional)"
+                  value={transferForm.reason}
+                  onChange={(event) =>
+                    setTransferForm({ ...transferForm, reason: event.target.value })
+                  }
+                />
+                <textarea
+                  aria-label="Transfer notes"
+                  placeholder="Notes (optional)"
+                  className="min-h-20 rounded-md border border-border bg-card p-3 text-sm sm:col-span-2"
+                  value={transferForm.notes}
+                  onChange={(event) =>
+                    setTransferForm({ ...transferForm, notes: event.target.value })
+                  }
+                />
+                <div className="sm:col-span-2">
+                  <Button type="submit" loading={addTransfer.isPending}>
+                    Add transfer record
+                  </Button>
+                  {addTransfer.error ? (
+                    <p role="alert" className="mt-2 text-sm text-destructive">
+                      {addTransfer.error instanceof Error
+                        ? addTransfer.error.message
+                        : 'Could not save the transfer'}
+                    </p>
+                  ) : null}
+                </div>
+              </form>
+            ) : null}
+
+            {(transfers.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No transfer records yet.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border text-sm">
+                {(transfers.data ?? []).map((row) => (
+                  <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                    <div>
+                      <p className="font-medium">
+                        {row.direction === 'in' ? 'Transfer in' : 'Transfer out'} ·{' '}
+                        {row.transferDate}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {[row.otherSchool, row.reason, row.notes]
+                          .filter(Boolean)
+                          .join(' · ') || '-'}
+                      </p>
+                    </div>
+                    {canWriteRecords ? (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete transfer record"
+                        onClick={() => removeTransfer.mutate(row.id)}
+                      >
+                        <Trash2 className="size-4" aria-hidden="true" />
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {tab === 'Health' ? (
+        <div className="flex flex-col gap-6">
+          {healthRecords.data?.profile?.medicalAlert ? (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
+            >
+              <strong className="text-destructive">Medical alert: </strong>
+              {healthRecords.data.profile.medicalAlert}
+            </div>
+          ) : null}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Health record</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {healthRecords.isLoading ? (
+                <p className="text-sm text-muted-foreground">Loading health record...</p>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {HEALTH_FIELDS.map((key) => (
+                      <div key={key} className="flex flex-col gap-1.5">
+                        <label className="text-sm font-medium" htmlFor={`health-${key}`}>
+                          {HEALTH_LABELS[key]}
+                        </label>
+                        <Input
+                          id={`health-${key}`}
+                          value={healthValue(key)}
+                          disabled={!canWriteHealth}
+                          onChange={(event) =>
+                            setHealthEdits({ ...healthEdits, [key]: event.target.value })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {canWriteHealth ? (
+                    <div>
+                      <Button onClick={() => saveHealth.mutate()} loading={saveHealth.isPending}>
+                        Save health record
+                      </Button>
+                      {saveHealth.error ? (
+                        <p role="alert" className="mt-2 text-sm text-destructive">
+                          Could not save the health record
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Immunisations</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {(healthRecords.data?.immunisations ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No immunisations recorded.</p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border text-sm">
+                  {(healthRecords.data?.immunisations ?? []).map((row) => (
+                    <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                      <div>
+                        <p className="font-medium">{row.vaccine}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {[row.dateGiven, row.notes].filter(Boolean).join(' · ') || '-'}
+                        </p>
+                      </div>
+                      {canWriteHealth ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${row.vaccine}`}
+                          onClick={() => removeImmunisation.mutate(row.id)}
+                        >
+                          <Trash2 className="size-4" aria-hidden="true" />
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {canWriteHealth ? (
+                <form
+                  className="grid gap-2 sm:grid-cols-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addImmunisation.mutate();
+                  }}
+                >
+                  <Input
+                    aria-label="Vaccine"
+                    placeholder="Vaccine"
+                    value={immunisationForm.vaccine}
+                    onChange={(event) =>
+                      setImmunisationForm({ ...immunisationForm, vaccine: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Date given"
+                    type="date"
+                    value={immunisationForm.dateGiven}
+                    onChange={(event) =>
+                      setImmunisationForm({ ...immunisationForm, dateGiven: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Immunisation notes"
+                    placeholder="Notes"
+                    className="sm:col-span-2"
+                    value={immunisationForm.notes}
+                    onChange={(event) =>
+                      setImmunisationForm({ ...immunisationForm, notes: event.target.value })
+                    }
+                  />
+                  <Button
+                    type="submit"
+                    className="sm:col-span-4"
+                    disabled={!immunisationForm.vaccine}
+                    loading={addImmunisation.isPending}
+                  >
+                    Add immunisation
+                  </Button>
+                </form>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Medications</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              {(healthRecords.data?.medications ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">No medications recorded.</p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border text-sm">
+                  {(healthRecords.data?.medications ?? []).map((row) => (
+                    <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                      <div>
+                        <p className="font-medium">
+                          {row.name}
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {row.active ? 'active' : 'stopped'}
+                          </span>
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {[row.dosage, row.frequency, row.startDate, row.endDate, row.notes]
+                            .filter(Boolean)
+                            .join(' · ') || '-'}
+                        </p>
+                      </div>
+                      {canWriteHealth ? (
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              toggleMedication.mutate({ rowId: row.id, active: !row.active })
+                            }
+                          >
+                            {row.active ? 'Stop' : 'Restart'}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete ${row.name}`}
+                            onClick={() => removeMedication.mutate(row.id)}
+                          >
+                            <Trash2 className="size-4" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {canWriteHealth ? (
+                <form
+                  className="grid gap-2 sm:grid-cols-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addMedication.mutate();
+                  }}
+                >
+                  <Input
+                    aria-label="Medication name"
+                    placeholder="Medication"
+                    value={medicationForm.name}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, name: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Dosage"
+                    placeholder="Dosage"
+                    value={medicationForm.dosage}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, dosage: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Frequency"
+                    placeholder="Frequency"
+                    value={medicationForm.frequency}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, frequency: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Start date"
+                    type="date"
+                    value={medicationForm.startDate}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, startDate: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="End date"
+                    type="date"
+                    value={medicationForm.endDate}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, endDate: event.target.value })
+                    }
+                  />
+                  <Input
+                    aria-label="Medication notes"
+                    placeholder="Notes"
+                    value={medicationForm.notes}
+                    onChange={(event) =>
+                      setMedicationForm({ ...medicationForm, notes: event.target.value })
+                    }
+                  />
+                  <Button
+                    type="submit"
+                    className="sm:col-span-3"
+                    disabled={!medicationForm.name}
+                    loading={addMedication.isPending}
+                  >
+                    Add medication
+                  </Button>
+                </form>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
 
       {tab === 'Support' ? (

@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (81 tables in domain files)
+    src/db/schema/            (82 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-81 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+82 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 Two-factor authentication
+- What changed: Added the Better Auth two-factor plugin with `users.two_factor_enabled`
+  and the `two_factors` table (migration 0031, RLS). Sign-in now handles the 2FA
+  challenge: after a correct password the login page asks for an authenticator code
+  (or a backup code) and verifies it before creating the session. The Change password
+  page has a two-factor card to set it up (password, secret and backup codes, then a
+  code to verify), disable it, and see the current state.
+- Verified live: 2FA was enabled for the principal (URI plus 10 backup codes) and
+  verified; after sign-out the next login returned `twoFactorRedirect` with the `totp`
+  method, a generated code created the session, and disabling it cleared the flag.
+  Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/auth.ts, server/db/migrations/0031_cynical_sabretooth.sql,
+  server/src/auth.ts, src/lib/session.ts, src/features/auth/login.tsx,
+  src/features/account/change-password-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 API keys and a read-only integration API
 - What changed: Added `api_keys` (migration 0030; only a SHA-256 hash and a short
   prefix are stored) with admin create/list/revoke endpoints and an API keys card in

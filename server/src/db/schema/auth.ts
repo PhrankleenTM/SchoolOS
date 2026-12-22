@@ -28,6 +28,7 @@ export const users = pgTable(
     role: userRole('role').notNull().default('student'),
     status: userStatus('status').notNull().default('active'),
     mustChangePassword: boolean('must_change_password').notNull().default(false),
+    twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     failedLoginAttempts: integer('failed_login_attempts').notNull().default(0),
     lockedUntil: timestamp('locked_until', { withTimezone: true }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
@@ -119,4 +120,22 @@ export const verifications = pgTable(
     ...timestamps(),
   },
   (t) => [index('verifications_identifier_idx').on(t.identifier)],
+);
+
+/** TOTP secrets and backup codes for the Better Auth two-factor plugin. */
+export const twoFactors = pgTable(
+  'two_factors',
+  {
+    id: idColumn(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    verified: boolean('verified').notNull().default(true),
+    failedVerificationCount: integer('failed_verification_count').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('two_factors_user_idx').on(t.userId)],
 );

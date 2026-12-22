@@ -10,7 +10,9 @@ import { LanguageSelect, useLanguage } from '../../lib/i18n';
 import { homeForRole, useConfig, useSession } from '../../lib/session';
 
 type LoginResponse = {
-  user: { id: string; role?: string | null; mustChangePassword?: boolean };
+  user?: { id: string; role?: string | null; mustChangePassword?: boolean };
+  twoFactorRedirect?: boolean;
+  twoFactorMethods?: string[];
 };
 
 export function LoginPage() {
@@ -24,6 +26,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [ssoError, setSsoError] = useState<string | null>(null);
   const [ssoPending, setSsoPending] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState(false);
+  const [code, setCode] = useState('');
+  const [backupMode, setBackupMode] = useState(false);
 
   const startSso = async (provider: 'google' | 'microsoft') => {
     setSsoError(null);
@@ -50,6 +55,11 @@ export function LoginPage() {
         body: JSON.stringify({ identifier, password }),
       }),
     onSuccess: async (data) => {
+      if (data.twoFactorRedirect) {
+        setChallenge(true);
+        return;
+      }
+      if (!data.user) return;
       await queryClient.invalidateQueries({ queryKey: ['session'] });
       navigate(
         data.user.mustChangePassword ? '/account/password' : homeForRole(data.user.role),
@@ -61,8 +71,95 @@ export function LoginPage() {
     },
   });
 
+  const verify = useMutation({
+    mutationFn: () =>
+      apiFetch(
+        `/api/auth/two-factor/${backupMode ? 'verify-backup-code' : 'verify-totp'}`,
+        { method: 'POST', body: JSON.stringify({ code }) },
+      ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['session'] });
+      navigate('/', { replace: true });
+    },
+  });
+
   if (!isLoading && session?.user) {
     return <Navigate to={homeForRole(session.user.role)} replace />;
+  }
+
+  if (challenge) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
+        <div className="animate-rise w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div className="mb-6">
+            <h1 className="mb-2">
+              <BrandLogo variant="stacked" className="h-16 w-auto" />
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              Two-factor authentication is on. Enter{' '}
+              {backupMode ? 'one of your backup codes' : 'the 6-digit code from your authenticator app'}.
+            </p>
+          </div>
+
+          <form
+            className="flex flex-col gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              verify.mutate();
+            }}
+          >
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium" htmlFor="two-factor-code">
+                {backupMode ? 'Backup code' : 'Authentication code'}
+              </label>
+              <Input
+                id="two-factor-code"
+                autoFocus
+                inputMode={backupMode ? 'text' : 'numeric'}
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+              />
+            </div>
+
+            {verify.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {verify.error instanceof ApiError
+                  ? verify.error.message
+                  : 'That code could not be verified'}
+              </p>
+            ) : null}
+
+            <Button type="submit" loading={verify.isPending} className="w-full">
+              Verify
+            </Button>
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <button
+                type="button"
+                className="text-primary underline"
+                onClick={() => {
+                  setBackupMode((value) => !value);
+                  setCode('');
+                }}
+              >
+                {backupMode ? 'Use an authenticator code' : 'Use a backup code'}
+              </button>
+              <button
+                type="button"
+                className="text-muted-foreground underline"
+                onClick={() => {
+                  setChallenge(false);
+                  setCode('');
+                }}
+              >
+                Back to sign in
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    );
   }
 
   return (

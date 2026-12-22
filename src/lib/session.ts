@@ -11,6 +11,7 @@ export type SessionUser = {
   roles?: string[] | null;
   regNumber?: string | null;
   mustChangePassword?: boolean;
+  twoFactorEnabled?: boolean;
 };
 
 export type SessionData = {

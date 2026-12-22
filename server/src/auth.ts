@@ -1,6 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { username } from 'better-auth/plugins';
+import { twoFactor, username } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { admin } from 'better-auth/plugins/admin';
 import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
@@ -80,6 +80,7 @@ export const auth = betterAuth({
       adminRoles: ['super_admin'],
       defaultRole: 'student',
     }),
+    twoFactor({ issuer: 'SchoolOS' }),
   ],
   emailAndPassword: {
     enabled: true,

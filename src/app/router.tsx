@@ -219,6 +219,11 @@ const PortalDiscussionsPage = lazyWithRetry(() =>
     default: m.PortalDiscussionsPage,
   })),
 );
+const PortalQuizzesPage = lazyWithRetry(() =>
+  import('../features/portal/quizzes-page').then((m) => ({
+    default: m.PortalQuizzesPage,
+  })),
+);
 
 function RootRedirect() {
   const { data: session, isLoading } = useSession();
@@ -353,6 +358,7 @@ export function AppRouter() {
             <Route path="conferences" element={<PortalConferencesPage />} />
             <Route path="materials" element={<PortalMaterialsPage />} />
             <Route path="discussions" element={<PortalDiscussionsPage />} />
+            <Route path="quizzes" element={<PortalQuizzesPage />} />
           </Route>
 
           <Route

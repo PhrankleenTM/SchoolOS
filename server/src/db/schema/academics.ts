@@ -352,3 +352,63 @@ export const discussionReplies = pgTable(
   },
   (t) => [index('discussion_replies_discussion_idx').on(t.discussionId)],
 );
+
+export const courseQuizzes = pgTable(
+  'course_quizzes',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description'),
+    published: boolean('published').notNull().default(false),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('course_quizzes_scope_idx').on(t.schoolId, t.classId, t.subjectId, t.termId)],
+);
+
+export const quizQuestions = pgTable(
+  'quiz_questions',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    quizId: uuid('quiz_id')
+      .notNull()
+      .references(() => courseQuizzes.id, { onDelete: 'cascade' }),
+    prompt: text('prompt').notNull(),
+    options: jsonb('options').$type<string[]>().notNull().default([]),
+    correctIndex: integer('correct_index').notNull().default(0),
+    orderIndex: integer('order_index').notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [index('quiz_questions_quiz_idx').on(t.quizId)],
+);
+
+export const quizAttempts = pgTable(
+  'quiz_attempts',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    quizId: uuid('quiz_id')
+      .notNull()
+      .references(() => courseQuizzes.id, { onDelete: 'cascade' }),
+    studentId: uuid('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    answers: jsonb('answers').$type<Record<string, number>>().notNull().default({}),
+    score: integer('score').notNull().default(0),
+    maxScore: integer('max_score').notNull().default(0),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('quiz_attempts_quiz_student_idx').on(t.quizId, t.studentId)],
+);

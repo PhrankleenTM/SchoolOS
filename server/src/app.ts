@@ -37,6 +37,7 @@ import { operationsRoutes } from './routes/operations.js';
 import { hrRoutes } from './routes/hr.js';
 import { platformRoutes } from './routes/platform.js';
 import { publicRoutes } from './routes/public.js';
+import { quizzesRoutes } from './routes/quizzes.js';
 import { remarksRoutes } from './routes/remarks.js';
 import { resultsRoutes } from './routes/results.js';
 import { settingsRoutes } from './routes/settings.js';
@@ -154,6 +155,7 @@ export function createApp() {
   app.route('/api/hr', hrRoutes);
   app.route('/api/platform', platformRoutes);
   app.route('/api/public', publicRoutes);
+  app.route('/api/quizzes', quizzesRoutes);
   app.route('/api/remarks', remarksRoutes);
   app.route('/api/settings', settingsRoutes);
   app.route('/api/results', resultsRoutes);

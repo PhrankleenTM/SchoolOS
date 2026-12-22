@@ -49,6 +49,7 @@ const navItems: {
   { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
   { to: '/portal/materials', label: 'nav.materials', icon: BookOpen },
   { to: '/portal/discussions', label: 'nav.discussions', icon: MessageSquare },
+  { to: '/portal/quizzes', label: 'nav.quizzes', icon: ClipboardCheck },
 ];
 
 const STORAGE_KEY = 'portal-sidebar-collapsed';

@@ -281,6 +281,13 @@
       "when": 1797953796366,
       "tag": "0039_good_shatterstar",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797963305302,
+      "tag": "0040_material_onslaught",
+      "breakpoints": true
     }
   ]
 }

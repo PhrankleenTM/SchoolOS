@@ -33,6 +33,7 @@ const PORTAL_ALLOWED = [
   /^\/api\/conferences\/bookings\/[^/]+$/,
   /^\/api\/materials\/me$/,
   /^\/api\/discussions\/me(\/|$)/,
+  /^\/api\/quizzes\/me(\/|$)/,
   /^\/api\/cbt\/available$/,
   /^\/api\/cbt\/exams\/[^/]+\/start$/,
   /^\/api\/cbt\/attempts(\/|$)/,

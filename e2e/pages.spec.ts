@@ -94,6 +94,7 @@ test('every student portal page loads', async ({ page }) => {
     ['/portal/conferences', /conferences/i],
     ['/portal/materials', /materials/i],
     ['/portal/discussions', /discussions/i],
+    ['/portal/quizzes', /quizzes/i],
   ];
 
   for (const [path, heading] of routes) {

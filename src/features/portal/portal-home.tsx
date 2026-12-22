@@ -31,6 +31,7 @@ const quickLinks: { to: string; label: MessageKey; icon: typeof Bus }[] = [
   { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
   { to: '/portal/materials', label: 'nav.materials', icon: BookOpen },
   { to: '/portal/discussions', label: 'nav.discussions', icon: MessageSquare },
+  { to: '/portal/quizzes', label: 'nav.quizzes', icon: ClipboardCheck },
 ];
 
 export function PortalHome() {

@@ -86,6 +86,12 @@ const messages = {
     yo: 'Ìjíròrò',
     ig: 'Mkparịta ụka',
   },
+  'nav.quizzes': {
+    en: 'Quizzes',
+    ha: 'Tambayoyi',
+    yo: 'Àwọn ìdánwò kúkúrú',
+    ig: 'Nnwale dị mkpirikpi',
+  },
   'portal.parent': {
     en: 'Parent portal',
     ha: 'Ƙofar iyaye',

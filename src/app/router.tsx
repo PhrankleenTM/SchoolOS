@@ -74,6 +74,11 @@ const LeavePage = lazy(() =>
 const PayrollPage = lazy(() =>
   import('../features/staff/payroll-page').then((m) => ({ default: m.PayrollPage })),
 );
+const AppraisalsPage = lazy(() =>
+  import('../features/staff/appraisals-page').then((m) => ({
+    default: m.AppraisalsPage,
+  })),
+);
 const AttendancePage = lazy(() =>
   import('../features/attendance/attendance-page').then((m) => ({ default: m.AttendancePage })),
 );
@@ -282,6 +287,7 @@ export function AppRouter() {
             <Route path="staff/:id" element={<StaffProfilePage />} />
             <Route path="leave" element={<LeavePage />} />
             <Route path="payroll" element={<PayrollPage />} />
+            <Route path="appraisals" element={<AppraisalsPage />} />
             <Route path="attendance" element={<AttendancePage />} />
             <Route path="assessments" element={<AssessmentsPage />} />
             <Route path="assignments" element={<AssignmentsPage />} />

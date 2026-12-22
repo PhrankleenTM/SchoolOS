@@ -1,4 +1,4 @@
-import { bigint, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
 import { idColumn, timestamps } from './columns.js';
 import { schoolIdColumn } from './school.js';
@@ -61,4 +61,25 @@ export const staffPayroll = pgTable(
     ...timestamps(),
   },
   (t) => [uniqueIndex('staff_payroll_period_user_idx').on(t.period, t.userId)],
+);
+
+export const staffAppraisals = pgTable(
+  'staff_appraisals',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    period: text('period').notNull(),
+    rating: integer('rating').notNull().default(3),
+    strengths: text('strengths'),
+    improvements: text('improvements'),
+    goals: text('goals'),
+    status: text('status').notNull().default('draft'),
+    reviewerId: uuid('reviewer_id').references(() => users.id, { onDelete: 'set null' }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('staff_appraisals_user_idx').on(t.userId)],
 );

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { staffContracts, staffLeave, staffPayroll, users } from '../db/schema/index.js';
+import { staffAppraisals, staffContracts, staffLeave, staffPayroll, users } from '../db/schema/index.js';
 import { ADMIN_ROLES, hasRole } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
@@ -322,6 +322,88 @@ hrRoutes.delete('/payroll/:id', requireRole(...ADMIN_ROLES), async (c) => {
     .delete(staffPayroll)
     .where(eq(staffPayroll.id, c.req.param('id')))
     .returning({ id: staffPayroll.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+const appraisalInput = z.object({
+  userId: z.string().uuid(),
+  period: z.string().trim().min(1).max(20),
+  rating: z.number().int().min(1).max(5),
+  strengths: z.string().max(2000).optional(),
+  improvements: z.string().max(2000).optional(),
+  goals: z.string().max(2000).optional(),
+});
+
+hrRoutes.get('/appraisals', async (c) => {
+  const session = c.get('session')!;
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  const isAdmin = hasRole(roles, ADMIN_ROLES);
+
+  const rows = await c
+    .get('db')
+    .select({
+      id: staffAppraisals.id,
+      userId: staffAppraisals.userId,
+      staffName: users.name,
+      period: staffAppraisals.period,
+      rating: staffAppraisals.rating,
+      strengths: staffAppraisals.strengths,
+      improvements: staffAppraisals.improvements,
+      goals: staffAppraisals.goals,
+      status: staffAppraisals.status,
+      reviewedAt: staffAppraisals.reviewedAt,
+    })
+    .from(staffAppraisals)
+    .innerJoin(users, eq(staffAppraisals.userId, users.id))
+    .where(isAdmin ? undefined : eq(staffAppraisals.userId, session.user.id))
+    .orderBy(desc(staffAppraisals.period), desc(staffAppraisals.reviewedAt));
+  return c.json(rows);
+});
+
+hrRoutes.post('/appraisals', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = appraisalInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .insert(staffAppraisals)
+    .values({
+      schoolId: c.get('schoolId')!,
+      ...parsed.data,
+      status: 'final',
+      reviewerId: c.get('session')!.user.id,
+      reviewedAt: new Date(),
+    })
+    .returning();
+  return c.json(row, 201);
+});
+
+hrRoutes.patch('/appraisals/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = appraisalInput.partial().safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(staffAppraisals)
+    .set({
+      ...parsed.data,
+      reviewerId: c.get('session')!.user.id,
+      reviewedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .where(eq(staffAppraisals.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
+});
+
+hrRoutes.delete('/appraisals/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(staffAppraisals)
+    .where(eq(staffAppraisals.id, c.req.param('id')))
+    .returning({ id: staffAppraisals.id });
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
 });

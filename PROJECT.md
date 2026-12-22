@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (92 tables in domain files)
+    src/db/schema/            (93 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-92 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+93 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,19 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Staff appraisals
+- What changed: Added `staff_appraisals` (migration 0038, RLS) with HR API list/create/
+  update/delete and an Appraisals page under People for admins. Each review records the
+  staff member, period, 1-5 rating, strengths, improvements and goals; staff can see
+  their own reviews, admins see and manage every review.
+- Verified live: an appraisal for Ada was created (rating 4), listed, and deleted.
+  Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/hr.ts,
+  server/db/migrations/0038_steep_hawkeye.sql, server/src/routes/hr.ts,
+  src/features/staff/appraisals-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Sidebar navigation with a collapsible rail
 - What changed: Replaced the horizontal navigation in both the staff app and the
   portal with a left sidebar. On desktop the sidebar collapses to an icon rail with a

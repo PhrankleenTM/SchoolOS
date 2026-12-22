@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { journalEntries, journalLines, ledgerAccounts, ledgerBudgets } from '../db/schema/index.js';
+import { bankAccounts, bankStatementLines, journalEntries, journalLines, ledgerAccounts, ledgerBudgets } from '../db/schema/index.js';
 import { FINANCE_ROLES } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
@@ -360,5 +360,206 @@ ledgerRoutes.get('/reports/profit-loss', finance, async (c) => {
       expenseKobo: expenseTotal,
       netKobo: incomeTotal - expenseTotal,
     },
+  });
+});
+
+const bankAccountInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  bankName: z.string().max(120).optional(),
+  accountNumber: z.string().max(40).optional(),
+  ledgerAccountId: z.string().uuid(),
+});
+
+ledgerRoutes.get('/bank-accounts', finance, async (c) => {
+  const rows = await c
+    .get('db')
+    .select({
+      id: bankAccounts.id,
+      name: bankAccounts.name,
+      bankName: bankAccounts.bankName,
+      accountNumber: bankAccounts.accountNumber,
+      ledgerAccountId: bankAccounts.ledgerAccountId,
+      ledgerCode: ledgerAccounts.code,
+      ledgerName: ledgerAccounts.name,
+    })
+    .from(bankAccounts)
+    .innerJoin(ledgerAccounts, eq(bankAccounts.ledgerAccountId, ledgerAccounts.id))
+    .orderBy(asc(bankAccounts.name));
+  return c.json(rows);
+});
+
+ledgerRoutes.post('/bank-accounts', finance, async (c) => {
+  const parsed = bankAccountInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [ledger] = await c
+    .get('db')
+    .select({ id: ledgerAccounts.id })
+    .from(ledgerAccounts)
+    .where(eq(ledgerAccounts.id, parsed.data.ledgerAccountId))
+    .limit(1);
+  if (!ledger) return c.json({ error: 'Ledger account not found' }, 404);
+
+  const [row] = await c
+    .get('db')
+    .insert(bankAccounts)
+    .values({ schoolId: c.get('schoolId')!, ...parsed.data })
+    .returning();
+  return c.json(row, 201);
+});
+
+ledgerRoutes.delete('/bank-accounts/:id', finance, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(bankAccounts)
+    .where(eq(bankAccounts.id, c.req.param('id')))
+    .returning({ id: bankAccounts.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+ledgerRoutes.get('/bank-accounts/:id/lines', finance, async (c) => {
+  const rows = await c
+    .get('db')
+    .select()
+    .from(bankStatementLines)
+    .where(eq(bankStatementLines.bankAccountId, c.req.param('id')))
+    .orderBy(desc(bankStatementLines.statementDate), desc(bankStatementLines.createdAt));
+  return c.json(rows);
+});
+
+ledgerRoutes.post('/bank-accounts/:id/lines', finance, async (c) => {
+  const parsed = z
+    .object({
+      statementDate: z.string().regex(datePattern),
+      description: z.string().trim().min(1).max(200),
+      amountKobo: z.number().int(),
+      reference: z.string().max(80).optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .insert(bankStatementLines)
+    .values({
+      schoolId: c.get('schoolId')!,
+      bankAccountId: c.req.param('id'),
+      ...parsed.data,
+    })
+    .returning();
+  return c.json(row, 201);
+});
+
+ledgerRoutes.patch('/bank-lines/:id', finance, async (c) => {
+  const parsed = z
+    .object({
+      journalEntryId: z.string().uuid().nullable().optional(),
+      reconciled: z.boolean().optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(bankStatementLines)
+    .set({
+      ...(parsed.data.journalEntryId !== undefined
+        ? { journalEntryId: parsed.data.journalEntryId }
+        : {}),
+      ...(parsed.data.reconciled !== undefined
+        ? { reconciledAt: parsed.data.reconciled ? new Date() : null }
+        : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(bankStatementLines.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
+});
+
+ledgerRoutes.delete('/bank-lines/:id', finance, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(bankStatementLines)
+    .where(eq(bankStatementLines.id, c.req.param('id')))
+    .returning({ id: bankStatementLines.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+ledgerRoutes.get('/bank-accounts/:id/candidates', finance, async (c) => {
+  const tx = c.get('db');
+  const [account] = await tx
+    .select({ ledgerAccountId: bankAccounts.ledgerAccountId })
+    .from(bankAccounts)
+    .where(eq(bankAccounts.id, c.req.param('id')))
+    .limit(1);
+  if (!account) return c.json({ error: 'Not found' }, 404);
+
+  const rows = await tx
+    .select({
+      entryId: journalEntries.id,
+      entryDate: journalEntries.entryDate,
+      description: journalEntries.description,
+      debitKobo: journalLines.debitKobo,
+      creditKobo: journalLines.creditKobo,
+    })
+    .from(journalLines)
+    .innerJoin(journalEntries, eq(journalLines.entryId, journalEntries.id))
+    .where(eq(journalLines.accountId, account.ledgerAccountId))
+    .orderBy(desc(journalEntries.entryDate))
+    .limit(100);
+
+  return c.json(
+    rows.map((row) => ({
+      entryId: row.entryId,
+      entryDate: row.entryDate,
+      description: row.description,
+      amountKobo: row.debitKobo - row.creditKobo,
+    })),
+  );
+});
+
+ledgerRoutes.get('/bank-accounts/:id/reconciliation', finance, async (c) => {
+  const tx = c.get('db');
+  const [account] = await tx
+    .select({
+      id: bankAccounts.id,
+      name: bankAccounts.name,
+      ledgerAccountId: bankAccounts.ledgerAccountId,
+    })
+    .from(bankAccounts)
+    .where(eq(bankAccounts.id, c.req.param('id')))
+    .limit(1);
+  if (!account) return c.json({ error: 'Not found' }, 404);
+
+  const ledgerRows = await tx
+    .select({ debitKobo: journalLines.debitKobo, creditKobo: journalLines.creditKobo })
+    .from(journalLines)
+    .where(eq(journalLines.accountId, account.ledgerAccountId));
+  const ledgerBalanceKobo = ledgerRows.reduce(
+    (sum, row) => sum + row.debitKobo - row.creditKobo,
+    0,
+  );
+
+  const statementRows = await tx
+    .select({
+      amountKobo: bankStatementLines.amountKobo,
+      reconciledAt: bankStatementLines.reconciledAt,
+    })
+    .from(bankStatementLines)
+    .where(eq(bankStatementLines.bankAccountId, account.id));
+  const statementBalanceKobo = statementRows.reduce((sum, row) => sum + row.amountKobo, 0);
+  const reconciledKobo = statementRows
+    .filter((row) => row.reconciledAt)
+    .reduce((sum, row) => sum + row.amountKobo, 0);
+
+  return c.json({
+    account,
+    ledgerBalanceKobo,
+    statementBalanceKobo,
+    reconciledKobo,
+    differenceKobo: ledgerBalanceKobo - statementBalanceKobo,
   });
 });

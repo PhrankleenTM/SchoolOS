@@ -1,4 +1,4 @@
-import { bigint, boolean, date, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, date, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
 import { idColumn, timestamps } from './columns.js';
 import { schoolIdColumn } from './school.js';
@@ -67,4 +67,41 @@ export const ledgerBudgets = pgTable(
     ...timestamps(),
   },
   (t) => [uniqueIndex('ledger_budgets_scope_idx').on(t.accountId, t.period)],
+);
+
+export const bankAccounts = pgTable(
+  'bank_accounts',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    ledgerAccountId: uuid('ledger_account_id')
+      .notNull()
+      .references(() => ledgerAccounts.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    bankName: text('bank_name'),
+    accountNumber: text('account_number'),
+    ...timestamps(),
+  },
+  (t) => [index('bank_accounts_school_idx').on(t.schoolId)],
+);
+
+export const bankStatementLines = pgTable(
+  'bank_statement_lines',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    bankAccountId: uuid('bank_account_id')
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: 'cascade' }),
+    statementDate: date('statement_date').notNull(),
+    description: text('description').notNull(),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull(),
+    reference: text('reference'),
+    journalEntryId: uuid('journal_entry_id').references(() => journalEntries.id, {
+      onDelete: 'set null',
+    }),
+    reconciledAt: timestamp('reconciled_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [index('bank_statement_lines_bank_idx').on(t.bankAccountId)],
 );

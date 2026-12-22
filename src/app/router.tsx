@@ -99,6 +99,9 @@ const FeesPage = lazy(() =>
 const LedgerPage = lazy(() =>
   import('../features/fees/ledger-page').then((m) => ({ default: m.LedgerPage })),
 );
+const BankPage = lazy(() =>
+  import('../features/fees/bank-page').then((m) => ({ default: m.BankPage })),
+);
 const DebtorStatementPage = lazy(() =>
   import('../features/fees/debtor-statement-page').then((m) => ({
     default: m.DebtorStatementPage,
@@ -276,6 +279,7 @@ export function AppRouter() {
             <Route path="results" element={<ResultsPage />} />
             <Route path="fees" element={<FeesPage />} />
             <Route path="ledger" element={<LedgerPage />} />
+            <Route path="bank" element={<BankPage />} />
             <Route path="fees/debtors/:studentId/statement" element={<DebtorStatementPage />} />
             <Route path="cbt" element={<CbtPage />} />
             <Route

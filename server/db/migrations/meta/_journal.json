@@ -225,6 +225,13 @@
       "when": 1797897940721,
       "tag": "0031_cynical_sabretooth",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797898944743,
+      "tag": "0032_aspiring_ultimatum",
+      "breakpoints": true
     }
   ]
 }

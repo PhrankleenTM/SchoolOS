@@ -19,6 +19,7 @@ import { auditRoutes } from './routes/audit.js';
 import { authRoutes } from './routes/auth.js';
 import { configRoutes } from './routes/config.js';
 import { cbtRoutes } from './routes/cbt.js';
+import { discussionsRoutes } from './routes/discussions.js';
 import { curriculumRoutes } from './routes/curriculum.js';
 import { communicationsRoutes } from './routes/communications.js';
 import { conferencesRoutes } from './routes/conferences.js';
@@ -134,6 +135,7 @@ export function createApp() {
   app.route('/api/attendance', attendanceRoutes);
   app.route('/api/audit-logs', auditRoutes);
   app.route('/api/cbt', cbtRoutes);
+  app.route('/api/discussions', discussionsRoutes);
   app.route('/api/curriculum', curriculumRoutes);
   app.route('/api/communications', communicationsRoutes);
   app.route('/api/conferences', conferencesRoutes);

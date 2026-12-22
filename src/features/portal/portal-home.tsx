@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BookOpen, Bus, CalendarCheck, CalendarClock, Check, ClipboardCheck, ClipboardList, Clock, FileText, HeartPulse, Receipt } from 'lucide-react';
+import { BookOpen, Bus, CalendarCheck, CalendarClock, Check, ClipboardCheck, ClipboardList, Clock, FileText, HeartPulse, MessageSquare, Receipt } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
@@ -30,6 +30,7 @@ const quickLinks: { to: string; label: MessageKey; icon: typeof Bus }[] = [
   { to: '/portal/surveys', label: 'nav.surveys', icon: ClipboardList },
   { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
   { to: '/portal/materials', label: 'nav.materials', icon: BookOpen },
+  { to: '/portal/discussions', label: 'nav.discussions', icon: MessageSquare },
 ];
 
 export function PortalHome() {

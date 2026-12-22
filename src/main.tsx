@@ -16,6 +16,11 @@ createRoot(root).render(
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('vite:preloadError', (event) => {
+    // A stale chunk after a deploy: reload to pick up the new files.
+    event.preventDefault();
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // The app still works online if the service worker cannot register.

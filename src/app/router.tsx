@@ -1,215 +1,222 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from '../features/auth/login';
 import { useSetupStatus } from '../features/setup/use-setup';
 import { homeForRole, STAFF_ROLES, useSession } from '../lib/session';
 import { ROLE_GROUPS } from '../lib/roles';
+import { lazyWithRetry } from '../lib/lazy-with-retry';
+import { ErrorBoundary } from '../components/error-boundary';
 import { LoadingScreen, RequireAuth } from './guards';
 import { ExamShell } from './layouts/exam-shell';
 import { PortalShell } from './layouts/portal-shell';
 import { StaffShell } from './layouts/staff-shell';
 
-const SetupWizard = lazy(() =>
+const SetupWizard = lazyWithRetry(() =>
   import('../features/setup/setup-wizard').then((m) => ({ default: m.SetupWizard })),
 );
-const AdminDashboard = lazy(() =>
+const AdminDashboard = lazyWithRetry(() =>
   import('../features/dashboard/admin-dashboard').then((m) => ({ default: m.AdminDashboard })),
 );
-const AnalyticsPage = lazy(() =>
+const AnalyticsPage = lazyWithRetry(() =>
   import('../features/analytics/analytics-page').then((m) => ({
     default: m.AnalyticsPage,
   })),
 );
-const AcademicsPage = lazy(() =>
+const AcademicsPage = lazyWithRetry(() =>
   import('../features/academics/academics-page').then((m) => ({ default: m.AcademicsPage })),
 );
-const AdmissionsPage = lazy(() =>
+const AdmissionsPage = lazyWithRetry(() =>
   import('../features/admissions/admissions-page').then((m) => ({
     default: m.AdmissionsPage,
   })),
 );
-const ApplyPage = lazy(() =>
+const ApplyPage = lazyWithRetry(() =>
   import('../features/admissions/apply-page').then((m) => ({ default: m.ApplyPage })),
 );
-const ChangePasswordPage = lazy(() =>
+const ChangePasswordPage = lazyWithRetry(() =>
   import('../features/account/change-password-page').then((m) => ({
     default: m.ChangePasswordPage,
   })),
 );
-const AnnouncementsPage = lazy(() =>
+const AnnouncementsPage = lazyWithRetry(() =>
   import('../features/announcements/announcements-page').then((m) => ({
     default: m.AnnouncementsPage,
   })),
 );
-const StudentsPage = lazy(() =>
+const StudentsPage = lazyWithRetry(() =>
   import('../features/students/students-page').then((m) => ({ default: m.StudentsPage })),
 );
-const StudentSlipsPage = lazy(() =>
+const StudentSlipsPage = lazyWithRetry(() =>
   import('../features/students/slips-page').then((m) => ({ default: m.StudentSlipsPage })),
 );
-const StudentProfilePage = lazy(() =>
+const StudentProfilePage = lazyWithRetry(() =>
   import('../features/students/student-profile-page').then((m) => ({
     default: m.StudentProfilePage,
   })),
 );
-const StudentIdCardPage = lazy(() =>
+const StudentIdCardPage = lazyWithRetry(() =>
   import('../features/students/student-id-card-page').then((m) => ({
     default: m.StudentIdCardPage,
   })),
 );
-const AlumniPage = lazy(() =>
+const AlumniPage = lazyWithRetry(() =>
   import('../features/students/alumni-page').then((m) => ({ default: m.AlumniPage })),
 );
-const StaffPage = lazy(() =>
+const StaffPage = lazyWithRetry(() =>
   import('../features/staff/staff-page').then((m) => ({ default: m.StaffPage })),
 );
-const StaffProfilePage = lazy(() =>
+const StaffProfilePage = lazyWithRetry(() =>
   import('../features/staff/staff-profile-page').then((m) => ({
     default: m.StaffProfilePage,
   })),
 );
-const LeavePage = lazy(() =>
+const LeavePage = lazyWithRetry(() =>
   import('../features/staff/leave-page').then((m) => ({ default: m.LeavePage })),
 );
-const PayrollPage = lazy(() =>
+const PayrollPage = lazyWithRetry(() =>
   import('../features/staff/payroll-page').then((m) => ({ default: m.PayrollPage })),
 );
-const AppraisalsPage = lazy(() =>
+const AppraisalsPage = lazyWithRetry(() =>
   import('../features/staff/appraisals-page').then((m) => ({
     default: m.AppraisalsPage,
   })),
 );
-const AttendancePage = lazy(() =>
+const AttendancePage = lazyWithRetry(() =>
   import('../features/attendance/attendance-page').then((m) => ({ default: m.AttendancePage })),
 );
-const AssessmentsPage = lazy(() =>
+const AssessmentsPage = lazyWithRetry(() =>
   import('../features/assessments/assessments-page').then((m) => ({
     default: m.AssessmentsPage,
   })),
 );
-const AssignmentsPage = lazy(() =>
+const AssignmentsPage = lazyWithRetry(() =>
   import('../features/assignments/assignments-page').then((m) => ({
     default: m.AssignmentsPage,
   })),
 );
-const ResultsPage = lazy(() =>
+const ResultsPage = lazyWithRetry(() =>
   import('../features/results/results-page').then((m) => ({ default: m.ResultsPage })),
 );
-const ReportCardPage = lazy(() =>
+const ReportCardPage = lazyWithRetry(() =>
   import('../features/results/report-card-page').then((m) => ({ default: m.ReportCardPage })),
 );
-const TranscriptPage = lazy(() =>
+const TranscriptPage = lazyWithRetry(() =>
   import('../features/results/transcript-page').then((m) => ({ default: m.TranscriptPage })),
 );
-const FeesPage = lazy(() =>
+const FeesPage = lazyWithRetry(() =>
   import('../features/fees/fees-page').then((m) => ({ default: m.FeesPage })),
 );
-const LedgerPage = lazy(() =>
+const LedgerPage = lazyWithRetry(() =>
   import('../features/fees/ledger-page').then((m) => ({ default: m.LedgerPage })),
 );
-const BankPage = lazy(() =>
+const BankPage = lazyWithRetry(() =>
   import('../features/fees/bank-page').then((m) => ({ default: m.BankPage })),
 );
-const DebtorStatementPage = lazy(() =>
+const DebtorStatementPage = lazyWithRetry(() =>
   import('../features/fees/debtor-statement-page').then((m) => ({
     default: m.DebtorStatementPage,
   })),
 );
-const CbtPage = lazy(() =>
+const CbtPage = lazyWithRetry(() =>
   import('../features/cbt/cbt-page').then((m) => ({ default: m.CbtPage })),
 );
-const ExamRoom = lazy(() =>
+const ExamRoom = lazyWithRetry(() =>
   import('../features/cbt/exam-room').then((m) => ({ default: m.ExamRoom })),
 );
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyWithRetry(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
-const AuditLogPage = lazy(() =>
+const AuditLogPage = lazyWithRetry(() =>
   import('../features/settings/audit-log-page').then((m) => ({ default: m.AuditLogPage })),
 );
-const ExportPage = lazy(() =>
+const ExportPage = lazyWithRetry(() =>
   import('../features/settings/export-page').then((m) => ({ default: m.ExportPage })),
 );
-const CommunicationsPage = lazy(() =>
+const CommunicationsPage = lazyWithRetry(() =>
   import('../features/communications/communications-page').then((m) => ({
     default: m.CommunicationsPage,
   })),
 );
-const ConsentPage = lazy(() =>
+const ConsentPage = lazyWithRetry(() =>
   import('../features/communications/consent-page').then((m) => ({
     default: m.ConsentPage,
   })),
 );
-const SurveysPage = lazy(() =>
+const SurveysPage = lazyWithRetry(() =>
   import('../features/communications/surveys-page').then((m) => ({
     default: m.SurveysPage,
   })),
 );
-const ConferencesPage = lazy(() =>
+const ConferencesPage = lazyWithRetry(() =>
   import('../features/communications/conferences-page').then((m) => ({
     default: m.ConferencesPage,
   })),
 );
-const OperationsPage = lazy(() =>
+const OperationsPage = lazyWithRetry(() =>
   import('../features/operations/operations-page').then((m) => ({
     default: m.OperationsPage,
   })),
 );
-const PlatformPage = lazy(() =>
+const PlatformPage = lazyWithRetry(() =>
   import('../features/platform/platform-page').then((m) => ({ default: m.PlatformPage })),
 );
-const PortalHome = lazy(() =>
+const PortalHome = lazyWithRetry(() =>
   import('../features/portal/portal-home').then((m) => ({ default: m.PortalHome })),
 );
-const PortalAttendancePage = lazy(() =>
+const PortalAttendancePage = lazyWithRetry(() =>
   import('../features/portal/attendance-page').then((m) => ({
     default: m.PortalAttendancePage,
   })),
 );
-const PortalResultsPage = lazy(() =>
+const PortalResultsPage = lazyWithRetry(() =>
   import('../features/portal/results-page').then((m) => ({ default: m.PortalResultsPage })),
 );
-const PortalFeesPage = lazy(() =>
+const PortalFeesPage = lazyWithRetry(() =>
   import('../features/portal/fees-page').then((m) => ({ default: m.PortalFeesPage })),
 );
-const PortalAssignmentsPage = lazy(() =>
+const PortalAssignmentsPage = lazyWithRetry(() =>
   import('../features/portal/assignments-page').then((m) => ({
     default: m.PortalAssignmentsPage,
   })),
 );
-const PortalTimetablePage = lazy(() =>
+const PortalTimetablePage = lazyWithRetry(() =>
   import('../features/portal/timetable-page').then((m) => ({
     default: m.PortalTimetablePage,
   })),
 );
-const PortalServicesPage = lazy(() =>
+const PortalServicesPage = lazyWithRetry(() =>
   import('../features/portal/services-page').then((m) => ({
     default: m.PortalServicesPage,
   })),
 );
-const PortalWellbeingPage = lazy(() =>
+const PortalWellbeingPage = lazyWithRetry(() =>
   import('../features/portal/wellbeing-page').then((m) => ({
     default: m.PortalWellbeingPage,
   })),
 );
-const PortalConsentPage = lazy(() =>
+const PortalConsentPage = lazyWithRetry(() =>
   import('../features/portal/consent-page').then((m) => ({
     default: m.PortalConsentPage,
   })),
 );
-const PortalSurveysPage = lazy(() =>
+const PortalSurveysPage = lazyWithRetry(() =>
   import('../features/portal/surveys-page').then((m) => ({
     default: m.PortalSurveysPage,
   })),
 );
-const PortalConferencesPage = lazy(() =>
+const PortalConferencesPage = lazyWithRetry(() =>
   import('../features/portal/conferences-page').then((m) => ({
     default: m.PortalConferencesPage,
   })),
 );
-const PortalMaterialsPage = lazy(() =>
+const PortalMaterialsPage = lazyWithRetry(() =>
   import('../features/portal/materials-page').then((m) => ({
     default: m.PortalMaterialsPage,
+  })),
+);
+const PortalDiscussionsPage = lazyWithRetry(() =>
+  import('../features/portal/discussions-page').then((m) => ({
+    default: m.PortalDiscussionsPage,
   })),
 );
 
@@ -253,7 +260,8 @@ function NotFound() {
 export function AppRouter() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<LoadingScreen />}>
+      <ErrorBoundary>
+        <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/apply" element={<ApplyPage />} />
@@ -344,6 +352,7 @@ export function AppRouter() {
             <Route path="surveys" element={<PortalSurveysPage />} />
             <Route path="conferences" element={<PortalConferencesPage />} />
             <Route path="materials" element={<PortalMaterialsPage />} />
+            <Route path="discussions" element={<PortalDiscussionsPage />} />
           </Route>
 
           <Route
@@ -378,7 +387,8 @@ export function AppRouter() {
           <Route path="/" element={<RootRedirect />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </Suspense>
+        </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

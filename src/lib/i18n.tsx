@@ -80,6 +80,12 @@ const messages = {
     yo: 'Àwọn ohun èlò ìkẹ́kọ̀ọ́',
     ig: 'Ihe ọmụmụ',
   },
+  'nav.discussions': {
+    en: 'Discussions',
+    ha: 'Tattaunawa',
+    yo: 'Ìjíròrò',
+    ig: 'Mkparịta ụka',
+  },
   'portal.parent': {
     en: 'Parent portal',
     ha: 'Ƙofar iyaye',

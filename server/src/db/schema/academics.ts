@@ -312,3 +312,43 @@ export const courseMaterials = pgTable(
     index('course_materials_scope_idx').on(t.schoolId, t.classId, t.subjectId, t.termId),
   ],
 );
+
+export const courseDiscussions = pgTable(
+  'course_discussions',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body'),
+    pinned: boolean('pinned').notNull().default(false),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('course_discussions_scope_idx').on(t.schoolId, t.classId, t.subjectId, t.termId),
+  ],
+);
+
+export const discussionReplies = pgTable(
+  'discussion_replies',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    discussionId: uuid('discussion_id')
+      .notNull()
+      .references(() => courseDiscussions.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [index('discussion_replies_discussion_idx').on(t.discussionId)],
+);

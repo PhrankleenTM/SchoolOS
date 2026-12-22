@@ -13,6 +13,9 @@ import * as schema from './db/schema/index.js';
 import { requestContext } from './request-context.js';
 
 const authPool = new Pool({ connectionString: env.DIRECT_DATABASE_URL, max: 5 });
+authPool.on('error', (error) => {
+  console.error('Auth database pool error', error);
+});
 export const authDb = drizzle(authPool, { schema });
 
 const ac = createAccessControl(defaultStatements);

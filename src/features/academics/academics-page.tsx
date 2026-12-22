@@ -38,6 +38,7 @@ const tabs = [
   { id: 'lessons', label: 'Lesson plans' },
   { id: 'curriculum', label: 'Curriculum' },
   { id: 'materials', label: 'Materials' },
+  { id: 'discussions', label: 'Discussions' },
   { id: 'promotion', label: 'Promotion' },
 ] as const;
 
@@ -1131,6 +1132,292 @@ function MaterialsTab() {
   );
 }
 
+type DiscussionRow = {
+  id: string;
+  classId: string;
+  className: string;
+  subjectId: string;
+  subjectName: string;
+  termId: string;
+  termName: string;
+  title: string;
+  body: string | null;
+  pinned: boolean;
+  creatorName: string | null;
+  createdAt: string;
+  replies: number;
+};
+type DiscussionReply = {
+  id: string;
+  body: string;
+  authorId: string | null;
+  authorName: string | null;
+  createdAt: string;
+};
+
+function DiscussionsTab() {
+  const queryClient = useQueryClient();
+  const [classId, setClassId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [form, setForm] = useState({ title: '', body: '' });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [reply, setReply] = useState('');
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () =>
+      apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const discussions = useQuery({
+    queryKey: ['discussions', classId, subjectId, effectiveTermId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (classId) params.set('classId', classId);
+      if (subjectId) params.set('subjectId', subjectId);
+      if (effectiveTermId) params.set('termId', effectiveTermId);
+      return apiFetch<DiscussionRow[]>(`/api/discussions?${params.toString()}`);
+    },
+  });
+  const detail = useQuery({
+    queryKey: ['discussion', openId],
+    queryFn: () =>
+      apiFetch<{ discussion: DiscussionRow; replies: DiscussionReply[] }>(
+        `/api/discussions/detail/${openId}`,
+      ),
+    enabled: Boolean(openId),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['discussions'] });
+    queryClient.invalidateQueries({ queryKey: ['discussion'] });
+  };
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/discussions', {
+        method: 'POST',
+        body: JSON.stringify({
+          classId,
+          subjectId,
+          termId: effectiveTermId,
+          title: form.title,
+          ...(form.body ? { body: form.body } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setForm({ title: '', body: '' });
+      refresh();
+    },
+  });
+
+  const addReply = useMutation({
+    mutationFn: () =>
+      apiFetch(`/api/discussions/${openId}/replies`, {
+        method: 'POST',
+        body: JSON.stringify({ body: reply }),
+      }),
+    onSuccess: () => {
+      setReply('');
+      refresh();
+    },
+  });
+
+  const removeDiscussion = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/discussions/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setOpenId(null);
+      refresh();
+    },
+  });
+
+  const removeReply = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/discussions/replies/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Class discussions</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <select
+            aria-label="Discussion class"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={classId}
+            onChange={(event) => setClassId(event.target.value)}
+          >
+            <option value="">Select class</option>
+            {(classes.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.levelName} {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Discussion subject"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={subjectId}
+            onChange={(event) => setSubjectId(event.target.value)}
+          >
+            <option value="">Select subject</option>
+            {(subjects.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Discussion term"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={effectiveTermId}
+            onChange={(event) => setTermId(event.target.value)}
+          >
+            {(terms.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name.charAt(0).toUpperCase() + row.name.slice(1)}
+                {row.isCurrent ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {classId && subjectId && effectiveTermId ? (
+          <form
+            className="flex flex-col gap-2 rounded-md border border-border p-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate();
+            }}
+          >
+            <Input
+              aria-label="Discussion title"
+              placeholder="Discussion title"
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+              required
+            />
+            <textarea
+              aria-label="Discussion body"
+              placeholder="Start the discussion (optional)"
+              className="min-h-16 rounded-md border border-border bg-card p-3 text-sm"
+              value={form.body}
+              onChange={(event) => setForm({ ...form, body: event.target.value })}
+            />
+            <div>
+              <Button type="submit" loading={create.isPending} disabled={!form.title}>
+                <Plus className="size-4" aria-hidden="true" />
+                Post discussion
+              </Button>
+              <ErrorText error={create.error} />
+            </div>
+          </form>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Select a class, subject and term to start a discussion.
+          </p>
+        )}
+
+        {(discussions.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No discussions for this selection.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {(discussions.data ?? []).map((row) => (
+              <li key={row.id} className="rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">
+                      {row.pinned ? '📌 ' : ''}
+                      {row.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.className} · {row.subjectName} · {row.termName}{' '}
+                      term · {row.creatorName ?? 'Staff'} · {row.replies} replies
+                    </p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                    >
+                      {openId === row.id ? 'Hide' : 'Open'}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Delete ${row.title}`}
+                      onClick={() => removeDiscussion.mutate(row.id)}
+                    >
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+
+                {openId === row.id ? (
+                  <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
+                    {row.body ? <p className="text-muted-foreground">{row.body}</p> : null}
+                    {(detail.data?.replies ?? []).map((entry) => (
+                      <div key={entry.id} className="rounded bg-muted px-3 py-2 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                              {entry.authorName ?? 'Staff'}
+                            </span>{' '}
+                            · {new Date(entry.createdAt).toLocaleDateString()}
+                          </p>
+                          <button
+                            type="button"
+                            aria-label="Delete reply"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() => removeReply.mutate(entry.id)}
+                          >
+                            <Trash2 className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <p className="mt-1">{entry.body}</p>
+                      </div>
+                    ))}
+                    <form
+                      className="flex gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        addReply.mutate();
+                      }}
+                    >
+                      <Input
+                        aria-label="Reply"
+                        placeholder="Write a reply"
+                        value={reply}
+                        onChange={(event) => setReply(event.target.value)}
+                      />
+                      <Button type="submit" disabled={!reply.trim()} loading={addReply.isPending}>
+                        Reply
+                      </Button>
+                    </form>
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AcademicsPage() {
   const [tab, setTab] = useState<TabId>('sessions');
 
@@ -1167,6 +1454,7 @@ export function AcademicsPage() {
       {tab === 'lessons' ? <LessonPlansTab /> : null}
       {tab === 'curriculum' ? <CurriculumTab /> : null}
       {tab === 'materials' ? <MaterialsTab /> : null}
+      {tab === 'discussions' ? <DiscussionsTab /> : null}
       {tab === 'promotion' ? <PromotionTab /> : null}
     </div>
   );

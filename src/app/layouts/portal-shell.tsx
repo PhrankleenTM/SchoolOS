@@ -12,6 +12,7 @@ import {
   Home,
   KeyRound,
   LogOut,
+  MessageSquare,
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
@@ -47,6 +48,7 @@ const navItems: {
   { to: '/portal/surveys', label: 'nav.surveys', icon: ClipboardList },
   { to: '/portal/conferences', label: 'nav.conferences', icon: CalendarClock },
   { to: '/portal/materials', label: 'nav.materials', icon: BookOpen },
+  { to: '/portal/discussions', label: 'nav.discussions', icon: MessageSquare },
 ];
 
 const STORAGE_KEY = 'portal-sidebar-collapsed';

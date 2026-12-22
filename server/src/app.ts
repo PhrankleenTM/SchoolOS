@@ -32,6 +32,7 @@ import { lessonsRoutes } from './routes/lessons.js';
 import { meRoutes } from './routes/me.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { operationsRoutes } from './routes/operations.js';
+import { hrRoutes } from './routes/hr.js';
 import { platformRoutes } from './routes/platform.js';
 import { publicRoutes } from './routes/public.js';
 import { remarksRoutes } from './routes/remarks.js';
@@ -146,6 +147,7 @@ export function createApp() {
   app.route('/api/applications', applicationsRoutes);
   app.route('/api/notifications', notificationsRoutes);
   app.route('/api/operations', operationsRoutes);
+  app.route('/api/hr', hrRoutes);
   app.route('/api/platform', platformRoutes);
   app.route('/api/public', publicRoutes);
   app.route('/api/remarks', remarksRoutes);

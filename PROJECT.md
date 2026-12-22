@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (85 tables in domain files)
+    src/db/schema/            (86 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-85 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+86 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Staff leave requests
+- What changed: Added `staff_leave` (migration 0033, RLS) with an HR API
+  (`GET/POST /api/hr/leave`, `PATCH /api/hr/leave/:id`, `DELETE /api/hr/leave/:id`) and a
+  Staff leave page under People. Staff apply for annual, sick, maternity, paternity,
+  emergency or other leave; principals, vice principals, school admins and super admins
+  see every request and approve or reject it; staff can cancel their own pending
+  request.
+- Verified live: Ada applied for two days of sick leave (pending), the principal saw it
+  and approved it with a note, Ada saw it as approved, and the test row was deleted.
+  Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/hr.ts, server/src/db/schema/index.ts,
+  server/db/migrations/0033_reflective_master_chief.sql, server/src/routes/hr.ts,
+  server/src/app.ts, src/features/staff/leave-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Double-entry finance ledger
 - What changed: Added `ledger_accounts`, `journal_entries` and `journal_lines`
   (migration 0032, RLS) with a Ledger page under Finance for finance roles. It has a

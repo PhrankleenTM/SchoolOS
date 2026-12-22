@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarCheck,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
   ClipboardCheck,
   ClipboardList,
@@ -78,6 +79,12 @@ const menuGroups: NavGroup[] = [
         roles: ROLE_GROUPS.admissions,
       },
       { to: '/admin/staff', label: 'Staff', icon: GraduationCap, roles: ROLE_GROUPS.admin },
+      {
+        to: '/admin/leave',
+        label: 'Staff leave',
+        icon: CalendarDays,
+        roles: ROLE_GROUPS.people,
+      },
     ],
   },
   {

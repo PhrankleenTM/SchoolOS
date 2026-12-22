@@ -37,6 +37,7 @@ const tabs = [
   { id: 'timetable', label: 'Timetable' },
   { id: 'lessons', label: 'Lesson plans' },
   { id: 'curriculum', label: 'Curriculum' },
+  { id: 'materials', label: 'Materials' },
   { id: 'promotion', label: 'Promotion' },
 ] as const;
 
@@ -888,6 +889,248 @@ function CurriculumTab() {
   );
 }
 
+type MaterialRow = {
+  id: string;
+  classId: string;
+  className: string;
+  levelName: string;
+  subjectId: string;
+  subjectName: string;
+  termId: string;
+  termName: string;
+  title: string;
+  body: string | null;
+  linkUrl: string | null;
+  kind: string;
+  published: boolean;
+  creatorName: string | null;
+  createdAt: string;
+};
+
+function MaterialsTab() {
+  const queryClient = useQueryClient();
+  const [classId, setClassId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [termId, setTermId] = useState('');
+  const [form, setForm] = useState({
+    title: '',
+    kind: 'note',
+    linkUrl: '',
+    body: '',
+    published: true,
+  });
+
+  const classes = useQuery({
+    queryKey: ['classes'],
+    queryFn: () =>
+      apiFetch<{ id: string; name: string; levelName: string }[]>('/api/academics/classes'),
+  });
+  const subjects = useQuery({
+    queryKey: ['subjects'],
+    queryFn: () => apiFetch<Subject[]>('/api/academics/subjects'),
+  });
+  const terms = useQuery({
+    queryKey: ['terms'],
+    queryFn: () => apiFetch<Term[]>('/api/academics/terms'),
+  });
+  const effectiveTermId =
+    termId || terms.data?.find((term) => term.isCurrent)?.id || terms.data?.[0]?.id || '';
+
+  const materials = useQuery({
+    queryKey: ['materials', classId, subjectId, effectiveTermId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (classId) params.set('classId', classId);
+      if (subjectId) params.set('subjectId', subjectId);
+      if (effectiveTermId) params.set('termId', effectiveTermId);
+      return apiFetch<MaterialRow[]>(`/api/materials?${params.toString()}`);
+    },
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['materials'] });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/materials', {
+        method: 'POST',
+        body: JSON.stringify({
+          classId,
+          subjectId,
+          termId: effectiveTermId,
+          title: form.title,
+          kind: form.kind,
+          published: form.published,
+          ...(form.body ? { body: form.body } : {}),
+          ...(form.linkUrl ? { linkUrl: form.linkUrl } : {}),
+        }),
+      }),
+    onSuccess: () => {
+      setForm({ title: '', kind: 'note', linkUrl: '', body: '', published: true });
+      refresh();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/materials/${id}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Learning materials</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-3">
+          <select
+            aria-label="Material class"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={classId}
+            onChange={(event) => setClassId(event.target.value)}
+          >
+            <option value="">Select class</option>
+            {(classes.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.levelName} {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Material subject"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={subjectId}
+            onChange={(event) => setSubjectId(event.target.value)}
+          >
+            <option value="">Select subject</option>
+            {(subjects.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Material term"
+            className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+            value={effectiveTermId}
+            onChange={(event) => setTermId(event.target.value)}
+          >
+            {(terms.data ?? []).map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name.charAt(0).toUpperCase() + row.name.slice(1)}
+                {row.isCurrent ? ' (current)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {classId && subjectId && effectiveTermId ? (
+          <form
+            className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              create.mutate();
+            }}
+          >
+            <Input
+              aria-label="Material title"
+              placeholder="Title"
+              value={form.title}
+              onChange={(event) => setForm({ ...form, title: event.target.value })}
+              required
+            />
+            <select
+              aria-label="Material kind"
+              className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+              value={form.kind}
+              onChange={(event) => setForm({ ...form, kind: event.target.value })}
+            >
+              <option value="note">Note</option>
+              <option value="link">Link</option>
+              <option value="video">Video</option>
+            </select>
+            <Input
+              aria-label="Material link"
+              placeholder="Link (optional)"
+              className="sm:col-span-2"
+              value={form.linkUrl}
+              onChange={(event) => setForm({ ...form, linkUrl: event.target.value })}
+            />
+            <textarea
+              aria-label="Material body"
+              placeholder="Notes or instructions (optional)"
+              className="min-h-20 rounded-md border border-border bg-card p-3 text-sm sm:col-span-2"
+              value={form.body}
+              onChange={(event) => setForm({ ...form, body: event.target.value })}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.published}
+                onChange={(event) => setForm({ ...form, published: event.target.checked })}
+              />
+              Visible to students
+            </label>
+            <div className="flex justify-end">
+              <Button type="submit" loading={create.isPending} disabled={!form.title}>
+                <Plus className="size-4" aria-hidden="true" />
+                Add material
+              </Button>
+            </div>
+            <ErrorText error={create.error} />
+          </form>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Select a class, subject and term to add materials.
+          </p>
+        )}
+
+        {(materials.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No materials for this selection.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {(materials.data ?? []).map((row) => (
+              <li key={row.id} className="rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{row.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {row.levelName} {row.className} · {row.subjectName} · {row.termName}{' '}
+                      term · {row.kind} · {row.published ? 'published' : 'hidden'}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Delete ${row.title}`}
+                    onClick={() => remove.mutate(row.id)}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+                {row.body ? (
+                  <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">
+                    {row.body}
+                  </p>
+                ) : null}
+                {row.linkUrl ? (
+                  <a
+                    href={row.linkUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-1 inline-block text-xs text-primary underline"
+                  >
+                    {row.linkUrl}
+                  </a>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function AcademicsPage() {
   const [tab, setTab] = useState<TabId>('sessions');
 
@@ -923,6 +1166,7 @@ export function AcademicsPage() {
       {tab === 'timetable' ? <TimetableTab /> : null}
       {tab === 'lessons' ? <LessonPlansTab /> : null}
       {tab === 'curriculum' ? <CurriculumTab /> : null}
+      {tab === 'materials' ? <MaterialsTab /> : null}
       {tab === 'promotion' ? <PromotionTab /> : null}
     </div>
   );

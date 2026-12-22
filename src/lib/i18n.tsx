@@ -74,6 +74,12 @@ const messages = {
   'nav.forms': { en: 'Forms', ha: 'Fom', yo: 'Fọ́ọ̀mù', ig: 'Fọm' },
   'nav.surveys': { en: 'Surveys', ha: 'Bincike', yo: 'Ìwádìí', ig: 'Nnyocha' },
   'nav.conferences': { en: 'Conferences', ha: 'Taro', yo: 'Ìpàdé', ig: 'Nzukọ' },
+  'nav.materials': {
+    en: 'Materials',
+    ha: 'Kayan karatu',
+    yo: 'Àwọn ohun èlò ìkẹ́kọ̀ọ́',
+    ig: 'Ihe ọmụmụ',
+  },
   'portal.parent': {
     en: 'Parent portal',
     ha: 'Ƙofar iyaye',

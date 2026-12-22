@@ -29,6 +29,7 @@ import { ledgerRoutes } from './routes/ledger.js';
 import { exportRoutes } from './routes/export.js';
 import { extRoutes } from './routes/ext.js';
 import { lessonsRoutes } from './routes/lessons.js';
+import { materialsRoutes } from './routes/materials.js';
 import { meRoutes } from './routes/me.js';
 import { notificationsRoutes } from './routes/notifications.js';
 import { operationsRoutes } from './routes/operations.js';
@@ -142,6 +143,7 @@ export function createApp() {
   app.route('/api/ledger', ledgerRoutes);
   app.route('/api/export', exportRoutes);
   app.route('/api/lessons', lessonsRoutes);
+  app.route('/api/materials', materialsRoutes);
   app.route('/api/announcements', announcementsRoutes);
   app.route('/api/alumni', alumniRoutes);
   app.route('/api/applications', applicationsRoutes);

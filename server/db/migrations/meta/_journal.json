@@ -253,6 +253,13 @@
       "when": 1797943735367,
       "tag": "0035_easy_reavers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797944831913,
+      "tag": "0036_ancient_nicolaos",
+      "breakpoints": true
     }
   ]
 }

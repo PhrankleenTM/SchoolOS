@@ -285,3 +285,30 @@ export const curriculumTopics = pgTable(
     index('curriculum_scope_idx').on(t.schoolId, t.classLevelId, t.subjectId, t.termId),
   ],
 );
+
+export const courseMaterials = pgTable(
+  'course_materials',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    classId: uuid('class_id')
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    subjectId: uuid('subject_id')
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'cascade' }),
+    termId: uuid('term_id')
+      .notNull()
+      .references(() => terms.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body'),
+    linkUrl: text('link_url'),
+    kind: text('kind').notNull().default('note'),
+    published: boolean('published').notNull().default(true),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    ...timestamps(),
+  },
+  (t) => [
+    index('course_materials_scope_idx').on(t.schoolId, t.classId, t.subjectId, t.termId),
+  ],
+);

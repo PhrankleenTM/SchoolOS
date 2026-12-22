@@ -199,6 +199,11 @@ const PortalConferencesPage = lazy(() =>
     default: m.PortalConferencesPage,
   })),
 );
+const PortalMaterialsPage = lazy(() =>
+  import('../features/portal/materials-page').then((m) => ({
+    default: m.PortalMaterialsPage,
+  })),
+);
 
 function RootRedirect() {
   const { data: session, isLoading } = useSession();
@@ -328,6 +333,7 @@ export function AppRouter() {
             <Route path="consent" element={<PortalConsentPage />} />
             <Route path="surveys" element={<PortalSurveysPage />} />
             <Route path="conferences" element={<PortalConferencesPage />} />
+            <Route path="materials" element={<PortalMaterialsPage />} />
           </Route>
 
           <Route

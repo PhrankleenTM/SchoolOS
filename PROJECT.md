@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (89 tables in domain files)
+    src/db/schema/            (90 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-89 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+90 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Learning materials
+- What changed: Added `course_materials` (migration 0036, RLS) with a Materials tab in
+  Academics (class, subject and term filters; notes, links or videos; published or
+  hidden; delete) and a Materials page in the portal where students and parents read
+  the published items for the child's class. Teachers are limited to their own classes.
+- Verified live: a visible material and one for another class were created; the student
+  saw only the one for their class; both were deleted. Typecheck, lint and all 21 e2e
+  tests pass.
+- Files touched: server/src/db/schema/academics.ts,
+  server/db/migrations/0036_ancient_nicolaos.sql, server/src/routes/materials.ts,
+  server/src/app.ts, server/src/middleware/tenant.ts,
+  src/features/academics/academics-page.tsx, src/features/portal/materials-page.tsx,
+  src/app/router.tsx, src/app/layouts/portal-shell.tsx,
+  src/features/portal/portal-home.tsx, src/lib/i18n.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Bank reconciliation
 - What changed: Added `bank_accounts` and `bank_statement_lines` (migration 0035, RLS)
   with a Bank reconciliation page under Finance. A bank account links to a ledger

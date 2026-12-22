@@ -76,11 +76,6 @@ export function AssessmentsPage() {
     queryKey: ['assessment-types'],
     queryFn: () => apiFetch<TypeRow[]>('/api/assessments/types'),
   });
-  const caTypes = (assessmentTypes.data ?? []).filter(
-    (type) =>
-      !type.isExam && type.classId === classId && type.termId === effectiveTermId,
-  );
-  const caTotal = caTypes.reduce((sum, type) => sum + type.maxScore, 0);
 
   // A teacher lands on a term they actually have assignments in.
   const defaultTermId = scoped
@@ -94,6 +89,11 @@ export function AssessmentsPage() {
     terms.data?.find((term) => term.isCurrent)?.id ||
     terms.data?.[0]?.id ||
     '';
+
+  const caTypes = (assessmentTypes.data ?? []).filter(
+    (type) => !type.isExam && type.classId === classId && type.termId === effectiveTermId,
+  );
+  const caTotal = caTypes.reduce((sum, type) => sum + type.maxScore, 0);
 
   const subjectOptions: SubjectRow[] = scoped
     ? [

@@ -381,6 +381,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Fix a blank Assessments screen when a CA matched the class
+- What changed: The Assessments page computed its CA list before `effectiveTermId`
+  was declared. The filter short-circuited for most classes, but once a class had a CA
+  component the comparison read the variable in its temporal dead zone and threw. The
+  CA list is now computed after the term is resolved. The new error boundary turned
+  the blank screen into an error page while this was diagnosed.
+- Verified: reproduced with SS2 A on the Assignments, Assessments, Results and
+  Students pages as the principal and as a teacher; after the fix all four load with
+  no page error. Typecheck, lint and the build pass.
+- Files touched: src/features/assessments/assessments-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Blank-screen recovery: error boundary and lazy retry
 - What changed: Every lazy page import now goes through `lazyWithRetry`, which retries
   once by reloading when a chunk fails to load (typical after a deploy or a dropped

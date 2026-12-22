@@ -192,7 +192,143 @@ export function SettingsPage() {
       </Card>
 
       <RemarkBankCard />
+      <ApiKeysCard />
     </div>
+  );
+}
+
+type ApiKeyRow = {
+  id: string;
+  name: string;
+  prefix: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+};
+
+function ApiKeysCard() {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [newKey, setNewKey] = useState<string | null>(null);
+
+  const keys = useQuery({
+    queryKey: ['api-keys'],
+    queryFn: () => apiFetch<ApiKeyRow[]>('/api/api-keys'),
+  });
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch<{ key: string }>('/api/api-keys', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      }),
+    onSuccess: (data) => {
+      setNewKey(data.key);
+      setName('');
+      queryClient.invalidateQueries({ queryKey: ['api-keys'] });
+    },
+  });
+
+  const revoke = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/api-keys/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['api-keys'] }),
+  });
+
+  const day = (value?: string | null) =>
+    value ? new Date(value).toLocaleDateString('en-NG', { dateStyle: 'medium' }) : '-';
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>API keys</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          Read-only access for integrations: send the key as{' '}
+          <code className="font-mono text-xs">Authorization: Bearer &lt;key&gt;</code> to{' '}
+          <code className="font-mono text-xs">/api/ext/students</code>,{' '}
+          <code className="font-mono text-xs">/api/ext/classes</code> or{' '}
+          <code className="font-mono text-xs">/api/ext/results</code>.
+        </p>
+
+        {newKey ? (
+          <div className="rounded-md border border-primary/40 bg-primary/5 p-3 text-sm">
+            <p className="font-medium">Copy this key now. It is shown once.</p>
+            <p className="mt-1 break-all font-mono text-xs">{newKey}</p>
+            <Button
+              variant="ghost"
+              className="mt-1 h-8 px-2 text-xs"
+              onClick={() => setNewKey(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        ) : null}
+
+        {(keys.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No API keys yet.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-border text-sm">
+            {(keys.data ?? []).map((row) => (
+              <li key={row.id} className="flex items-start justify-between gap-2 py-2">
+                <div>
+                  <p className="font-medium">
+                    {row.name}
+                    {row.revokedAt ? (
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">
+                        revoked
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {row.prefix}... · created {day(row.createdAt)} · last used{' '}
+                    {day(row.lastUsedAt)}
+                  </p>
+                </div>
+                {row.revokedAt ? null : (
+                  <Button
+                    variant="ghost"
+                    className="h-9 px-3 text-xs"
+                    onClick={() => revoke.mutate(row.id)}
+                    loading={revoke.isPending}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.mutate();
+          }}
+        >
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium" htmlFor="api-key-name">
+              Key name
+            </label>
+            <Input
+              id="api-key-name"
+              placeholder="e.g. Report integration"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <Button type="submit" disabled={name.trim().length < 2} loading={create.isPending}>
+            Create key
+          </Button>
+          {create.error ? (
+            <p role="alert" className="w-full text-sm text-destructive">
+              {create.error instanceof ApiError ? create.error.message : 'Could not create'}
+            </p>
+          ) : null}
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

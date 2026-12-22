@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (80 tables in domain files)
+    src/db/schema/            (81 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-80 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+81 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,22 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-21 API keys and a read-only integration API
+- What changed: Added `api_keys` (migration 0030; only a SHA-256 hash and a short
+  prefix are stored) with admin create/list/revoke endpoints and an API keys card in
+  Settings that shows the full key once. Added a read-only external API under
+  `/api/ext` (students, classes, results) authenticated with
+  `Authorization: Bearer <key>` or `X-API-Key`; the key's school becomes the tenant
+  and `last_used_at` is updated on each call.
+- Verified live: a key was created, listed, used to read 25 students, 9 classes and
+  results, then revoked, after which the same key returned 401. The test key was
+  removed. Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/system.ts,
+  server/db/migrations/0030_zippy_valeria_richards.sql, server/src/routes/api-keys.ts,
+  server/src/routes/ext.ts, server/src/middleware/api-key.ts, server/src/lib/api-key.ts,
+  server/src/app.ts, src/features/settings/settings-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-21 Platform batch: sessions, data export, PWA shell
 - What changed: Added active-session management (`GET /api/account/sessions`,
   `DELETE /api/account/sessions/:id`) with a sessions card on the Change password page

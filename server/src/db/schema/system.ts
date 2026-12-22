@@ -255,3 +255,22 @@ export const conferenceBookings = pgTable(
     index('conference_bookings_slot_idx').on(t.slotId),
   ],
 );
+
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    name: text('name').notNull(),
+    prefix: text('prefix').notNull(),
+    keyHash: text('key_hash').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('api_keys_hash_idx').on(t.keyHash),
+    index('api_keys_school_idx').on(t.schoolId),
+  ],
+);

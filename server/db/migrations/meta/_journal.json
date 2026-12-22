@@ -260,6 +260,13 @@
       "when": 1797944831913,
       "tag": "0036_ancient_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797951419049,
+      "tag": "0037_nebulous_calypso",
+      "breakpoints": true
     }
   ]
 }

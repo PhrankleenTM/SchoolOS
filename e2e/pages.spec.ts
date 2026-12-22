@@ -42,6 +42,7 @@ test('every staff page loads', async ({ page }) => {
     ['/admin/students/slips', /Student slips/],
     ['/admin/staff', /Staff/],
     ['/admin/leave', /Staff leave/],
+    ['/admin/payroll', /Payroll/],
     ['/admin/attendance', /Attendance/],
     ['/admin/assessments', /Assessments/],
     ['/admin/results', /Results/],

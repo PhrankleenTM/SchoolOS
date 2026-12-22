@@ -1,7 +1,7 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { staffLeave, users } from '../db/schema/index.js';
+import { staffContracts, staffLeave, staffPayroll, users } from '../db/schema/index.js';
 import { ADMIN_ROLES, hasRole } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
@@ -119,5 +119,209 @@ hrRoutes.delete('/leave/:id', async (c) => {
   }
 
   await tx.delete(staffLeave).where(eq(staffLeave.id, row.id));
+  return c.json({ ok: true });
+});
+
+const contractInput = z.object({
+  userId: z.string().uuid(),
+  title: z.string().trim().min(2).max(120),
+  startDate: z.string().regex(datePattern),
+  endDate: z.string().regex(datePattern).optional(),
+  salaryKobo: z.number().int().min(0),
+  notes: z.string().max(2000).optional(),
+});
+
+hrRoutes.get('/contracts', async (c) => {
+  const session = c.get('session')!;
+  const roles = c.get('roles') ?? session.user.role ?? '';
+  const isAdmin = hasRole(roles, ADMIN_ROLES);
+
+  const rows = await c
+    .get('db')
+    .select({
+      id: staffContracts.id,
+      userId: staffContracts.userId,
+      staffName: users.name,
+      title: staffContracts.title,
+      startDate: staffContracts.startDate,
+      endDate: staffContracts.endDate,
+      salaryKobo: staffContracts.salaryKobo,
+      status: staffContracts.status,
+      notes: staffContracts.notes,
+    })
+    .from(staffContracts)
+    .innerJoin(users, eq(staffContracts.userId, users.id))
+    .where(isAdmin ? undefined : eq(staffContracts.userId, session.user.id))
+    .orderBy(desc(staffContracts.startDate));
+  return c.json(rows);
+});
+
+hrRoutes.post('/contracts', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = contractInput.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+  if (parsed.data.endDate && parsed.data.endDate < parsed.data.startDate) {
+    return c.json({ error: 'The end date cannot be before the start date' }, 400);
+  }
+
+  const [row] = await c
+    .get('db')
+    .insert(staffContracts)
+    .values({ schoolId: c.get('schoolId')!, ...parsed.data })
+    .returning();
+  return c.json(row, 201);
+});
+
+hrRoutes.patch('/contracts/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = z
+    .object({
+      title: z.string().trim().min(2).max(120).optional(),
+      endDate: z.string().regex(datePattern).nullable().optional(),
+      salaryKobo: z.number().int().min(0).optional(),
+      status: z.enum(['active', 'ended']).optional(),
+      notes: z.string().max(2000).optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(staffContracts)
+    .set({ ...parsed.data, updatedAt: new Date() })
+    .where(eq(staffContracts.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
+});
+
+hrRoutes.delete('/contracts/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(staffContracts)
+    .where(eq(staffContracts.id, c.req.param('id')))
+    .returning({ id: staffContracts.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+const periodPattern = /^\d{4}-\d{2}$/;
+
+function periodBounds(period: string) {
+  const [year, month] = period.split('-').map(Number);
+  const start = `${period}-01`;
+  const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return { start, end };
+}
+
+hrRoutes.get('/payroll', requireRole(...ADMIN_ROLES), async (c) => {
+  const period = c.req.query('period');
+  const rows = await c
+    .get('db')
+    .select({
+      id: staffPayroll.id,
+      userId: staffPayroll.userId,
+      staffName: users.name,
+      period: staffPayroll.period,
+      grossKobo: staffPayroll.grossKobo,
+      deductionsKobo: staffPayroll.deductionsKobo,
+      netKobo: staffPayroll.netKobo,
+      status: staffPayroll.status,
+      paidAt: staffPayroll.paidAt,
+    })
+    .from(staffPayroll)
+    .innerJoin(users, eq(staffPayroll.userId, users.id))
+    .where(period ? eq(staffPayroll.period, period) : undefined)
+    .orderBy(desc(staffPayroll.period), asc(users.name));
+  return c.json(rows);
+});
+
+hrRoutes.post('/payroll/generate', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = z
+    .object({ period: z.string().regex(periodPattern) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Enter a period like 2026-12' }, 400);
+
+  const { period } = parsed.data;
+  const { start, end } = periodBounds(period);
+  const tx = c.get('db');
+  const schoolId = c.get('schoolId')!;
+
+  const contracts = await tx
+    .select()
+    .from(staffContracts)
+    .where(
+      and(
+        eq(staffContracts.status, 'active'),
+        lte(staffContracts.startDate, end),
+        or(isNull(staffContracts.endDate), gte(staffContracts.endDate, start)),
+      ),
+    )
+    .orderBy(desc(staffContracts.startDate));
+
+  const latest = new Map<string, (typeof contracts)[number]>();
+  for (const contract of contracts) {
+    if (!latest.has(contract.userId)) latest.set(contract.userId, contract);
+  }
+
+  let created = 0;
+  for (const contract of latest.values()) {
+    const [row] = await tx
+      .insert(staffPayroll)
+      .values({
+        schoolId,
+        userId: contract.userId,
+        period,
+        grossKobo: contract.salaryKobo,
+        deductionsKobo: 0,
+        netKobo: contract.salaryKobo,
+      })
+      .onConflictDoNothing()
+      .returning({ id: staffPayroll.id });
+    if (row) created += 1;
+  }
+
+  return c.json({ period, created, skipped: latest.size - created });
+});
+
+hrRoutes.patch('/payroll/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const parsed = z
+    .object({
+      deductionsKobo: z.number().int().min(0).optional(),
+      status: z.enum(['draft', 'paid']).optional(),
+      notes: z.string().max(2000).optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const tx = c.get('db');
+  const [existing] = await tx
+    .select()
+    .from(staffPayroll)
+    .where(eq(staffPayroll.id, c.req.param('id')))
+    .limit(1);
+  if (!existing) return c.json({ error: 'Not found' }, 404);
+
+  const deductions = parsed.data.deductionsKobo ?? existing.deductionsKobo;
+  const [row] = await tx
+    .update(staffPayroll)
+    .set({
+      ...parsed.data,
+      deductionsKobo: deductions,
+      netKobo: existing.grossKobo - deductions,
+      ...(parsed.data.status === 'paid' ? { paidAt: new Date() } : {}),
+      ...(parsed.data.status === 'draft' ? { paidAt: null } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(staffPayroll.id, existing.id))
+    .returning();
+  return c.json(row);
+});
+
+hrRoutes.delete('/payroll/:id', requireRole(...ADMIN_ROLES), async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(staffPayroll)
+    .where(eq(staffPayroll.id, c.req.param('id')))
+    .returning({ id: staffPayroll.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
 });

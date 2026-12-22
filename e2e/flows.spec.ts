@@ -8,9 +8,8 @@ async function staffLogin(page: Page) {
   await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible({ timeout: 30_000 });
 }
 
-async function openSection(page: Page, group: string, item: string) {
-  await page.getByRole('button', { name: group, exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+async function openSection(page: Page, _group: string, item: string) {
+  await page.getByRole('link', { name: item, exact: true }).click();
 }
 
 test('staff can open a student profile and move through its tabs', async ({ page }) => {

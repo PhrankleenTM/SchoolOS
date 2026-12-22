@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (90 tables in domain files)
+    src/db/schema/            (92 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-90 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+92 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,34 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Sidebar navigation with a collapsible rail
+- What changed: Replaced the horizontal navigation in both the staff app and the
+  portal with a left sidebar. On desktop the sidebar collapses to an icon rail with a
+  PanelLeftClose/PanelLeftOpen toggle (remembered in localStorage); on mobile it is an
+  off-canvas drawer opened with PanelLeft and closed by the overlay or X. Menu groups
+  are sidebar sections, account actions (language, change password, sign out) sit at
+  the bottom, and the staff sidebar shows the signed-in user's roles.
+- Verified: typecheck, lint and all 21 e2e tests pass (nav tests updated to links);
+  checked screenshots of the expanded and collapsed staff sidebar and the student
+  portal at 1280px.
+- Files touched: src/app/layouts/staff-shell.tsx, src/app/layouts/portal-shell.tsx,
+  e2e/flows.spec.ts, e2e/roles.spec.ts, e2e/smoke.spec.ts, PROJECT.md
+- Approved by owner: yes
+
+### 2026-12-22 Staff contracts and payroll
+- What changed: Added `staff_contracts` and `staff_payroll` (migration 0037, RLS) with a
+  Payroll page under People for admins: manage contracts (staff, title, dates, monthly
+  salary, end, delete), generate monthly slips from active contracts for a period, edit
+  deductions, mark paid or reopen, delete, and see gross/deduction/net totals.
+- Verified live: a contract was created for Ada, December slips were generated, a
+  deduction was applied (net recalculated) and the slip marked paid; the slip and
+  contract were removed. Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/hr.ts,
+  server/db/migrations/0037_nebulous_calypso.sql, server/src/routes/hr.ts,
+  src/features/staff/payroll-page.tsx, src/app/router.tsx,
+  src/app/layouts/staff-shell.tsx, e2e/pages.spec.ts, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Learning materials
 - What changed: Added `course_materials` (migration 0036, RLS) with a Materials tab in
   Academics (class, subject and term filters; notes, links or videos; published or

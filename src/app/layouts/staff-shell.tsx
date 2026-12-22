@@ -7,32 +7,34 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
-  ChevronDown,
   ClipboardCheck,
   ClipboardList,
   Download,
   FileText,
   GraduationCap,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   Layers,
-  Landmark,
   LogOut,
   Megaphone,
-  Menu,
   MessageSquare,
+  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Receipt,
   Scale,
   ScrollText,
   Settings,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Button } from '../../components/ui/button';
 import { AppHeaderLogo } from '../../components/brand';
+import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/cn';
 import { LanguageSelect } from '../../lib/i18n';
 import { ROLE_GROUPS, roleLabel } from '../../lib/roles';
@@ -85,6 +87,12 @@ const menuGroups: NavGroup[] = [
         label: 'Staff leave',
         icon: CalendarDays,
         roles: ROLE_GROUPS.people,
+      },
+      {
+        to: '/admin/payroll',
+        label: 'Payroll',
+        icon: Wallet,
+        roles: ROLE_GROUPS.admin,
       },
     ],
   },
@@ -230,9 +238,17 @@ const menuGroups: NavGroup[] = [
   },
 ];
 
+const STORAGE_KEY = 'staff-sidebar-collapsed';
+
 export function StaffShell() {
-  const [open, setOpen] = useState(false);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [stoppingImpersonation, setStoppingImpersonation] = useState(false);
   const { data: config } = useConfig();
@@ -241,11 +257,22 @@ export function StaffShell() {
   const location = useLocation();
   const queryClient = useQueryClient();
 
+  const roles = effectiveRoles(session?.user);
+  const rail = collapsed && !mobileOpen;
   const showPlatform = config?.mode === 'saas' && hasAnyRole(session?.user, ['super_admin']);
   const impersonatedBy = (
     session?.session as { impersonatedBy?: string | null } | undefined
   )?.impersonatedBy;
-  const roles = effectiveRoles(session?.user);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Storage can be blocked; the state still holds for this visit.
+    }
+  };
 
   const groups = menuGroups
     .map((group) => ({
@@ -258,26 +285,6 @@ export function StaffShell() {
       ),
     }))
     .filter((group) => group.items.length > 0);
-
-  const primaryItems = groups.find((group) => group.label === 'Overview')?.items ?? [];
-  const dropdownGroups = groups.filter((group) => group.label !== 'Overview');
-
-  useEffect(() => {
-    if (!openGroup) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest('[data-nav-menu]')) setOpenGroup(null);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenGroup(null);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [openGroup]);
 
   async function stopImpersonating() {
     setStoppingImpersonation(true);
@@ -306,14 +313,15 @@ export function StaffShell() {
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'flex min-h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
+      'flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
+      rail && 'justify-center px-0',
       isActive
         ? 'bg-primary text-on-primary'
         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
     );
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground print:block">
+    <div className="flex min-h-screen bg-background text-foreground print:block">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary print:hidden"
@@ -321,175 +329,152 @@ export function StaffShell() {
         Skip to content
       </a>
 
-      {impersonatedBy ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-accent px-4 py-2 text-sm text-on-accent print:hidden">
-          <span>
-            You are impersonating <strong>{session?.user.name}</strong>.
-          </span>
-          <Button variant="ghost" onClick={stopImpersonating} loading={stoppingImpersonation}>
-            Stop impersonating
-          </Button>
-        </div>
+      {mobileOpen ? (
+        <button
+          type="button"
+          aria-label="Close menu"
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
       ) : null}
 
-      <header className="sticky top-0 z-30 border-b border-border bg-card print:hidden">
-        <div
-          className="h-1 bg-gradient-to-r from-primary via-secondary to-accent"
-          aria-hidden="true"
-        />
-        <div className="flex items-center gap-3 px-4 py-2">
-          <div className="min-w-0">
-            <AppHeaderLogo className="h-7 w-auto" />
-            <p className="truncate text-xs text-muted-foreground">
-              {session?.user.name} · {roles.map((value) => roleLabel(value)).join(' · ')}
-            </p>
-          </div>
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border bg-card transition-[width,transform] duration-200 print:hidden',
+          'md:sticky md:top-0 md:h-screen md:translate-x-0',
+          collapsed ? 'md:w-16' : 'md:w-64',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0',
+        )}
+      >
+        <div className="flex h-14 items-center gap-2 border-b border-border px-3">
+          <NavLink to="/admin" className="min-w-0" aria-label="SchoolOS home">
+            {rail ? (
+              <img
+                src="/brand/logo/schoolos-symbol-light.svg"
+                alt="SchoolOS"
+                className="size-8"
+              />
+            ) : (
+              <AppHeaderLogo className="h-7 w-auto" />
+            )}
+          </NavLink>
+          <button
+            type="button"
+            className="ml-auto hidden size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:grid"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={toggleCollapsed}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-4" aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            className="ml-auto grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
 
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageSelect />
-            <Button variant="ghost" onClick={() => navigate('/account/password')}>
+        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-2 py-3">
+          {groups.map((group) => (
+            <div key={group.label} className="mb-4">
+              {!rail ? (
+                <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {group.label}
+                </p>
+              ) : null}
+              <ul className="flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.end}
+                      title={rail ? item.label : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={linkClass}
+                    >
+                      <item.icon className="size-4 shrink-0" aria-hidden="true" />
+                      {!rail ? <span className="truncate">{item.label}</span> : null}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <div className="flex flex-col gap-2 border-t border-border p-2">
+          {!rail ? (
+            <div className="px-2">
+              <p className="truncate text-sm font-medium">{session?.user.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {roles.map((value) => roleLabel(value)).join(' · ')}
+              </p>
+            </div>
+          ) : null}
+          {!rail ? <LanguageSelect /> : null}
+          <div className={cn('flex gap-1', rail ? 'flex-col' : 'flex-wrap')}>
+            <Button
+              variant="ghost"
+              size={rail ? 'icon' : 'md'}
+              aria-label="Change password"
+              title="Change password"
+              onClick={() => navigate('/account/password')}
+            >
               <KeyRound className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Change password</span>
-            </Button>
-            <Button variant="ghost" onClick={signOut} loading={signingOut}>
-              {!signingOut ? <LogOut className="size-4" aria-hidden="true" /> : null}
-              <span className="hidden sm:inline">
-                {signingOut ? 'Signing out...' : 'Sign out'}
-              </span>
+              {!rail ? 'Change password' : null}
             </Button>
             <Button
               variant="ghost"
-              size="icon"
-              className="md:hidden"
-              aria-label={open ? 'Close menu' : 'Open menu'}
-              onClick={() => setOpen((value) => !value)}
+              size={rail ? 'icon' : 'md'}
+              aria-label="Sign out"
+              title="Sign out"
+              onClick={signOut}
+              loading={signingOut}
             >
-              {open ? <X className="size-5" /> : <Menu className="size-5" />}
+              {!signingOut ? <LogOut className="size-4" aria-hidden="true" /> : null}
+              {!rail ? (signingOut ? 'Signing out...' : 'Sign out') : null}
             </Button>
           </div>
         </div>
+      </aside>
 
-        <nav
-          aria-label="Main navigation"
-          className="hidden border-t border-border/60 md:block"
-        >
-          <ul className="flex flex-wrap items-center gap-1 px-3 py-1.5">
-            {primaryItems.map((item) => (
-              <li key={item.to}>
-                <NavLink to={item.to} end={item.end} className={linkClass}>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-card px-3 md:hidden print:hidden">
+          <button
+            type="button"
+            className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Open menu"
+            onClick={() => setMobileOpen(true)}
+          >
+            <PanelLeft className="size-5" aria-hidden="true" />
+          </button>
+          <AppHeaderLogo className="h-6 w-auto" />
+        </header>
 
-            {dropdownGroups.map((group) => {
-              const only = group.items[0];
-              if (group.items.length === 1 && only) {
-                return (
-                  <li key={group.label}>
-                    <NavLink to={only.to} end={only.end} className={linkClass}>
-                      {only.label}
-                    </NavLink>
-                  </li>
-                );
-              }
-
-              const isOpen = openGroup === group.label;
-              return (
-                <li key={group.label} className="relative" data-nav-menu>
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-haspopup="menu"
-                    onClick={() => setOpenGroup(isOpen ? null : group.label)}
-                    className="flex min-h-9 items-center gap-1 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    {group.label}
-                    <ChevronDown
-                      className={cn(
-                        'size-4 transition-transform duration-150',
-                        isOpen && 'rotate-180',
-                      )}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {isOpen ? (
-                    <ul
-                      role="menu"
-                      aria-label={group.label}
-                      className="animate-pop absolute left-0 top-full z-40 mt-1 min-w-52 rounded-md border border-border bg-card p-1 shadow-lg"
-                    >
-                      {group.items.map((item) => (
-                        <li key={item.to}>
-                          <NavLink
-                            role="menuitem"
-                            to={item.to}
-                            end={item.end}
-                            onClick={() => setOpenGroup(null)}
-                            className={({ isActive }) =>
-                              cn(
-                                'flex min-h-9 items-center gap-2 rounded px-3 text-sm font-medium transition-colors',
-                                isActive
-                                  ? 'bg-primary text-on-primary'
-                                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                              )
-                            }
-                          >
-                            <item.icon className="size-4" aria-hidden="true" />
-                            {item.label}
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        {open ? (
-          <nav aria-label="Mobile navigation" className="border-t border-border md:hidden">
-            <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto p-3">
-              {groups.map((group) => (
-                <div key={group.label}>
-                  <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {group.label}
-                  </p>
-                  <ul className="flex flex-col gap-1">
-                    {group.items.map((item) => (
-                      <li key={item.to}>
-                        <NavLink
-                          to={item.to}
-                          end={item.end}
-                          onClick={() => setOpen(false)}
-                          className={({ isActive }) =>
-                            cn(
-                              'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors',
-                              isActive
-                                ? 'bg-primary text-on-primary'
-                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                            )
-                          }
-                        >
-                          <item.icon className="size-5" aria-hidden="true" />
-                          {item.label}
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </nav>
+        {impersonatedBy ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-accent px-4 py-2 text-sm text-on-accent print:hidden">
+            <span>
+              You are impersonating <strong>{session?.user.name}</strong>.
+            </span>
+            <Button variant="ghost" onClick={stopImpersonating} loading={stoppingImpersonation}>
+              Stop impersonating
+            </Button>
+          </div>
         ) : null}
-      </header>
 
-      <main id="main-content" className="flex-1 p-4 sm:p-6 print:p-0">
-        <div key={location.pathname} className="animate-page">
-          <Outlet />
-        </div>
-      </main>
+        <main id="main-content" className="flex-1 p-4 sm:p-6 print:p-0">
+          <div key={location.pathname} className="animate-page">
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

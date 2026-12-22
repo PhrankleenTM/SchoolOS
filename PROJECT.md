@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (86 tables in domain files)
+    src/db/schema/            (87 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-86 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+87 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,18 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 Ledger budgets
+- What changed: Added `ledger_budgets` (migration 0034, RLS) keyed by account and a
+  free-form period label, with API list/upsert/delete and a Budgets card on the Ledger
+  Reports tab. Each budget shows the budget, the actual from the selected date range and
+  the remaining amount (red when overspent).
+- Verified live: a budget was saved, updated by upsert, listed and deleted, and the test
+  account was removed. Typecheck, lint and all 21 e2e tests pass.
+- Files touched: server/src/db/schema/ledger.ts,
+  server/db/migrations/0034_vengeful_vargas.sql, server/src/routes/ledger.ts,
+  src/features/fees/ledger-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 Staff leave requests
 - What changed: Added `staff_leave` (migration 0033, RLS) with an HR API
   (`GET/POST /api/hr/leave`, `PATCH /api/hr/leave/:id`, `DELETE /api/hr/leave/:id`) and a

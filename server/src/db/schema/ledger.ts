@@ -53,3 +53,18 @@ export const journalLines = pgTable(
     index('journal_lines_account_idx').on(t.accountId),
   ],
 );
+
+export const ledgerBudgets = pgTable(
+  'ledger_budgets',
+  {
+    id: idColumn(),
+    schoolId: schoolIdColumn(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => ledgerAccounts.id, { onDelete: 'cascade' }),
+    period: text('period').notNull(),
+    amountKobo: bigint('amount_kobo', { mode: 'number' }).notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex('ledger_budgets_scope_idx').on(t.accountId, t.period)],
+);

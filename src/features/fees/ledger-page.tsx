@@ -48,6 +48,15 @@ type ProfitLoss = {
   expense: { code: string; name: string; amountKobo: number }[];
   totals: { incomeKobo: number; expenseKobo: number; netKobo: number };
 };
+type BudgetRow = {
+  id: string;
+  accountId: string;
+  code: string;
+  name: string;
+  type: string;
+  period: string;
+  amountKobo: number;
+};
 
 type LineDraft = { accountId: string; debit: string; credit: string; memo: string };
 
@@ -73,6 +82,8 @@ export function LedgerPage() {
     { accountId: '', debit: '', credit: '', memo: '' },
   ]);
   const [range, setRange] = useState({ from: '', to: '' });
+  const [budgetPeriod, setBudgetPeriod] = useState('');
+  const [budgetForm, setBudgetForm] = useState({ accountId: '', amount: '' });
 
   const accounts = useQuery({
     queryKey: ['ledger-accounts'],
@@ -100,6 +111,14 @@ export function LedgerPage() {
       if (range.to) params.set('to', range.to);
       return apiFetch<ProfitLoss>(`/api/ledger/reports/profit-loss?${params.toString()}`);
     },
+    enabled: tab === 'Reports',
+  });
+  const budgets = useQuery({
+    queryKey: ['ledger-budgets', budgetPeriod],
+    queryFn: () =>
+      apiFetch<BudgetRow[]>(
+        `/api/ledger/budgets${budgetPeriod ? `?period=${encodeURIComponent(budgetPeriod)}` : ''}`,
+      ),
     enabled: tab === 'Reports',
   });
 
@@ -166,6 +185,27 @@ export function LedgerPage() {
   const removeEntry = useMutation({
     mutationFn: (id: string) => apiFetch(`/api/ledger/entries/${id}`, { method: 'DELETE' }),
     onSuccess: refresh,
+  });
+
+  const saveBudget = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/ledger/budgets', {
+        method: 'POST',
+        body: JSON.stringify({
+          accountId: budgetForm.accountId,
+          period: budgetPeriod,
+          amountKobo: Math.round(Number(budgetForm.amount || 0) * 100),
+        }),
+      }),
+    onSuccess: () => {
+      setBudgetForm({ accountId: '', amount: '' });
+      queryClient.invalidateQueries({ queryKey: ['ledger-budgets'] });
+    },
+  });
+
+  const removeBudget = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/ledger/budgets/${id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ledger-budgets'] }),
   });
 
   const accountOptions = (accounts.data ?? []).filter((account) => account.active);
@@ -631,6 +671,130 @@ export function LedgerPage() {
                   {naira(profitLoss.data?.totals.netKobo ?? 0)}
                 </span>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Budgets</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3 text-sm">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium" htmlFor="budget-period">
+                    Period
+                  </label>
+                  <Input
+                    id="budget-period"
+                    placeholder="e.g. 2026/2027-first"
+                    value={budgetPeriod}
+                    onChange={(event) => setBudgetPeriod(event.target.value)}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Any label you like; actuals come from the date range above.
+                </p>
+              </div>
+
+              {(budgets.data ?? []).length === 0 ? (
+                <p className="text-muted-foreground">No budgets for this period.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Account</TableHead>
+                      <TableHead className="text-right">Budget</TableHead>
+                      <TableHead className="text-right">Actual</TableHead>
+                      <TableHead className="text-right">Remaining</TableHead>
+                      <TableHead />
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(budgets.data ?? []).map((row) => {
+                      const account = trialBalance.data?.accounts.find(
+                        (entry) => entry.accountId === row.accountId,
+                      );
+                      const actual = account
+                        ? row.type === 'income'
+                          ? -account.balanceKobo
+                          : account.balanceKobo
+                        : 0;
+                      return (
+                        <TableRow key={row.id}>
+                          <TableCell>
+                            {row.code} · {row.name}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
+                            {naira(row.amountKobo)}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">{naira(actual)}</TableCell>
+                          <TableCell
+                            className={`text-right font-mono ${
+                              row.amountKobo - actual < 0 ? 'text-destructive' : ''
+                            }`}
+                          >
+                            {naira(row.amountKobo - actual)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Delete budget for ${row.name}`}
+                              onClick={() => removeBudget.mutate(row.id)}
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              )}
+
+              <form
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  saveBudget.mutate();
+                }}
+              >
+                <select
+                  aria-label="Budget account"
+                  className="h-11 rounded-md border border-border bg-card px-3 text-sm"
+                  value={budgetForm.accountId}
+                  onChange={(event) =>
+                    setBudgetForm({ ...budgetForm, accountId: event.target.value })
+                  }
+                >
+                  <option value="">Select account</option>
+                  {accountOptions.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.code} · {account.name}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  aria-label="Budget amount"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  placeholder="Amount"
+                  className="w-32"
+                  value={budgetForm.amount}
+                  onChange={(event) =>
+                    setBudgetForm({ ...budgetForm, amount: event.target.value })
+                  }
+                />
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  loading={saveBudget.isPending}
+                  disabled={!budgetPeriod || !budgetForm.accountId || !budgetForm.amount}
+                >
+                  Save budget
+                </Button>
+              </form>
             </CardContent>
           </Card>
         </>

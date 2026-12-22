@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { journalEntries, journalLines, ledgerAccounts } from '../db/schema/index.js';
+import { journalEntries, journalLines, ledgerAccounts, ledgerBudgets } from '../db/schema/index.js';
 import { FINANCE_ROLES } from '../lib/roles.js';
 import { loadSession } from '../middleware/session.js';
 import { requireRole, tenantDb } from '../middleware/tenant.js';
@@ -189,6 +189,58 @@ ledgerRoutes.delete('/entries/:id', finance, async (c) => {
     .delete(journalEntries)
     .where(eq(journalEntries.id, c.req.param('id')))
     .returning({ id: journalEntries.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+ledgerRoutes.get('/budgets', finance, async (c) => {
+  const period = c.req.query('period');
+  const rows = await c
+    .get('db')
+    .select({
+      id: ledgerBudgets.id,
+      accountId: ledgerBudgets.accountId,
+      code: ledgerAccounts.code,
+      name: ledgerAccounts.name,
+      type: ledgerAccounts.type,
+      period: ledgerBudgets.period,
+      amountKobo: ledgerBudgets.amountKobo,
+    })
+    .from(ledgerBudgets)
+    .innerJoin(ledgerAccounts, eq(ledgerBudgets.accountId, ledgerAccounts.id))
+    .where(period ? eq(ledgerBudgets.period, period) : undefined)
+    .orderBy(asc(ledgerAccounts.code));
+  return c.json(rows);
+});
+
+ledgerRoutes.post('/budgets', finance, async (c) => {
+  const parsed = z
+    .object({
+      accountId: z.string().uuid(),
+      period: z.string().trim().min(1).max(30),
+      amountKobo: z.number().int().min(0),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .insert(ledgerBudgets)
+    .values({ schoolId: c.get('schoolId')!, ...parsed.data })
+    .onConflictDoUpdate({
+      target: [ledgerBudgets.accountId, ledgerBudgets.period],
+      set: { amountKobo: parsed.data.amountKobo, updatedAt: new Date() },
+    })
+    .returning();
+  return c.json(row, 201);
+});
+
+ledgerRoutes.delete('/budgets/:id', finance, async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(ledgerBudgets)
+    .where(eq(ledgerBudgets.id, c.req.param('id')))
+    .returning({ id: ledgerBudgets.id });
   if (!row) return c.json({ error: 'Not found' }, 404);
   return c.json({ ok: true });
 });

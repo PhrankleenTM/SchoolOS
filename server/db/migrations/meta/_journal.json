@@ -239,6 +239,13 @@
       "when": 1797901176035,
       "tag": "0033_reflective_master_chief",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797902206267,
+      "tag": "0034_vengeful_vargas",
+      "breakpoints": true
     }
   ]
 }

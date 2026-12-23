@@ -60,7 +60,7 @@ SMS/
     src/db/client.ts          (Drizzle client, pg pool)
     src/db/seed.ts            (demo school seed)
     src/db/rls.test.ts        (tenant isolation tests)
-    src/db/schema/            (98 tables in domain files)
+    src/db/schema/            (99 tables in domain files)
   src/                        (React web app)
     app/guards.tsx            (auth and role guards)
     app/layouts/              (staff, portal, exam shells)
@@ -131,7 +131,7 @@ saas-vs-single.md).
 Neon project: `SchoolOS`, id `quiet-night-90085914`, region `aws-eu-west-2` (London),
 Postgres 18. Connection strings live in `.env` (never committed).
 
-98 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
+99 tables in `server/src/db/schema`, migrated to Neon. Domains: schools and features,
 sessions and terms, class levels, classes, subjects, users, sessions, accounts,
 verifications, students, guardians, staff, teacher assignments, attendance,
 assessment types, grading scales and ranges, scores, results, fee structures and
@@ -381,6 +381,21 @@ Health check: `GET http://localhost:3001/api/health`.
 - Startup guardrails for mode switching are documented but not implemented.
 
 ## 14. Change Log
+### 2026-12-22 School groups and a group dashboard
+- What changed: Added `school_groups` and `schools.group_id` (migration 0041) with a
+  School groups section on the Platform page for super admins: create and remove
+  groups, add or remove schools, and open a combined dashboard showing each school's
+  students, staff, billed, paid and outstanding fees plus today's attendance rate, with
+  group totals. `school_groups` is restricted by RLS to the platform role.
+- Verified live: with a temporary super_admin role, a group was created, Greenfield
+  Academy assigned, the dashboard returned 25 students, 14 staff and ₦2.45m billed, then
+  the school was removed and the group deleted. Typecheck, lint and all 21 e2e tests
+  pass.
+- Files touched: server/src/db/schema/school.ts,
+  server/db/migrations/0041_milky_mad_thinker.sql, server/src/routes/platform.ts,
+  src/features/platform/platform-page.tsx, PROJECT.md
+- Approved by owner: yes
+
 ### 2026-12-22 LMS quizzes
 - What changed: Added `course_quizzes`, `quiz_questions` and `quiz_attempts` (migration
   0040, RLS). Staff build multiple-choice quizzes in a new Quizzes tab in Academics

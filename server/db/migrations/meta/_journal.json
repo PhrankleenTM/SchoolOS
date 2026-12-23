@@ -288,6 +288,13 @@
       "when": 1797963305302,
       "tag": "0040_material_onslaught",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797964659630,
+      "tag": "0041_milky_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

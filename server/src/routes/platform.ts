@@ -1,10 +1,21 @@
 import argon2 from 'argon2';
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { accounts, auditLogs, schoolFeatures, schools, students, users } from '../db/schema/index.js';
+import {
+  accounts,
+  attendanceRecords,
+  auditLogs,
+  invoices,
+  schoolFeatures,
+  schoolGroups,
+  schools,
+  students,
+  users,
+} from '../db/schema/index.js';
 import { auth } from '../auth.js';
+import { schoolDate } from '../lib/date.js';
 import { loadSession } from '../middleware/session.js';
 import { platformDb, requireRole } from '../middleware/tenant.js';
 import type { AppEnv } from '../types.js';
@@ -226,4 +237,167 @@ platformRoutes.patch('/schools/:id/features', async (c) => {
     })
     .returning();
   return c.json(row, 201);
+});
+
+platformRoutes.get('/groups', async (c) => {
+  const tx = c.get('db');
+  const groups = await tx.select().from(schoolGroups).orderBy(desc(schoolGroups.createdAt));
+  const schoolRows = await tx
+    .select({ id: schools.id, name: schools.name, groupId: schools.groupId })
+    .from(schools);
+
+  return c.json(
+    groups.map((group) => ({
+      ...group,
+      schools: schoolRows.filter((school) => school.groupId === group.id),
+    })),
+  );
+});
+
+platformRoutes.post('/groups', async (c) => {
+  const parsed = z
+    .object({ name: z.string().trim().min(2).max(120) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Enter a group name' }, 400);
+
+  const [row] = await c.get('db').insert(schoolGroups).values(parsed.data).returning();
+  return c.json(row, 201);
+});
+
+platformRoutes.patch('/groups/:id', async (c) => {
+  const parsed = z
+    .object({ name: z.string().trim().min(2).max(120) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Enter a group name' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(schoolGroups)
+    .set({ name: parsed.data.name, updatedAt: new Date() })
+    .where(eq(schoolGroups.id, c.req.param('id')))
+    .returning();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json(row);
+});
+
+platformRoutes.delete('/groups/:id', async (c) => {
+  const [row] = await c
+    .get('db')
+    .delete(schoolGroups)
+    .where(eq(schoolGroups.id, c.req.param('id')))
+    .returning({ id: schoolGroups.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+platformRoutes.post('/groups/:id/schools', async (c) => {
+  const parsed = z
+    .object({ schoolId: z.string().uuid() })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Invalid input' }, 400);
+
+  const [row] = await c
+    .get('db')
+    .update(schools)
+    .set({ groupId: c.req.param('id') })
+    .where(eq(schools.id, parsed.data.schoolId))
+    .returning({ id: schools.id, name: schools.name, groupId: schools.groupId });
+  if (!row) return c.json({ error: 'School not found' }, 404);
+  return c.json(row);
+});
+
+platformRoutes.delete('/groups/:id/schools/:schoolId', async (c) => {
+  const [row] = await c
+    .get('db')
+    .update(schools)
+    .set({ groupId: null })
+    .where(and(eq(schools.id, c.req.param('schoolId')), eq(schools.groupId, c.req.param('id'))))
+    .returning({ id: schools.id });
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  return c.json({ ok: true });
+});
+
+platformRoutes.get('/groups/:id/dashboard', async (c) => {
+  const tx = c.get('db');
+  const [group] = await tx
+    .select()
+    .from(schoolGroups)
+    .where(eq(schoolGroups.id, c.req.param('id')))
+    .limit(1);
+  if (!group) return c.json({ error: 'Not found' }, 404);
+
+  const groupSchools = await tx
+    .select({ id: schools.id, name: schools.name, slug: schools.slug, status: schools.status })
+    .from(schools)
+    .where(eq(schools.groupId, group.id));
+  const ids = groupSchools.map((school) => school.id);
+  if (ids.length === 0) {
+    return c.json({
+      group,
+      schools: [],
+      totals: { students: 0, staff: 0, billedKobo: 0, paidKobo: 0, balanceKobo: 0 },
+    });
+  }
+
+  const studentCounts = await tx
+    .select({ schoolId: students.schoolId, value: count() })
+    .from(students)
+    .where(inArray(students.schoolId, ids))
+    .groupBy(students.schoolId);
+  const staffCounts = await tx
+    .select({ schoolId: users.schoolId, value: count() })
+    .from(users)
+    .where(
+      and(inArray(users.schoolId, ids), notInArray(users.role, ['student', 'parent'])),
+    )
+    .groupBy(users.schoolId);
+  const invoiceRows = await tx
+    .select({
+      schoolId: invoices.schoolId,
+      totalKobo: invoices.totalKobo,
+      paidKobo: invoices.paidKobo,
+      balanceKobo: invoices.balanceKobo,
+    })
+    .from(invoices)
+    .where(inArray(invoices.schoolId, ids));
+  const today = schoolDate();
+  const attendanceRows = await tx
+    .select({ schoolId: attendanceRecords.schoolId, status: attendanceRecords.status, value: count() })
+    .from(attendanceRecords)
+    .where(
+      and(inArray(attendanceRecords.schoolId, ids), eq(attendanceRecords.date, today)),
+    )
+    .groupBy(attendanceRecords.schoolId, attendanceRecords.status);
+
+  const rows = groupSchools.map((school) => {
+    const invoiceTotals = invoiceRows.filter((row) => row.schoolId === school.id);
+    const attendance = attendanceRows.filter((row) => row.schoolId === school.id);
+    const present =
+      attendance.find((row) => row.status === 'present')?.value ?? 0;
+    const marked = attendance.reduce((sum, row) => sum + row.value, 0);
+    return {
+      ...school,
+      students: studentCounts.find((row) => row.schoolId === school.id)?.value ?? 0,
+      staff: staffCounts.find((row) => row.schoolId === school.id)?.value ?? 0,
+      billedKobo: invoiceTotals.reduce((sum, row) => sum + row.totalKobo, 0),
+      paidKobo: invoiceTotals.reduce((sum, row) => sum + row.paidKobo, 0),
+      balanceKobo: invoiceTotals.reduce((sum, row) => sum + row.balanceKobo, 0),
+      attendanceToday: marked > 0 ? Math.round((present / marked) * 100) : null,
+    };
+  });
+
+  return c.json({
+    group,
+    schools: rows,
+    totals: rows.reduce(
+      (sum, row) => ({
+        students: sum.students + row.students,
+        staff: sum.staff + row.staff,
+        billedKobo: sum.billedKobo + row.billedKobo,
+        paidKobo: sum.paidKobo + row.paidKobo,
+        balanceKobo: sum.balanceKobo + row.balanceKobo,
+      }),
+      { students: 0, staff: 0, billedKobo: 0, paidKobo: 0, balanceKobo: 0 },
+    ),
+  });
 });

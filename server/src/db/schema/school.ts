@@ -12,6 +12,12 @@ import {
 import { idColumn, softDelete, timestamps } from './columns.js';
 import { termName } from './enums.js';
 
+export const schoolGroups = pgTable('school_groups', {
+  id: idColumn(),
+  name: text('name').notNull(),
+  ...timestamps(),
+});
+
 export const schools = pgTable('schools', {
   id: idColumn(),
   name: text('name').notNull(),
@@ -23,6 +29,7 @@ export const schools = pgTable('schools', {
   motto: text('motto'),
   plan: text('plan').notNull().default('standard'),
   status: text('status').notNull().default('active'),
+  groupId: uuid('group_id').references(() => schoolGroups.id, { onDelete: 'set null' }),
   settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
   ...timestamps(),
   ...softDelete(),

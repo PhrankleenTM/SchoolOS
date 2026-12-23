@@ -17,6 +17,39 @@ type PlatformSchool = {
   features: { feature: string; enabled: boolean }[];
 };
 
+type GroupRow = {
+  id: string;
+  name: string;
+  createdAt: string;
+  schools: { id: string; name: string }[];
+};
+
+type GroupDashboard = {
+  group: { id: string; name: string };
+  schools: {
+    id: string;
+    name: string;
+    slug: string;
+    status: string;
+    students: number;
+    staff: number;
+    billedKobo: number;
+    paidKobo: number;
+    balanceKobo: number;
+    attendanceToday: number | null;
+  }[];
+  totals: {
+    students: number;
+    staff: number;
+    billedKobo: number;
+    paidKobo: number;
+    balanceKobo: number;
+  };
+};
+
+const naira = (kobo: number) =>
+  `₦${(kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 0 })}`;
+
 const allFeatures = [
   'cbt',
   'fees',
@@ -277,6 +310,236 @@ export function PlatformPage() {
           </Card>
         ))}
       </div>
+
+      <SchoolGroupsSection schools={schools.data ?? []} />
     </div>
+  );
+}
+
+function SchoolGroupsSection({ schools }: { schools: PlatformSchool[] }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [assign, setAssign] = useState<Record<string, string>>({});
+
+  const groups = useQuery({
+    queryKey: ['platform-groups'],
+    queryFn: () => apiFetch<GroupRow[]>('/api/platform/groups'),
+  });
+  const dashboard = useQuery({
+    queryKey: ['platform-group-dashboard', openId],
+    queryFn: () => apiFetch<GroupDashboard>(`/api/platform/groups/${openId}/dashboard`),
+    enabled: Boolean(openId),
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['platform-groups'] });
+    queryClient.invalidateQueries({ queryKey: ['platform-group-dashboard'] });
+  };
+
+  const create = useMutation({
+    mutationFn: () =>
+      apiFetch('/api/platform/groups', {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      }),
+    onSuccess: () => {
+      setName('');
+      refresh();
+    },
+  });
+  const assignSchool = useMutation({
+    mutationFn: ({ groupId, schoolId }: { groupId: string; schoolId: string }) =>
+      apiFetch(`/api/platform/groups/${groupId}/schools`, {
+        method: 'POST',
+        body: JSON.stringify({ schoolId }),
+      }),
+    onSuccess: refresh,
+  });
+  const removeSchool = useMutation({
+    mutationFn: ({ groupId, schoolId }: { groupId: string; schoolId: string }) =>
+      apiFetch(`/api/platform/groups/${groupId}/schools/${schoolId}`, { method: 'DELETE' }),
+    onSuccess: refresh,
+  });
+  const removeGroup = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/platform/groups/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setOpenId(null);
+      refresh();
+    },
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>School groups</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          Group schools that belong to one owner, then see combined students, staff and
+          fees across the group.
+        </p>
+
+        {(groups.data ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No groups yet.</p>
+        ) : (
+          (groups.data ?? []).map((group) => {
+            const unassigned = schools.filter(
+              (school) => !group.schools.some((member) => member.id === school.id),
+            );
+            return (
+              <div key={group.id} className="rounded-md border border-border p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium">{group.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {group.schools.length} school{group.schools.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setOpenId(openId === group.id ? null : group.id)}
+                    >
+                      {openId === group.id ? 'Hide dashboard' : 'Dashboard'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => removeGroup.mutate(group.id)}>
+                      Remove group
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {group.schools.map((school) => (
+                    <span
+                      key={school.id}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-1 text-xs"
+                    >
+                      {school.name}
+                      <button
+                        type="button"
+                        aria-label={`Remove ${school.name} from ${group.name}`}
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() =>
+                          removeSchool.mutate({ groupId: group.id, schoolId: school.id })
+                        }
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+
+                {unassigned.length > 0 ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Add a school to ${group.name}`}
+                      className="h-9 rounded-md border border-border bg-card px-2 text-xs"
+                      value={assign[group.id] ?? ''}
+                      onChange={(event) =>
+                        setAssign({ ...assign, [group.id]: event.target.value })
+                      }
+                    >
+                      <option value="">Add a school</option>
+                      {unassigned.map((school) => (
+                        <option key={school.id} value={school.id}>
+                          {school.name}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="secondary"
+                      className="h-9 px-3 text-xs"
+                      disabled={!assign[group.id]}
+                      onClick={() =>
+                        assignSchool.mutate({
+                          groupId: group.id,
+                          schoolId: assign[group.id]!,
+                        })
+                      }
+                    >
+                      Add
+                    </Button>
+                  </div>
+                ) : null}
+
+                {openId === group.id && dashboard.data ? (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <div className="mb-2 grid gap-2 sm:grid-cols-3">
+                      <p>
+                        Students: <strong>{dashboard.data.totals.students}</strong>
+                      </p>
+                      <p>
+                        Staff: <strong>{dashboard.data.totals.staff}</strong>
+                      </p>
+                      <p>
+                        Fees paid: <strong>{naira(dashboard.data.totals.paidKobo)}</strong> of{' '}
+                        {naira(dashboard.data.totals.billedKobo)}
+                      </p>
+                    </div>
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-left text-muted-foreground">
+                          <th className="py-1 font-medium">School</th>
+                          <th className="py-1 text-right font-medium">Students</th>
+                          <th className="py-1 text-right font-medium">Staff</th>
+                          <th className="py-1 text-right font-medium">Billed</th>
+                          <th className="py-1 text-right font-medium">Paid</th>
+                          <th className="py-1 text-right font-medium">Balance</th>
+                          <th className="py-1 text-right font-medium">Attendance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dashboard.data.schools.map((school) => (
+                          <tr key={school.id} className="border-t border-border">
+                            <td className="py-1">{school.name}</td>
+                            <td className="py-1 text-right">{school.students}</td>
+                            <td className="py-1 text-right">{school.staff}</td>
+                            <td className="py-1 text-right font-mono">
+                              {naira(school.billedKobo)}
+                            </td>
+                            <td className="py-1 text-right font-mono">
+                              {naira(school.paidKobo)}
+                            </td>
+                            <td className="py-1 text-right font-mono">
+                              {naira(school.balanceKobo)}
+                            </td>
+                            <td className="py-1 text-right">
+                              {school.attendanceToday === null
+                                ? '-'
+                                : `${school.attendanceToday}%`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.mutate();
+          }}
+        >
+          <Input
+            aria-label="Group name"
+            placeholder="Group name, e.g. ABC Schools"
+            className="max-w-xs"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button type="submit" loading={create.isPending} disabled={name.trim().length < 2}>
+            <Plus className="size-4" aria-hidden="true" />
+            Create group
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
